@@ -54,6 +54,8 @@ Le module retenu est l'**Adafruit ST25DV16K** (réf. 4701), en STEMMA QT / Qwiic
 
 Sans ce fil, l'ESP32 peut interroger le bit `FIELD_ON` du registre `EH_CTRL_Dyn` toutes les 100 ms environ. Ça marche aussi, mais occupe le bus I2C en permanence et peut rater un téléphone qui ne fait que passer : le jeton lu resterait alors dans le tag jusqu'au rafraîchissement suivant.
 
+**C'est la version en place pour l'instant** (`src/tag_field.cpp`, `lib/presence`), en attendant de souder la GPO. Mesuré sur la carte (29/11/2026) : `EH_CTRL_Dyn` passe de `0x08` à `0x0C` quand un téléphone est posé. Pendant qu'il lit, la puce refuse souvent l'I2C (lecture ignorée), et le téléphone coupe parfois son champ une seconde environ : la borne ne le considère reparti qu'après **2 secondes** sans champ (`LEAVE_DELAY_MS`). Le registre `IT_STS_Dyn` marque bien aussi l'arrivée (`0x10`) et le départ (`0x08`), ce qui confirme les événements que la GPO signalera.
+
 ### Horloge : DS3231 Adafruit
 
 Le jeton contient l'heure du scan, et l'API refuse un jeton de plus de 24 h ou daté de plus de 5 minutes dans le futur. L'horloge interne de l'ESP32 repart de zéro à chaque coupure de courant et ne retrouve l'heure que par NTP, donc avec du Wi-Fi. Sans horloge sauvegardée, une borne qui redémarre sans réseau produit des jetons tous refusés.
@@ -221,18 +223,23 @@ Découpe laser dans du bois de 3 mm par l'IUT ou potentiel accès au FabLab.
 
 Sortie d'usine, le ST25DV est un tag **ouvert** : n'importe quel téléphone peut réécrire sa mémoire en NFC, par exemple avec l'appli NFC Tools, et ses mots de passe valent tous zéro. Sans protection, quelqu'un pourrait remplacer l'adresse de la borne par un lien vers un faux site, que les joueurs suivants ouvriraient en scannant, ou modifier la configuration de la puce.
 
-Le téléphone n'a besoin que de lire. Le firmware règle donc la puce en I2C, au premier démarrage :
+Le téléphone n'a besoin que de lire. Le firmware règle donc la puce en I2C, au premier démarrage (`src/tag_lock.cpp`, `lib/st25dv`) :
 
 | # | Réglage | Registre | Effet |
 | - | ------- | -------- | ----- |
-| 1 | Ouvrir une session de sécurité I2C avec le mot de passe d'usine (8 octets à zéro) | `I2C_PWD` | autorise l'écriture des registres système |
-| 2 | Interdire l'écriture NFC de la zone 1, la lecture restant libre | `RFA1SS` : `RW_PROTECTION_A1` = `11` | le téléphone ne peut plus que lire ; l'ESP32 écrit toujours le jeton en I2C |
-| 3 | Verrouiller la configuration côté NFC | `LOCK_CFG` = `1` | plus aucun registre système n'est modifiable en NFC, même avec un mot de passe NFC |
-| 4 | Remplacer le mot de passe I2C | `I2C_PWD` | le nouveau est gardé avec le secret de la borne, dans la configuration du firmware |
+| 1 | Ouvrir une session de sécurité I2C avec le mot de passe d'usine (8 octets à zéro) | `I2C_PWD` (`0x0900`) | autorise l'écriture des registres système |
+| 2 | Remplacer le mot de passe I2C | `I2C_PWD` | le nouveau est **dérivé du secret de la borne** (HMAC-SHA256 du texte `nfc-i2c`, 8 premiers octets), comme le mot de passe MQTT : rien de plus à enregistrer |
+| 3 | Interdire l'écriture NFC de la zone 1, la lecture restant libre | `RFA1SS` (`0x0004`) = `0x0C` : `RW_PROTECTION_A1` = `11`, sans mot de passe NFC | le téléphone ne peut plus que lire ; l'ESP32 écrit toujours le jeton en I2C. La zone 1 couvre toute la mémoire (`ENDA1` d'usine = `0x3F`) |
+| 4 | Verrouiller la configuration côté NFC | `LOCK_CFG` (`0x000F`) = `1` | plus aucun registre système n'est modifiable en NFC, même avec un mot de passe NFC |
+| 5 | Refermer la session en présentant un faux mot de passe | `I2C_PWD` | la configuration n'est plus modifiable en I2C sans le mot de passe de la borne |
 
-À chaque démarrage, le firmware relit ces registres et ne les réécrit que s'ils ont changé. Les noms de registres et les valeurs viennent de la fiche technique du ST25DV16K : à revérifier en écrivant le firmware.
+À chaque démarrage, le firmware présente le mot de passe de la borne (ou celui d'usine la première fois), relit `RFA1SS` et `LOCK_CFG`, et ne réécrit que ce qui manque. Si la puce ne répond pas (absente, ou un téléphone dessus), il réessaie toutes les 30 secondes. Adresses et format des commandes (mot de passe, code `0x09` pour l'ouvrir, `0x07` pour le changer, mot de passe à nouveau) repris du pilote de ST, `stm32duino/ST25DV`.
 
-Une fois la puce réglée, vérifier avec NFC Tools que la lecture du tag marche et que l'écriture et le verrouillage échouent.
+Le mot de passe I2C dépend du secret : si on change le secret d'une borne déjà protégée, la protection reste en place, mais le firmware ne peut plus la modifier (il le signale dans le journal).
+
+L'en-tête du tag annonce aussi l'écriture comme interdite (`E1 43 40 01`, voir [mqtt.md](mqtt.md)) : NFC Tools affiche « Écriture possible : Non » et n'essaie pas.
+
+**Vérifié sur la carte** (29/11/2026) : après le premier démarrage, `RFA1SS` = `0x0C`, `LOCK_CFG` = `1`, session refermée ; le mot de passe d'usine est refusé et celui de la borne accepté. NFC Tools lit toujours le tag, mais une écriture depuis le téléphone échoue (« Erreur d'écriture ») et la mémoire garde le jeton de la borne. L'ESP32, lui, continue d'écrire un nouveau jeton.
 
 ## Vérifications à la réception
 
