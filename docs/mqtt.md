@@ -84,8 +84,8 @@ Le téléphone lit le tag dès qu'il entre dans le champ NFC, en quelques millis
 | Moment | Ce que fait la borne |
 | ------ | -------------------- |
 | Au démarrage, dès qu'elle a l'heure (horloge ou NTP) | écrit un premier jeton |
-| Un téléphone arrive (`FIELD_RISING`) | lance l'animation de l'anneau, sans rien écrire |
-| Le téléphone repart (`FIELD_FALLING`) | écrit un nouveau jeton : celui qui vient d'être lu ne servira plus |
+| Un téléphone arrive (champ NFC présent) | réveille l'écran (et lancera l'animation de l'anneau, #88), sans rien écrire |
+| Le téléphone repart (2 s sans champ) | écrit un nouveau jeton, à la seconde suivante au besoin : celui qui vient d'être lu ne servira plus |
 | 5 minutes sans scan | écrit un nouveau jeton, pour que son heure reste proche de celle de la lecture |
 
 Conséquences :
@@ -206,10 +206,11 @@ Le firmware (`scubatana.borne`) se connecte au broker `MQTT_HOST:MQTT_PORT` de `
 
 - **Session persistante** (`clean session` à faux) et abonnement en QoS 1 à `affichage` : un affichage publié pendant une courte coupure arrive à la reconnexion, et la règle des 10 minutes écarte ceux qui sont trop vieux.
 - **Keep alive de 15 secondes** : le broker publie le testament environ 20 secondes après une coupure franche (borne débranchée, Wi-Fi perdu).
-- **Reconnexion** toutes les 5 secondes tant que le broker ne répond pas. Le jeton continue d'être écrit, mais une tentative vers une adresse injoignable bloque la boucle quelques secondes : à revoir avec la détection du téléphone par la broche GPO.
-- **Tag NFC** : le jeton est écrit en I2C (SDA IO27, SCL IO18) dans la mémoire utilisateur du ST25DV (`0x53`), au démarrage dès que la borne a l'heure puis toutes les 5 minutes. Si la puce ne répond pas (absente, ou occupée par un téléphone), la borne réessaie chaque seconde. Restent à faire avec la carte en main : la protection de la puce ([Protéger la puce NFC](borne-materiel.md#protéger-la-puce-nfc)) et l'écriture au départ du téléphone (broche GPO).
+- **Reconnexion** : une tentative bloque la boucle, donc elle est bornée à 2 secondes pour la connexion et 5 pour la négociation TLS (par défaut, le client TLS de l'ESP32 attendait 30 s et 120 s : une borne au broker injoignable ne détectait plus les téléphones). Tant que le broker ne répond pas, les tentatives s'espacent (5 s, 10, 20, 40, puis toutes les minutes), et il n'y en a aucune pendant qu'un téléphone est posé.
+- **Tag NFC** : le jeton est écrit en I2C (SDA IO27, SCL IO18) dans la mémoire utilisateur du ST25DV (`0x53`), au démarrage dès que la borne a l'heure, à chaque départ d'un téléphone, et toutes les 5 minutes. Si la puce ne répond pas (absente, ou occupée par un téléphone), la borne réessaie chaque seconde. La puce est protégée contre la réécriture en NFC ([Protéger la puce NFC](borne-materiel.md#protéger-la-puce-nfc)).
+- **Téléphone posé** : la borne lit le bit `FIELD_ON` de la puce toutes les 100 ms ([Détecter le téléphone](borne-materiel.md#nfc--un-tag-dynamique-pas-un-lecteur)). Un téléphone posé réveille l'écran et empêche sa mise au repos ; quand il repart, un nouveau jeton est écrit.
 - **Écran** : l'accueil montre le logo de l'app qui flotte doucement (±6 px, un aller-retour en 3,6 s), « Pose ton téléphone sur le cercle », et en bas à gauche une pastille verte ou rouge selon la connexion au broker, pour l'équipe. Un affichage reçu reste 8 secondes : fond vert et titre « Bien joué ! » pour `rewarded`, fond orange pour `already_rewarded`, avec le `message` de l'API coupé en lignes. Il est aussi écrit sur le port série.
-- **Repos de l'écran** (sobriété, R5.13) : 2 minutes sans passage (et 2 minutes après l'allumage), le rétroéclairage descend à environ 10 % (PWM `ledc` sur IO21) et le logo s'immobilise ; l'accueil reste lisible. Un affichage reçu rallume l'écran à fond. Quand la détection du téléphone par la broche GPO sera en place, elle le réveillera aussi.
+- **Repos de l'écran** (sobriété, R5.13) : 2 minutes sans passage (et 2 minutes après l'allumage), le rétroéclairage descend à environ 10 % (PWM `ledc` sur IO21) et le logo s'immobilise ; l'accueil reste lisible. Un téléphone posé ou un affichage reçu rallume l'écran à fond.
 
 L'écran est une dalle ST7789 (identifiant `81 81 B3`) pilotée par Adafruit ST7789, sans inversion des couleurs, et le texte passe par U8g2 pour les accents. Ses broches sont dans `src/screen.cpp`. Le logo est une image RGB565 dans `src/logo.h`, générée par `tools/logo.py` depuis `scubatana.frontend/public/img/logo.png`.
 

@@ -60,6 +60,14 @@ void test_lock_and_session_bits()
 	TEST_ASSERT_FALSE(st25dv::sessionOpen(0x00));
 }
 
+void test_the_field_bit_says_whether_a_phone_powers_the_chip()
+{
+	TEST_ASSERT_TRUE(st25dv::fieldOn(0x04));
+	TEST_ASSERT_TRUE(st25dv::fieldOn(0x0C));
+	TEST_ASSERT_FALSE(st25dv::fieldOn(0x08));
+	TEST_ASSERT_FALSE(st25dv::fieldOn(0x00));
+}
+
 int main()
 {
 	UNITY_BEGIN();
@@ -70,6 +78,7 @@ int main()
 	RUN_TEST(test_area_1_is_protected_only_with_write_forbidden_and_no_rf_password);
 	RUN_TEST(test_protecting_area_1_keeps_the_other_bits);
 	RUN_TEST(test_lock_and_session_bits);
+	RUN_TEST(test_the_field_bit_says_whether_a_phone_powers_the_chip);
 
 	return UNITY_END();
 }

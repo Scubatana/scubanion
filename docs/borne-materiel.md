@@ -54,6 +54,8 @@ Le module retenu est l'**Adafruit ST25DV16K** (réf. 4701), en STEMMA QT / Qwiic
 
 Sans ce fil, l'ESP32 peut interroger le bit `FIELD_ON` du registre `EH_CTRL_Dyn` toutes les 100 ms environ. Ça marche aussi, mais occupe le bus I2C en permanence et peut rater un téléphone qui ne fait que passer : le jeton lu resterait alors dans le tag jusqu'au rafraîchissement suivant.
 
+**C'est la version en place pour l'instant** (`src/tag_field.cpp`, `lib/presence`), en attendant de souder la GPO. Mesuré sur la carte (29/11/2026) : `EH_CTRL_Dyn` passe de `0x08` à `0x0C` quand un téléphone est posé. Pendant qu'il lit, la puce refuse souvent l'I2C (lecture ignorée), et le téléphone coupe parfois son champ une seconde environ : la borne ne le considère reparti qu'après **2 secondes** sans champ (`LEAVE_DELAY_MS`). Le registre `IT_STS_Dyn` marque bien aussi l'arrivée (`0x10`) et le départ (`0x08`), ce qui confirme les événements que la GPO signalera.
+
 ### Horloge : DS3231 Adafruit
 
 Le jeton contient l'heure du scan, et l'API refuse un jeton de plus de 24 h ou daté de plus de 5 minutes dans le futur. L'horloge interne de l'ESP32 repart de zéro à chaque coupure de courant et ne retrouve l'heure que par NTP, donc avec du Wi-Fi. Sans horloge sauvegardée, une borne qui redémarre sans réseau produit des jetons tous refusés.

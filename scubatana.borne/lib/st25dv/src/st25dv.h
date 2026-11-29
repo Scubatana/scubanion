@@ -17,7 +17,11 @@ constexpr uint16_t RFA1SS = 0x0004;
 constexpr uint16_t LOCK_CFG = 0x000F;
 constexpr uint16_t I2C_PASSWORD = 0x0900;
 
-// Registre dynamique (lu par USER_MEMORY) : bit 0 à 1 quand la session de sécurité I2C est ouverte.
+// Registres dynamiques (lus par USER_MEMORY).
+// EH_CTRL_DYN : bit 2 (FIELD_ON) à 1 quand un téléphone alimente la puce par son champ NFC.
+constexpr uint16_t EH_CTRL_DYN = 0x2002;
+
+// I2C_SSO_DYN : bit 0 à 1 quand la session de sécurité I2C est ouverte.
 constexpr uint16_t I2C_SSO_DYN = 0x2004;
 
 constexpr size_t PASSWORD_SIZE = 8;
@@ -49,5 +53,7 @@ uint8_t withRfWriteForbidden(uint8_t rfa1ss);
 bool configurationLocked(uint8_t lockCfg);
 
 bool sessionOpen(uint8_t i2cSsoDyn);
+
+bool fieldOn(uint8_t ehCtrlDyn);
 
 }
