@@ -69,6 +69,10 @@ Dans le firmware (`lib/rtc` et `src/main.cpp`) :
 
 La conversion des registres (BCD, mode 12 ou 24 h, bit du siècle, dates impossibles) est testée sur le poste : `pio test -e native -f test_rtc`.
 
+Toute l'heure de la borne est en UTC, avec ou sans Wi-Fi (`configTime(0, 0, …)`), et le jeton porte un temps Unix, sans fuseau : c'est l'API qui affiche l'heure de Paris. Il ne faut donc jamais régler le DS3231 à la main en heure locale.
+
+**Vérifié sur la carte** (29/11/2026, pile neuve) : au premier démarrage, `Heure du DS3231 perdue ou jamais réglée`, puis réglage par NTP. Au démarrage suivant sans Wi-Fi, `Heure reprise du DS3231` et un jeton écrit dans le tag dès la première seconde, à la bonne heure.
+
 Le module retenu est l'**Adafruit DS3231 Precision RTC** (réf. 5188), et non un module générique, pour deux raisons :
 
 - les modules DS3231 génériques embarquent une mémoire AT24C32 à l'adresse I2C `0x57`, **la même que l'adresse système de la puce NFC**. Il faudrait un pont de soudure pour la déplacer ;
