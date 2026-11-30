@@ -9,6 +9,9 @@ const { consents, ensureLoaded: ensureConsentsLoaded, setStepsConsent, setLocati
 const loading = ref(false);
 const saving = ref(false);
 const updatingConsent = ref(false);
+const reminders = useReminders();
+const updatingReminder = ref(false);
+const reminderError = ref("");
 const loadError = ref("");
 const saveError = ref("");
 const confirmingDeletion = ref(false);
@@ -26,6 +29,7 @@ async function refresh(): Promise<void> {
 	try {
 		await load();
 		await ensureConsentsLoaded();
+		await reminders.ensureLoaded();
 	} catch (error) {
 		loadError.value = readableMessage(error);
 	} finally {
@@ -58,6 +62,23 @@ async function toggleLocationConsent(): Promise<void> {
 		await setLocationConsent(!consents.value.location);
 	} finally {
 		updatingConsent.value = false;
+	}
+}
+
+async function toggleReminder(): Promise<void> {
+	if (updatingReminder.value) {
+		return;
+	}
+
+	updatingReminder.value = true;
+	reminderError.value = "";
+
+	try {
+		if (!(await reminders.setEnabled(!reminders.enabled.value))) {
+			reminderError.value = "Autorise les notifications de Scubanion dans les réglages du téléphone pour recevoir le rappel.";
+		}
+	} finally {
+		updatingReminder.value = false;
 	}
 }
 
@@ -166,6 +187,28 @@ onMounted(refresh);
 						<span></span>
 					</button>
 				</div>
+			</div>
+			<div v-if="reminders.supported" class="card stack-tight">
+				<span class="section-title">Rappel du soir</span>
+				<div class="consent-row">
+					<div class="consent-copy">
+						<b>Notification à 19 h</b>
+						<span class="gallery-note">Une seule par jour, et seulement si ton objectif de pas n'est pas encore atteint.</span>
+					</div>
+					<button
+						class="consent-switch"
+						:class="{ active: reminders.enabled.value }"
+						type="button"
+						role="switch"
+						:aria-checked="reminders.enabled.value"
+						aria-label="Recevoir le rappel du soir"
+						:disabled="updatingReminder"
+						@click="toggleReminder"
+					>
+						<span></span>
+					</button>
+				</div>
+				<p v-if="reminderError" class="form-error">{{ reminderError }}</p>
 			</div>
 			<PrivacySharingCard />
 			<div class="card stack-tight">
