@@ -56,6 +56,7 @@ export function useAuth() {
 		await api.post<void>("/auth/logout").catch(() => undefined);
 		usePosition().stop();
 		await useSteps().reset();
+		await useReminders().reset();
 		await session.clear();
 		await forgetPendingEmail();
 		player.reset();
@@ -71,6 +72,7 @@ export function useAuth() {
 		await useSteps().discard();
 		await useQuests().discard();
 		await useConsents().discard();
+		await useReminders().discard();
 		await usePassages().discard();
 		await session.clear();
 		await forgetPendingEmail();
