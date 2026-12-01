@@ -56,7 +56,8 @@ export function useReminders() {
 			return;
 		}
 
-		const reminder = nextReminder(now, usePlayer().today.value, useSteps().displayedSteps.value);
+		const { today, streak } = usePlayer();
+		const reminder = nextReminder(now, today.value, useSteps().displayedSteps.value, streak.value);
 
 		await cancel();
 		await LocalNotifications.schedule({

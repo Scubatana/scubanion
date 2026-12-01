@@ -3,11 +3,11 @@ import { App } from "@capacitor/app";
 
 const { lastNotice, lastError, dismissFeedback, startListening } = usePassages();
 const session = useSession();
-const { today } = usePlayer();
+const { today, streak } = usePlayer();
 const { displayedSteps } = useSteps();
 
-// Le rappel n'est reprogrammé que quand le jour, l'objectif ou son atteinte change, pas à chaque pas.
-const reminderState = computed(() => (today.value ? `${today.value.date}|${today.value.goal}|${displayedSteps.value >= today.value.goal}` : null));
+// Le rappel n'est reprogrammé que quand le jour, l'objectif, son atteinte ou la série change, pas à chaque pas.
+const reminderState = computed(() => (today.value ? `${today.value.date}|${today.value.goal}|${displayedSteps.value >= today.value.goal}|${streak.value?.days ?? 0}` : null));
 
 onMounted(() => {
 	void startListening();

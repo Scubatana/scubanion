@@ -73,6 +73,24 @@ describe("nextReminder", () => {
 		expect(nextReminder(morning, null, 0).body).toContain(DEFAULT_GOAL.toLocaleString("fr-FR"));
 	});
 
+	it("warns tonight that a running streak is about to stop", () => {
+		const reminder = nextReminder(morning, today, 1200, { days: 6, active: false });
+
+		expect(reminder.at).toEqual(new Date(2026, 10, 30, 19, 0));
+		expect(reminder.title).toBe("Ta série est en jeu");
+		expect(reminder.body).toContain("série de 6 jours");
+	});
+
+	it("counts today in tomorrow's streak once the goal is reached", () => {
+		expect(nextReminder(morning, today, 6000, { days: 6, active: false }).body).toContain("série de 7 jours");
+		expect(nextReminder(morning, today, 6000, { days: 7, active: true }).body).toContain("série de 7 jours");
+	});
+
+	it("keeps the plain reminder for a one-day streak or when the streak is unknown", () => {
+		expect(nextReminder(morning, today, 1200, { days: 1, active: false }).title).toBe("Ton compagnon t'attend");
+		expect(nextReminder(new Date(2026, 10, 30, 20, 0), today, 0, { days: 6, active: false }).title).toBe("Ton compagnon t'attend");
+	});
+
 	it("reads the stored switch safely", () => {
 		expect(parseRemindersEnabled("true")).toBe(true);
 		expect(parseRemindersEnabled("false")).toBe(false);
