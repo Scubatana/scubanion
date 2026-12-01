@@ -12,6 +12,8 @@ const updatingConsent = ref(false);
 const reminders = useReminders();
 const updatingReminder = ref(false);
 const reminderError = ref("");
+const sendingTest = ref(false);
+const testSent = ref(false);
 const loadError = ref("");
 const saveError = ref("");
 const confirmingDeletion = ref(false);
@@ -79,6 +81,28 @@ async function toggleReminder(): Promise<void> {
 		}
 	} finally {
 		updatingReminder.value = false;
+	}
+}
+
+async function sendTestReminder(): Promise<void> {
+	if (sendingTest.value) {
+		return;
+	}
+
+	sendingTest.value = true;
+	testSent.value = false;
+	reminderError.value = "";
+
+	try {
+		if (await reminders.sendTest()) {
+			testSent.value = true;
+		} else {
+			reminderError.value = "Autorise les notifications de Scubanion dans les réglages du téléphone pour recevoir le rappel.";
+		}
+	} catch {
+		reminderError.value = "La notification de test n'a pas pu être programmée.";
+	} finally {
+		sendingTest.value = false;
 	}
 }
 
@@ -208,6 +232,8 @@ onMounted(refresh);
 						<span></span>
 					</button>
 				</div>
+				<button class="btn btn-ghost" type="button" :disabled="sendingTest" @click="sendTestReminder">{{ sendingTest ? "Envoi…" : "Envoyer une notification de test" }}</button>
+				<p v-if="testSent" class="gallery-note">Notification envoyée : elle arrive dans 5 secondes.</p>
 				<p v-if="reminderError" class="form-error">{{ reminderError }}</p>
 			</div>
 			<PrivacySharingCard />

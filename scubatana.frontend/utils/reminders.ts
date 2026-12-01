@@ -3,6 +3,11 @@ import type { Streak, Today } from "~/utils/types";
 
 export const REMINDER_ID = 1;
 
+// Identifiant distinct : la notification de test ne remplace pas le rappel programmé.
+export const REMINDER_TEST_ID = 2;
+
+export const REMINDER_TEST_DELAY_MS = 5000;
+
 export const REMINDER_HOUR = 19;
 
 export const DEFAULT_GOAL = 5000;

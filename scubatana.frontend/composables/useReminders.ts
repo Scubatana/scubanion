@@ -1,7 +1,7 @@
 import { Capacitor } from "@capacitor/core";
 import { LocalNotifications } from "@capacitor/local-notifications";
 import { Preferences } from "@capacitor/preferences";
-import { nextReminder, parseRemindersEnabled, REMINDER_ID } from "~/utils/reminders";
+import { nextReminder, parseRemindersEnabled, REMINDER_ID, REMINDER_TEST_DELAY_MS, REMINDER_TEST_ID } from "~/utils/reminders";
 
 const REMINDERS_KEY_PREFIX = "reminders.";
 
@@ -99,6 +99,22 @@ export function useReminders() {
 		return true;
 	}
 
+	// Envoie le rappel tel qu'il partirait maintenant, quelques secondes plus tard, pour vérifier les notifications sur le téléphone.
+	async function sendTest(now = new Date()): Promise<boolean> {
+		if (!supported || !(await permissionGranted())) {
+			return false;
+		}
+
+		const { today, streak } = usePlayer();
+		const reminder = nextReminder(now, today.value, useSteps().displayedSteps.value, streak.value);
+
+		await LocalNotifications.schedule({
+			notifications: [{ id: REMINDER_TEST_ID, title: reminder.title, body: reminder.body, schedule: { at: new Date(now.getTime() + REMINDER_TEST_DELAY_MS), allowWhileIdle: true } }]
+		});
+
+		return true;
+	}
+
 	async function reset(): Promise<void> {
 		await cancel();
 		enabled.value = false;
@@ -114,5 +130,5 @@ export function useReminders() {
 		}
 	}
 
-	return { enabled, supported, ensureLoaded, setEnabled, refresh, reset, discard };
+	return { enabled, supported, ensureLoaded, setEnabled, refresh, sendTest, reset, discard };
 }
