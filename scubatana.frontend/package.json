@@ -37,7 +37,7 @@
     "@vue/test-utils": "^2.5.1",
     "happy-dom": "^17.6.3",
     "oxc-parser": "^0.158.0",
-    "typescript": "^5.9.3",
+    "typescript": "^7.0.2",
     "vitest": "^3.2.7"
   }
 }
