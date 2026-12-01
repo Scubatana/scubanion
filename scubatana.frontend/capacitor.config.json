@@ -4,5 +4,11 @@
   "webDir": ".output/public",
   "android": {
     "allowMixedContent": false
+  },
+  "plugins": {
+    "LocalNotifications": {
+      "smallIcon": "ic_stat_scubanion",
+      "iconColor": "#4E8A99"
+    }
   }
 }

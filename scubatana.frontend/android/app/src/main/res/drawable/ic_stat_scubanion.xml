@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Icône des notifications : silhouette blanche du compagnon « scuba » (resources/companion/species/scuba.svg du back). Android n'utilise que la transparence, les yeux sont donc des trous. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+	android:width="24dp"
+	android:height="24dp"
+	android:viewportWidth="190"
+	android:viewportHeight="190">
+	<group
+		android:translateX="4"
+		android:translateY="-1.5">
+		<!-- Queue -->
+		<path
+			android:fillColor="#FFFFFFFF"
+			android:pathData="M66,168 Q40,150 22,156 Q34,168 26,186 Q48,186 68,176 Z" />
+		<!-- Nageoire dorsale -->
+		<path
+			android:fillColor="#FFFFFFFF"
+			android:pathData="M84,40 Q100,6 118,16 Q112,30 122,44 Z" />
+		<!-- Corps -->
+		<path
+			android:fillColor="#FFFFFFFF"
+			android:pathData="M62,158 a38,29 0 1,0 76,0 a38,29 0 1,0 -76,0 Z" />
+		<!-- Nageoires latérales -->
+		<path
+			android:fillColor="#FFFFFFFF"
+			android:pathData="M64,150 Q44,152 40,170 Q56,172 70,164 Z M136,150 Q156,152 160,170 Q144,172 130,164 Z" />
+		<!-- Tête, avec les yeux en creux -->
+		<path
+			android:fillColor="#FFFFFFFF"
+			android:fillType="evenOdd"
+			android:pathData="M40,92 a60,60 0 1,0 120,0 a60,60 0 1,0 -120,0 Z M70.5,99 a7.5,8.5 0 1,0 15,0 a7.5,8.5 0 1,0 -15,0 Z M114.5,99 a7.5,8.5 0 1,0 15,0 a7.5,8.5 0 1,0 -15,0 Z" />
+	</group>
+</vector>
