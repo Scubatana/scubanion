@@ -65,13 +65,30 @@ services:
     build: &backend-build
       context: ./scubatana.backend
     image: ${DOCKERHUB_NAMESPACE:-scubatana}/scubanion-backend:${IMAGE_TAG:-latest}
-    # docker-entrypoint.sh migre et écrit les comptes MQTT (RUN_MIGRATIONS), puis lance la commande : true termine le conteneur.
-    command: ["true"]
+    # migrate ne redémarre pas (restart: "no") : s'il échouait, tout ce qui en dépend resterait arrêté. Les
+    # migrations ont donc 5 essais à 5 s d'intervalle (base pas encore prête, verrou, connexion coupée).
+    command:
+      - sh
+      - -c
+      - |
+        essai=1
+        until php artisan migrate --force; do
+          if [ "$$essai" -ge 5 ]; then
+            echo "Migrations en échec après 5 essais : backend, scheduler, bornes et mosquitto ne démarreront pas." >&2
+            exit 1
+          fi
+          echo "Migrations en échec (essai $$essai sur 5), nouvel essai dans 5 s." >&2
+          essai=$$((essai + 1))
+          sleep 5
+        done
+        php artisan bornes:comptes-mqtt || echo "Comptes MQTT non écrits : le broker ne démarrera pas sans MQTT_USERNAME et MQTT_PASSWORD." >&2
     environment:
       <<: *laravel-environment
-      RUN_MIGRATIONS: "true"
     volumes:
       - mqtt_comptes:/var/www/html/storage/app/mqtt
+    # Le HEALTHCHECK de l'image interroge php-fpm, qui ne tourne pas ici.
+    healthcheck:
+      disable: true
     depends_on:
       mariadb:
         condition: service_healthy

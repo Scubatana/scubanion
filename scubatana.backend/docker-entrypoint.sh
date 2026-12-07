@@ -8,10 +8,7 @@ fi
 
 php artisan optimize
 
-if [ "$RUN_MIGRATIONS" = "true" ]; then
-	php artisan migrate --force
-	php artisan bornes:comptes-mqtt || echo "Comptes MQTT non écrits : le broker ne démarrera pas sans MQTT_USERNAME et MQTT_PASSWORD." >&2
-fi
+# Les migrations et les comptes du broker ne sont pas lancés ici, mais par le service migrate du compose.
 
 chown -R www-data:www-data storage bootstrap/cache
 
