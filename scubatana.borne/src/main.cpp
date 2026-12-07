@@ -12,6 +12,7 @@
 #include "ndef.h"
 #include "rtc.h"
 #include "screen.h"
+#include "tag_lock.h"
 #include "token.h"
 
 #if __has_include("borne_config.h")
@@ -90,6 +91,15 @@ WiFiClient network;
 MQTTClient mqtt(512);
 
 bool tokenAttempted = false;
+
+// Protection de la puce NFC : vérifiée au démarrage, puis réessayée tant que la puce ne répond pas.
+constexpr unsigned long TAG_PROTECTION_RETRY_MS = 30UL * 1000;
+
+bool tagProtected = false;
+
+bool tagProtectionAttempted = false;
+
+unsigned long lastTagProtectionAt = 0;
 
 bool hasToken = false;
 
@@ -395,6 +405,12 @@ void loop()
 	if (clockJustSynced) {
 		clockJustSynced = false;
 		saveClock();
+	}
+
+	if (!tagProtected && (!tagProtectionAttempted || millis() - lastTagProtectionAt >= TAG_PROTECTION_RETRY_MS)) {
+		tagProtectionAttempted = true;
+		lastTagProtectionAt = millis();
+		tagProtected = tagLock::protect(BORNE_SECRET);
 	}
 
 	keepMqttConnected();
