@@ -66,7 +66,7 @@ Par exemple `https://scuba.picsou06.fr/b/chateau-01.tmuk40.` suivi des 16 caract
 
 - Les caractères du jeton (lettres, chiffres, `-`, `_` et `.`) passent tels quels dans une adresse, sans encodage.
 - Le tout fait moins de 80 octets, en-têtes compris : la zone 1 de la puce suffit largement.
-- Octets écrits à l'adresse 0 de la mémoire utilisateur (`lib/ndef`) : l'en-tête Type 5 `E1 40 40 01` (512 octets déclarés, lecture de plusieurs blocs), le TLV NDEF `03 {longueur}`, un enregistrement URI court `D1 01 {longueur} 55 04` (`04` abrège `https://`), le reste de l'adresse, puis `FE`.
+- Octets écrits à l'adresse 0 de la mémoire utilisateur (`lib/ndef`) : l'en-tête Type 5 `E1 43 40 01` (lecture libre, écriture annoncée comme interdite, 512 octets déclarés, lecture de plusieurs blocs), le TLV NDEF `03 {longueur}`, un enregistrement URI court `D1 01 {longueur} 55 04` (`04` abrège `https://`), le reste de l'adresse, puis `FE`.
 - Le domaine est un réglage du firmware, comme le Wi-Fi. L'app doit reconnaître celui qu'utilisent les bornes.
 - Le téléphone ne fait que lire : la puce refuse toute écriture en NFC (voir [Protéger la puce NFC](borne-materiel.md#protéger-la-puce-nfc)).
 
