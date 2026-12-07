@@ -56,7 +56,7 @@ jobs:
     if: github.event_name == 'push' || contains(fromJSON('["develop", "master", "main"]'), github.event.pull_request.base.ref)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           # Le script de la branche concernée (cible de la PR, ou branche poussée), pas celui de la branche par
           # défaut : master n'a la dernière version du script qu'à la release suivante.

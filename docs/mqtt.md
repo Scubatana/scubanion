@@ -66,7 +66,7 @@ Par exemple `https://scuba.picsou06.fr/b/chateau-01.tmuk40.` suivi des 16 caract
 
 - Les caractères du jeton (lettres, chiffres, `-`, `_` et `.`) passent tels quels dans une adresse, sans encodage.
 - Le tout fait moins de 80 octets, en-têtes compris : la zone 1 de la puce suffit largement.
-- Octets écrits à l'adresse 0 de la mémoire utilisateur (`lib/ndef`) : l'en-tête Type 5 `E1 40 40 01` (512 octets déclarés, lecture de plusieurs blocs), le TLV NDEF `03 {longueur}`, un enregistrement URI court `D1 01 {longueur} 55 04` (`04` abrège `https://`), le reste de l'adresse, puis `FE`.
+- Octets écrits à l'adresse 0 de la mémoire utilisateur (`lib/ndef`) : l'en-tête Type 5 `E1 43 40 01` (lecture libre, écriture annoncée comme interdite, 512 octets déclarés, lecture de plusieurs blocs), le TLV NDEF `03 {longueur}`, un enregistrement URI court `D1 01 {longueur} 55 04` (`04` abrège `https://`), le reste de l'adresse, puis `FE`.
 - Le domaine est un réglage du firmware, comme le Wi-Fi. L'app doit reconnaître celui qu'utilisent les bornes.
 - Le téléphone ne fait que lire : la puce refuse toute écriture en NFC (voir [Protéger la puce NFC](borne-materiel.md#protéger-la-puce-nfc)).
 
@@ -129,6 +129,8 @@ Publié par l'API dès qu'un passage est enregistré :
 | `already_rewarded` | le joueur est déjà passé ce jour-là : le passage est enregistré, sans récompense | « Ton passage du jour est déjà compté, {pseudo}. Reviens demain ! » |
 
 Quand le passage débloque l'accessoire de la borne, le message devient « Bravo {pseudo} ! +100 XP, nouvel accessoire : {nom} » et le message porte en plus `"accessory": { "id": "crown", "label": "Couronne" }`, que le firmware peut ignorer.
+
+Pendant un événement ([api/evenements.md](api/evenements.md)), le format ne change pas : `reward_xp` comprend le bonus et le message nomme l'événement, par exemple « Bravo {pseudo} ! +150 XP, bonus Week-end au parc, nouvel accessoire : Couronne ». Le nom d'un événement fait 40 caractères au plus, mais deux événements et plusieurs accessoires allongent le message, que l'écran coupe sur plusieurs lignes.
 
 `scanned_at` reprend l'heure du jeton : la borne sait ainsi à quel scan correspond la réponse. Un jeton refusé (faux, expiré ou déjà utilisé) ne produit pas d'affichage : seul le téléphone reçoit l'erreur. Si le téléphone envoie le jeton plus tard (hors ligne), l'affichage arrive plus tard aussi ; la borne l'ignore si son `scanned_at` a plus de 10 minutes (le jeton est écrit au plus 5 minutes avant le scan).
 
@@ -206,7 +208,8 @@ Le firmware (`scubatana.borne`) se connecte au broker `MQTT_HOST:MQTT_PORT` de `
 - **Keep alive de 15 secondes** : le broker publie le testament environ 20 secondes après une coupure franche (borne débranchée, Wi-Fi perdu).
 - **Reconnexion** toutes les 5 secondes tant que le broker ne répond pas. Le jeton continue d'être écrit, mais une tentative vers une adresse injoignable bloque la boucle quelques secondes : à revoir avec la détection du téléphone par la broche GPO.
 - **Tag NFC** : le jeton est écrit en I2C (SDA IO27, SCL IO18) dans la mémoire utilisateur du ST25DV (`0x53`), au démarrage dès que la borne a l'heure puis toutes les 5 minutes. Si la puce ne répond pas (absente, ou occupée par un téléphone), la borne réessaie chaque seconde. Restent à faire avec la carte en main : la protection de la puce ([Protéger la puce NFC](borne-materiel.md#protéger-la-puce-nfc)) et l'écriture au départ du téléphone (broche GPO).
-- **Écran** : au repos, l'accueil : le logo de l'app qui flotte doucement (±6 px, un aller-retour en 3,6 s), « Pose ton téléphone sur le cercle », et en bas à gauche une pastille verte ou rouge selon la connexion au broker, pour l'équipe. Un affichage reçu reste 8 secondes : fond vert et titre « Bien joué ! » pour `rewarded`, fond orange pour `already_rewarded`, avec le `message` de l'API coupé en lignes. Il est aussi écrit sur le port série.
+- **Écran** : l'accueil montre le logo de l'app qui flotte doucement (±6 px, un aller-retour en 3,6 s), « Pose ton téléphone sur le cercle », et en bas à gauche une pastille verte ou rouge selon la connexion au broker, pour l'équipe. Un affichage reçu reste 8 secondes : fond vert et titre « Bien joué ! » pour `rewarded`, fond orange pour `already_rewarded`, avec le `message` de l'API coupé en lignes. Il est aussi écrit sur le port série.
+- **Repos de l'écran** (sobriété, R5.13) : 2 minutes sans passage (et 2 minutes après l'allumage), le rétroéclairage descend à environ 10 % (PWM `ledc` sur IO21) et le logo s'immobilise ; l'accueil reste lisible. Un affichage reçu rallume l'écran à fond. Quand la détection du téléphone par la broche GPO sera en place, elle le réveillera aussi.
 
 L'écran est une dalle ST7789 (identifiant `81 81 B3`) pilotée par Adafruit ST7789, sans inversion des couleurs, et le texte passe par U8g2 pour les accents. Ses broches sont dans `src/screen.cpp`. Le logo est une image RGB565 dans `src/logo.h`, générée par `tools/logo.py` depuis `scubatana.frontend/public/img/logo.png`.
 
