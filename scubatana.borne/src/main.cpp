@@ -9,6 +9,7 @@
 #include "messages.h"
 #include "ndef.h"
 #include "screen.h"
+#include "tag_lock.h"
 #include "token.h"
 
 #if __has_include("borne_config.h")
@@ -28,7 +29,7 @@
 
 namespace {
 
-constexpr const char* FIRMWARE_VERSION = "0.4.0";
+constexpr const char* FIRMWARE_VERSION = "0.4.1";
 
 constexpr time_t EARLIEST_VALID_TIME = 1767225600;
 
@@ -64,6 +65,9 @@ constexpr int64_t DISPLAY_MAX_AGE_SECONDS = 10 * 60;
 
 constexpr unsigned long DISPLAY_DURATION_MS = 8000;
 
+// Sans passage depuis 2 minutes, l'écran se met au repos (rétroéclairage bas, logo immobile).
+constexpr unsigned long SCREEN_REST_AFTER_MS = 2UL * 60 * 1000;
+
 const std::string STATE_TOPIC = messages::topic(BORNE_CODE, "etat");
 
 const std::string DISPLAY_TOPIC = messages::topic(BORNE_CODE, "affichage");
@@ -81,6 +85,15 @@ WiFiClient network;
 MQTTClient mqtt(512);
 
 bool tokenAttempted = false;
+
+// Protection de la puce NFC : vérifiée au démarrage, puis réessayée tant que la puce ne répond pas.
+constexpr unsigned long TAG_PROTECTION_RETRY_MS = 30UL * 1000;
+
+bool tagProtected = false;
+
+bool tagProtectionAttempted = false;
+
+unsigned long lastTagProtectionAt = 0;
 
 bool hasToken = false;
 
@@ -210,6 +223,12 @@ void updateScreen()
 		idleShownOnline = online;
 	}
 
+	// displayShownAt vaut 0 au démarrage : le repos arrive aussi 2 minutes après l'allumage.
+	if (!screen::isResting() && millis() - displayShownAt >= SCREEN_REST_AFTER_MS) {
+		screen::rest();
+		Serial.println("Écran au repos");
+	}
+
 	screen::animate();
 }
 
@@ -296,6 +315,12 @@ void setup()
 
 void loop()
 {
+	if (!tagProtected && (!tagProtectionAttempted || millis() - lastTagProtectionAt >= TAG_PROTECTION_RETRY_MS)) {
+		tagProtectionAttempted = true;
+		lastTagProtectionAt = millis();
+		tagProtected = tagLock::protect(BORNE_SECRET);
+	}
+
 	keepMqttConnected();
 	updateScreen();
 
