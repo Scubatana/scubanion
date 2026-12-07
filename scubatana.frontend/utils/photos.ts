@@ -6,8 +6,12 @@ export interface QuestPhoto {
 	quest: string;
 	label: string;
 	taken_at: string;
+	// Miniature JPEG en data URL, pour l'affichage. Sur le téléphone, elle est rangée dans son propre fichier.
 	thumbnail: string;
 }
+
+// Une entrée de la liste gardée dans Preferences : tout sauf la miniature.
+export type StoredPhoto = Omit<QuestPhoto, "thumbnail">;
 
 export const MAX_PHOTOS = 24;
 
@@ -15,29 +19,47 @@ export const THUMBNAIL_SIZE = 480;
 
 export const PHOTO_ERROR = "Impossible de lire cette photo. Réessaie avec l'appareil photo.";
 
-export function withPhoto(album: QuestPhoto[], photo: QuestPhoto): QuestPhoto[] {
+export const PHOTO_KEPT = "Ta photo est quand même gardée dans tes souvenirs.";
+
+const JPEG_DATA_URL = "data:image/jpeg;base64,";
+
+export function withPhoto<T extends { id: string }>(album: T[], photo: T): T[] {
 	return [photo, ...album.filter((entry) => entry.id !== photo.id)].slice(0, MAX_PHOTOS);
 }
 
-export function parseAlbum(raw: string | null): QuestPhoto[] {
+export function parseAlbum(raw: string | null): StoredPhoto[] {
 	try {
 		const parsed: unknown = JSON.parse(raw ?? "[]");
 
-		return Array.isArray(parsed) ? parsed.filter(isPhoto).slice(0, MAX_PHOTOS) : [];
+		return Array.isArray(parsed) ? parsed.filter(isStoredPhoto).map(storedPhoto).slice(0, MAX_PHOTOS) : [];
 	} catch {
 		return [];
 	}
 }
 
-function isPhoto(value: unknown): value is QuestPhoto {
+// L'identifiant sert de nom de fichier : lettres, chiffres, tirets et soulignés seulement.
+function isStoredPhoto(value: unknown): value is StoredPhoto {
 	if (typeof value !== "object" || value === null) {
 		return false;
 	}
 
 	const photo = value as Record<string, unknown>;
 
-	return ["id", "quest", "label", "taken_at", "thumbnail"].every((field) => typeof photo[field] === "string")
-		&& String(photo.thumbnail).startsWith("data:image/");
+	return ["id", "quest", "label", "taken_at"].every((field) => typeof photo[field] === "string")
+		&& /^[\w-]+$/.test(String(photo.id));
+}
+
+export function storedPhoto(photo: StoredPhoto): StoredPhoto {
+	return { id: photo.id, quest: photo.quest, label: photo.label, taken_at: photo.taken_at };
+}
+
+// Contenu du fichier d'une miniature : le JPEG en base64, sans l'en-tête de la data URL.
+export function thumbnailData(thumbnail: string): string {
+	return thumbnail.slice(thumbnail.indexOf(",") + 1);
+}
+
+export function thumbnailFromData(data: string): string {
+	return `${JPEG_DATA_URL}${data}`;
 }
 
 export function fitWithin(width: number, height: number, max: number): { width: number; height: number } {

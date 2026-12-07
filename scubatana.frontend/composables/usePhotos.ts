@@ -1,40 +1,71 @@
+import { Directory, Filesystem } from "@capacitor/filesystem";
 import { Preferences } from "@capacitor/preferences";
-import { parseAlbum, withPhoto, type QuestPhoto } from "~/utils/photos";
+import { parseAlbum, storedPhoto, thumbnailData, thumbnailFromData, withPhoto, type QuestPhoto, type StoredPhoto } from "~/utils/photos";
 
 const KEY_PREFIX = "quests.photos.";
+const FOLDER = "souvenirs";
 
 // Album local des photos de sortie, un par joueur sur ce téléphone : un autre compte connecté
 // sur le même téléphone ne le voit pas, et il est effacé avec le compte.
+// Preferences ne garde que la liste des photos. Chaque miniature est un fichier JPEG du dossier privé
+// de l'app (souvenirs/<joueur>/<photo>.jpg) : sur Android, Preferences repose sur un seul fichier
+// SharedPreferences, chargé en entier en mémoire et réécrit à chaque réglage enregistré.
 export function usePhotos() {
 	const album = useState<QuestPhoto[]>("quest-photos", () => []);
 	const owner = useState<number | null>("quest-photos-owner", () => null);
 
-	function storageKey(): string | null {
-		const playerId = usePlayer().player.value?.id;
+	function playerId(): number | null {
+		return usePlayer().player.value?.id ?? null;
+	}
 
-		return playerId === undefined ? null : `${KEY_PREFIX}${playerId}`;
+	function folder(player: number): string {
+		return `${FOLDER}/${player}`;
+	}
+
+	function file(player: number, photoId: string): { path: string; directory: Directory } {
+		return { path: `${folder(player)}/${photoId}.jpg`, directory: Directory.Data };
+	}
+
+	// Une photo dont le fichier manque ou ne se lit pas est laissée de côté.
+	async function withThumbnail(player: number, entry: StoredPhoto): Promise<QuestPhoto | null> {
+		try {
+			const { data } = await Filesystem.readFile(file(player, entry.id));
+
+			return typeof data === "string" ? { ...entry, thumbnail: thumbnailFromData(data) } : null;
+		} catch {
+			return null;
+		}
 	}
 
 	async function load(): Promise<void> {
-		const playerId = usePlayer().player.value?.id ?? null;
-		const key = storageKey();
+		const player = playerId();
 
-		if (key === null || owner.value === playerId) {
+		if (player === null || owner.value === player) {
 			return;
 		}
 
-		album.value = parseAlbum((await Preferences.get({ key })).value);
-		owner.value = playerId;
+		const stored = parseAlbum((await Preferences.get({ key: `${KEY_PREFIX}${player}` })).value);
+		const photos = await Promise.all(stored.map((entry) => withThumbnail(player, entry)));
+		album.value = photos.filter((photo): photo is QuestPhoto => photo !== null);
+		owner.value = player;
 	}
 
+	// La miniature est écrite avant la liste : une liste ne nomme jamais un fichier absent. Les photos
+	// poussées hors de l'album (au-delà de MAX_PHOTOS) sont effacées du téléphone.
 	async function add(photo: QuestPhoto): Promise<void> {
-		await load();
-		album.value = withPhoto(album.value, photo);
-		const key = storageKey();
+		const player = playerId();
 
-		if (key !== null) {
-			await Preferences.set({ key, value: JSON.stringify(album.value) });
+		if (player === null) {
+			return;
 		}
+
+		await load();
+		await Filesystem.writeFile({ ...file(player, photo.id), data: thumbnailData(photo.thumbnail), recursive: true });
+		const kept = withPhoto(album.value, photo);
+		const dropped = album.value.filter((entry) => !kept.some((keptPhoto) => keptPhoto.id === entry.id));
+		album.value = kept;
+		await Preferences.set({ key: `${KEY_PREFIX}${player}`, value: JSON.stringify(kept.map(storedPhoto)) });
+		await Promise.all(dropped.map((entry) => Filesystem.deleteFile(file(player, entry.id)).catch(() => undefined)));
 	}
 
 	function reset(): void {
@@ -43,12 +74,15 @@ export function usePhotos() {
 	}
 
 	async function discard(): Promise<void> {
-		const key = storageKey();
+		const player = playerId();
 		reset();
 
-		if (key !== null) {
-			await Preferences.remove({ key });
+		if (player === null) {
+			return;
 		}
+
+		await Preferences.remove({ key: `${KEY_PREFIX}${player}` });
+		await Filesystem.rmdir({ path: folder(player), directory: Directory.Data, recursive: true }).catch(() => undefined);
 	}
 
 	return { album, load, add, reset, discard };
