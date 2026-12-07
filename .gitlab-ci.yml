@@ -15,7 +15,7 @@ stages:
 
 default:
   tags:
-    - picsou06
+    - dind
 
 variables:
   RELEASE_TAG: $CI_COMMIT_TAG
