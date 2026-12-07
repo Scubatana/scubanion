@@ -106,8 +106,8 @@ K4 existe parce que **Git est noté individuellement** (§ 6.5) : un membre qui 
 | K3 Qualité du code | API 95,4 % ; app 93,8 % (`composables/`, `utils/`) | Mesuré en local (pcov et v8). Les composants Vue n'étaient pas mesurés : 44,5 % avec #82. SonarQube pas encore branché (D7, variables de #68). |
 | K4 Contributions | Commits : Hamza 44, Shaleena 9, Thomas 7, Evan 1. Revues : Thomas 18, Hamza 15, Evan 15, Shaleena 15 | Du 10/11 à 0 h au 17/11 à 23 h 59, sur `develop`, hors commits de fusion (`git shortlog -sn --no-merges --since="2026-11-10 00:00" --until="2026-11-17 23:59"` : sans l'heure, `--since` part de l'heure du relevé) ; revues déposées sur GitHub sur la même période. Relevé le 17/11 à 11 h. **Hors cible pour Evan** (1 commit pour 5 visés) ; écart toujours fort entre Hamza et les autres. |
 | K5 Passage en borne | - | Pas encore mesurable : l'écriture du jeton dans le tag NFC (#77) n'est pas validée sur la carte. |
-| K6 Rétention à 30 jours | - | Non relevé dans ce document. |
-| K7 Lieux et revenu | - | Non relevé dans ce document. |
+| K6 Rétention à 30 jours | - | Aucun joueur hors équipe à ce jour. Première mesure au pilote. |
+| K7 Lieux et revenu | 0 lieu, 0 € | Aucun rendez-vous partenaire tenu. C'est l'action A2 de la charte. |
 
 ### 2.3 Plan d'action du 13/10/2026 au 13/01/2027
 
