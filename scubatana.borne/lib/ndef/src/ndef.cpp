@@ -19,9 +19,10 @@ constexpr Prefix PREFIXES[] = {
 	{0x03, "http://"},
 };
 
-// Type 5, adressage sur un octet, version 1.0, lecture et écriture libres, 512 octets déclarés
+// Type 5, adressage sur un octet, version 1.0, lecture libre et écriture interdite (la puce refuse de toute façon
+// l'écriture NFC, voir src/tag_lock.cpp : le téléphone n'essaie pas), 512 octets déclarés
 // (64 × 8), lecture de plusieurs blocs à la fois. La puce en a plus, mais le jeton tient largement.
-constexpr uint8_t CAPABILITY_CONTAINER[] = {0xE1, 0x40, 0x40, 0x01};
+constexpr uint8_t CAPABILITY_CONTAINER[] = {0xE1, 0x43, 0x40, 0x01};
 
 constexpr uint8_t NDEF_MESSAGE_TLV = 0x03;
 constexpr uint8_t TERMINATOR_TLV = 0xFE;
