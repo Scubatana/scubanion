@@ -2,7 +2,7 @@
 import { readableMessage } from "~/utils/apiError";
 import { currentPosition } from "~/utils/geolocation";
 import { formatCount } from "~/utils/labels";
-import { photoDate, thumbnailOf } from "~/utils/photos";
+import { PHOTO_KEPT, photoDate, thumbnailOf } from "~/utils/photos";
 import { actionMessage, currentQuestion, rewardLabel, statusLabel, taskFill } from "~/utils/quests";
 import type { PlayerQuest, QuestTask } from "~/utils/types";
 
@@ -91,12 +91,22 @@ function photoTaken(event: Event): void {
 
 	void run(`task-${target.task.id}`, async () => {
 		const thumbnail = await thumbnailOf(file);
-		const outcome = await act(target.quest.id, target.task.id, { ...(await currentPosition(true)) }, true);
-		const takenAt = new Date().toISOString();
-		await addPhoto({ id: `${target.quest.id}-${target.task.id}-${takenAt}`, quest: target.quest.name, label: target.task.description, taken_at: takenAt, thumbnail });
+		const takenAt = new Date();
+		// La photo est gardée avant l'envoi : un passage refusé (trop loin, position refusée) ne la perd pas.
+		// Prise depuis la page, elle n'arrive pas dans la galerie du téléphone : l'album est sa seule copie.
+		const kept = await addPhoto({ id: `${target.quest.id}-${target.task.id}-${takenAt.getTime()}`, quest: target.quest.name, label: target.task.description, taken_at: takenAt.toISOString(), thumbnail })
+			.then(() => true, () => false);
+		let outcome: string;
+
+		try {
+			outcome = await act(target.quest.id, target.task.id, { ...(await currentPosition(true)) }, true);
+		} catch (error) {
+			throw new Error(kept ? `${actionMessage(error)} ${PHOTO_KEPT}` : actionMessage(error));
+		}
+
 		void usePosition().start(false);
 
-		return queuedNotice(outcome) || "Photo gardée dans tes souvenirs, sur ce téléphone.";
+		return queuedNotice(outcome) || (kept ? "Photo gardée dans tes souvenirs, sur ce téléphone." : "Étape validée, mais la photo n'a pas pu être gardée sur ce téléphone.");
 	});
 }
 
