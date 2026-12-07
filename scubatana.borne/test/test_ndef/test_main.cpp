@@ -13,7 +13,7 @@ void test_a_borne_address_becomes_a_type_5_tag_with_one_uri_record()
 {
 	const std::string token = "chateau-01.tmuk40.AAAAAAAAAAAAAAAA";
 	std::vector<uint8_t> expected = {
-		0xE1, 0x40, 0x40, 0x01,
+		0xE1, 0x43, 0x40, 0x01,
 		0x03, 4 + 1 + 20 + 34,
 		0xD1, 0x01, 1 + 20 + 34, 'U', 0x04,
 	};
