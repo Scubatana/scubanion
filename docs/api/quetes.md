@@ -78,11 +78,12 @@ Champ commun facultatif : `recorded_at` (ISO 8601), l'heure à laquelle l'action
 Réponse **200** :
 
 ```json
-{ "status": "active", "quest": { "...": "la quête à jour, comme dans GET" } }
+{ "status": "active", "quest": { "...": "la quête à jour, comme dans GET" }, "place": { "name": "Jardin Albert Ier" } }
 ```
 
 - `status` : `active`, `completed` (la quête est finie) ou `failed` (mauvaise réponse à un quiz : la quête est ratée).
 - `quest` vaut `null` quand la quête n'a plus rien à montrer : finie ou ratée, sans récompense à récupérer.
+- `place` : le lieu que ce `checkin` ou cette `photo` vient de valider (l'app l'inscrit sous la photo dans « Mes souvenirs »), `null` pour les autres actions.
 - Un `checkin` passe par le même contrôle anti téléportation que `POST /me/position`. La précision envoyée élargit la zone du lieu, au plus de 50 m. Pour un type de lieu avec une cible supérieure à 1, chaque lieu ne compte qu'une fois.
 - Une `photo` est vérifiée exactement comme un `checkin`, avec la même erreur `position`. Le serveur ne reçoit pas la photo : il ne peut donc pas vérifier qu'elle a été prise, c'est l'app qui l'exige. Contrairement au `checkin`, la position envoyée chaque minute ne valide jamais une tâche `photo`.
 

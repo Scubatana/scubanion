@@ -58,7 +58,8 @@ class UserQuestController extends Controller
 			$positions->record($request->user(), $input['latitude'], $input['longitude'], $input['accuracy'], $input['mocked'], $recordedAt);
 		}
 
-		$refusal = $engine->exclusively($userQuest, function () use ($engine, $userQuest, $questTask, $action, $input, $recordedAt): ?JsonResponse {
+		$place = null;
+		$refusal = $engine->exclusively($userQuest, function () use ($engine, $userQuest, $questTask, $action, $input, $recordedAt, &$place): ?JsonResponse {
 			abort_unless($questTask->step === $userQuest->current_step, 404);
 
 			$userTask = $userQuest->tasks()->where('quest_task_id', $questTask->id)->firstOrFail();
@@ -72,7 +73,7 @@ class UserQuestController extends Controller
 			}
 
 			match ($action) {
-				AppAction::Checkin, AppAction::Photo => $this->checkIn($engine, $userQuest, $userTask, $input),
+				AppAction::Checkin, AppAction::Photo => $place = $this->checkIn($engine, $userQuest, $userTask, $input),
 				AppAction::Scan => $this->scan($engine, $userQuest, $userTask, $input['code']),
 				AppAction::Answer => $this->answer($engine, $userQuest, $userTask, $input['question'], $input['choice']),
 			};
@@ -89,6 +90,7 @@ class UserQuestController extends Controller
 		return response()->json([
 			'status' => $presenter->status($userQuest),
 			'quest' => $engine->isVisible($userQuest) ? $presenter->present($userQuest) : null,
+			'place' => $place === null ? null : ['name' => $place],
 		]);
 	}
 
@@ -158,13 +160,17 @@ class UserQuestController extends Controller
 		];
 	}
 
-	private function checkIn(QuestEngine $engine, UserQuest $userQuest, UserQuestTask $userTask, array $position): void
+	private function checkIn(QuestEngine $engine, UserQuest $userQuest, UserQuestTask $userTask, array $position): string
 	{
+		$visited = $userTask->visitedPlaces()->pluck('places.id');
+
 		match ($engine->checkIn($userQuest, $userTask, $position['latitude'], $position['longitude'], $position['accuracy'])) {
 			CheckInResult::Validated => null,
 			CheckInResult::NotThere => throw ValidationException::withMessages(['position' => "Tu n'es pas encore sur place."]),
 			CheckInResult::AlreadyVisited => throw ValidationException::withMessages(['position' => 'Tu as déjà validé ce lieu : trouves-en un autre.']),
 		};
+
+		return $userTask->visitedPlaces()->whereNotIn('places.id', $visited)->value('places.name');
 	}
 
 	private function scan(QuestEngine $engine, UserQuest $userQuest, UserQuestTask $userTask, string $code): void

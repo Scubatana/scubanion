@@ -114,14 +114,14 @@ class PhotoQuestTest extends TestCase
 		$userQuestId = $this->myQuestId();
 		$albert = ['latitude' => 43.6956, 'longitude' => 7.2686];
 
-		$this->photo($userQuestId, $task, $albert)->assertOk()->assertJsonPath('quest.tasks.0.value', 1);
+		$this->photo($userQuestId, $task, $albert)->assertOk()->assertJsonPath('quest.tasks.0.value', 1)->assertJsonPath('place.name', 'Jardin Albert Ier');
 		$this->travel(1)->minutes();
 		$this->photo($userQuestId, $task, $albert)
 			->assertUnprocessable()
 			->assertJsonValidationErrors(['position' => 'Tu as déjà validé ce lieu : trouves-en un autre.']);
 		$this->travel(1)->minutes();
 
-		$this->photo($userQuestId, $task, ['latitude' => 43.6953, 'longitude' => 7.2806])->assertOk()->assertJsonPath('status', 'completed');
+		$this->photo($userQuestId, $task, ['latitude' => 43.6953, 'longitude' => 7.2806])->assertOk()->assertJsonPath('status', 'completed')->assertJsonPath('place.name', 'Parc du Château');
 	}
 
 	public function test_a_photo_taken_offline_is_accepted_later(): void
