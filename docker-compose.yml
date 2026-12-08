@@ -53,25 +53,64 @@ services:
       - mqtt_comptes:/mosquitto/comptes:ro
       - ${MQTT_TLS_DIR:-./certificat-mqtt}:/certificat:ro
     depends_on:
-      backend:
-        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
     networks:
       - iot
     restart: unless-stopped
 
-  backend:
+  # Tâche unique, avant tout le reste : migrations et comptes du broker. La sortir de backend permet de
+  # répliquer l'API sans que chaque réplique lance les migrations en même temps.
+  migrate:
     build: &backend-build
       context: ./scubatana.backend
     image: ${DOCKERHUB_NAMESPACE:-scubatana}/scubanion-backend:${IMAGE_TAG:-latest}
+    # migrate ne redémarre pas (restart: "no") : s'il échouait, tout ce qui en dépend resterait arrêté. Les
+    # migrations ont donc 5 essais à 5 s d'intervalle (base pas encore prête, verrou, connexion coupée).
+    command:
+      - sh
+      - -c
+      - |
+        essai=1
+        until php artisan migrate --force; do
+          if [ "$$essai" -ge 5 ]; then
+            echo "Migrations en échec après 5 essais : backend, scheduler, bornes et mosquitto ne démarreront pas." >&2
+            exit 1
+          fi
+          echo "Migrations en échec (essai $$essai sur 5), nouvel essai dans 5 s." >&2
+          essai=$$((essai + 1))
+          sleep 5
+        done
+        php artisan bornes:comptes-mqtt || echo "Comptes MQTT non écrits : le broker ne démarrera pas sans MQTT_USERNAME et MQTT_PASSWORD." >&2
     environment:
       <<: *laravel-environment
-      RUN_MIGRATIONS: "true"
-      METRICS_TOKEN: ${METRICS_TOKEN:-}
     volumes:
       - mqtt_comptes:/var/www/html/storage/app/mqtt
+    # Le HEALTHCHECK de l'image interroge php-fpm, qui ne tourne pas ici.
+    healthcheck:
+      disable: true
     depends_on:
       mariadb:
         condition: service_healthy
+    networks:
+      - donnees
+    restart: "no"
+
+  backend:
+    build: *backend-build
+    image: ${DOCKERHUB_NAMESPACE:-scubatana}/scubanion-backend:${IMAGE_TAG:-latest}
+    environment:
+      <<: *laravel-environment
+      METRICS_TOKEN: ${METRICS_TOKEN:-}
+    volumes:
+      - mqtt_comptes:/var/www/html/storage/app/mqtt
+    # L'API est sans état (jetons, cache et sessions en base) : on peut en lancer plusieurs répliques,
+    # que nginx se partage. Voir docs/r507-pipeline.md, « Passage à l'échelle ».
+    deploy:
+      replicas: ${BACKEND_REPLICAS:-1}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
     networks:
       - donnees
       - web
@@ -90,8 +129,8 @@ services:
       timeout: 3s
       retries: 3
     depends_on:
-      backend:
-        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
     networks:
       - donnees
     restart: unless-stopped
@@ -108,8 +147,8 @@ services:
       timeout: 3s
       retries: 3
     depends_on:
-      backend:
-        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
       mosquitto:
         condition: service_healthy
     networks:
