@@ -52,6 +52,7 @@ Une quête est donnée à un joueur (automatiquement selon son ambition ou sa zo
 | -------- | ----------------- |
 | `auto` | rien : le serveur fait avancer la tâche seul (les pas) |
 | `checkin` | rien d'obligatoire : la tâche se valide toute seule avec la position envoyée chaque minute. Un bouton « Je suis sur place » envoie la position tout de suite |
+| `photo` | un bouton « Prendre la photo » ouvre l'appareil photo. La photo reste sur le téléphone, dans l'album « Mes souvenirs » ; l'app n'envoie que la position du moment |
 | `scan` | envoyer le code scanné |
 | `answer` | afficher les questions et envoyer les réponses une par une |
 | `meet` | rien : la tâche avance quand une rencontre avec un autre joueur est validée |
@@ -68,6 +69,7 @@ Fait avancer une tâche de l'étape en cours. Le corps dépend de l'action :
 | `action` | Corps |
 | -------- | ----- |
 | `checkin` | `latitude`, `longitude`, et si possible `accuracy_m` (précision en mètres) et `mocked` (position simulée signalée par Android) |
+| `photo` | les mêmes champs que `checkin` |
 | `scan` | `code` |
 | `answer` | `question` (indice, dans l'ordre), `choice` (indice du choix) |
 
@@ -82,6 +84,7 @@ Réponse **200** :
 - `status` : `active`, `completed` (la quête est finie) ou `failed` (mauvaise réponse à un quiz : la quête est ratée).
 - `quest` vaut `null` quand la quête n'a plus rien à montrer : finie ou ratée, sans récompense à récupérer.
 - Un `checkin` passe par le même contrôle anti téléportation que `POST /me/position`. La précision envoyée élargit la zone du lieu, au plus de 50 m. Pour un type de lieu avec une cible supérieure à 1, chaque lieu ne compte qu'une fois.
+- Une `photo` est vérifiée exactement comme un `checkin`, avec la même erreur `position`. Le serveur ne reçoit pas la photo : il ne peut donc pas vérifier qu'elle a été prise, c'est l'app qui l'exige. Contrairement au `checkin`, la position envoyée chaque minute ne valide jamais une tâche `photo`.
 
 Erreurs :
 - **422** `position` : « Tu n'es pas encore sur place. », ou « Tu as déjà validé ce lieu » pour un type de lieu ;

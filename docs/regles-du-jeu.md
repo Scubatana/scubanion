@@ -41,6 +41,7 @@ La conception suit la proposition d'Evan sur la PR #10.
 | ------ | ----------------------- |
 | `auto` (pas) | les pas comptent seulement depuis le déblocage de l'étape : le total du joueur à ce moment est gardé dans `baseline`. La tâche avance à chaque envoi de pas, sans attendre que le joueur ouvre ses quêtes |
 | `checkin` | le joueur est dans le rayon du lieu (100 m par défaut) ou à l'intérieur de son contour, avec une marge égale à la précision du GPS, plafonnée à 50 m. Un lieu précis se valide en une visite. Pour un type de lieu, n'importe quel lieu actif de ce type convient, mais chaque lieu ne compte qu'une fois (« passe par 3 arrêts de bus » demande 3 arrêts différents). La tâche se valide toute seule dès qu'une position envoyée par l'app (chaque minute, app ouverte) tombe dans le lieu ; le bouton « Je suis sur place » reste là pour valider tout de suite |
+| `photo` | le joueur prend une photo depuis l'app, dans le lieu ou dans un lieu du type demandé, avec les mêmes règles de distance qu'un `checkin`. Seul le bouton « Prendre la photo » valide la tâche : passer devant le lieu ne suffit pas. La photo ne quitte jamais le téléphone ; le serveur ne reçoit que la position au moment de la photo |
 | `scan` | le code envoyé correspond, sans tenir compte de la casse ni des espaces ; il n'est jamais envoyé à l'app |
 | `answer` | quiz : une question à la fois, dans l'ordre, un seul essai. Une erreur fait rater la quête. Les réponses ne sortent jamais du serveur |
 | `meet` | chaque rencontre validée depuis le déblocage de l'étape compte |
