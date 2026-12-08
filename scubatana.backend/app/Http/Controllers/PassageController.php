@@ -3,15 +3,17 @@
 namespace App\Http\Controllers;
 
 use App\Http\Resources\CompanionResource;
+use App\Services\EncounterService;
 use App\Services\PassageService;
 use App\Services\TerminalDisplay;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Throwable;
 
 class PassageController extends Controller
 {
-	public function store(Request $request, PassageService $passages): JsonResponse
+	public function store(Request $request, PassageService $passages, EncounterService $encounters): JsonResponse
 	{
 		$data = $request->validate([
 			'token' => ['required', 'string', 'max:64'],
@@ -23,6 +25,13 @@ class PassageController extends Controller
 		]);
 
 		$passage = $passages->record($request->user(), $data['token'], $this->position($request, $data));
+
+		try {
+			$encounters->meetAtTerminal($passage);
+		} catch (Throwable $error) {
+			report($error);
+		}
+
 		$display = $passages->display($passage);
 		$terminal = $passage->terminal;
 

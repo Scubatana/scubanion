@@ -4,6 +4,7 @@ use App\Http\Controllers\AccountController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BlockController;
 use App\Http\Controllers\CompanionController;
+use App\Http\Controllers\EncounterController;
 use App\Http\Controllers\EventController;
 use App\Http\Controllers\FriendController;
 use App\Http\Controllers\MapController;
@@ -43,6 +44,8 @@ Route::middleware('auth:sanctum')->group(function () {
 	Route::post('/me/friends', [FriendController::class, 'store'])->middleware('throttle:friend-invite');
 	Route::get('/me/friends/qr', [FriendController::class, 'qr'])->middleware('throttle:30,1');
 	Route::post('/me/friends/qr', [FriendController::class, 'scan'])->middleware('throttle:20,1');
+	Route::get('/me/encounters/qr', [EncounterController::class, 'qr'])->middleware('throttle:30,1');
+	Route::post('/me/encounters', [EncounterController::class, 'store'])->middleware('throttle:20,1');
 	Route::post('/me/friends/{friendship}/accept', [FriendController::class, 'accept']);
 	Route::post('/me/friends/{friendship}/cheer', [FriendController::class, 'cheer'])->middleware('throttle:30,1');
 	Route::delete('/me/friends/{friendship}', [FriendController::class, 'destroy']);
