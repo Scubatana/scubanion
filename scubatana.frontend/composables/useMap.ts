@@ -1,4 +1,3 @@
-import { Preferences } from "@capacitor/preferences";
 import { currentPosition } from "~/utils/geolocation";
 import {
 	buildBbox,
@@ -26,22 +25,12 @@ interface TerminalsResponse {
 }
 
 async function isLocationConsentGranted(): Promise<boolean> {
-	const playerId = usePlayer().player.value?.id;
-
-	if (playerId === undefined) {
+	if (usePlayer().player.value === null) {
 		return false;
 	}
 
 	try {
-		const raw = (await Preferences.get({ key: `consents.${playerId}` })).value;
-
-		if (raw === null) {
-			return false;
-		}
-
-		const parsed = JSON.parse(raw) as { location?: boolean } | null;
-
-		return parsed?.location === true;
+		return (await useConsents().ensureLoaded()).location;
 	} catch {
 		return false;
 	}

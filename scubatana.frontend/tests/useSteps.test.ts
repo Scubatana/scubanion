@@ -10,8 +10,7 @@ const mocks = vi.hoisted(() => ({
 	granted: true,
 	recorded: [] as { start: number; steps: number }[],
 	emit: null as ((count: number) => void) | null,
-	appListeners: {} as Record<string, () => void>,
-	openSettings: vi.fn()
+	appListeners: {} as Record<string, () => void>
 }));
 
 vi.mock("~/utils/http", () => ({ httpRequest: mocks.httpRequest }));
@@ -48,8 +47,7 @@ vi.mock("~/utils/stepCounter", () => ({
 			mocks.emit = null;
 		};
 	},
-	readRecordedSteps: async () => mocks.recorded,
-	openStepSettings: mocks.openSettings
+	readRecordedSteps: async () => mocks.recorded
 }));
 
 mockNuxtImport("navigateTo", () => navigateTo);

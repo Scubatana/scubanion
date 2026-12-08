@@ -77,4 +77,9 @@ bool sessionOpen(uint8_t i2cSsoDyn)
 	return (i2cSsoDyn & 0x01) == 0x01;
 }
 
+bool fieldOn(uint8_t ehCtrlDyn)
+{
+	return (ehCtrlDyn & 0x04) == 0x04;
+}
+
 }

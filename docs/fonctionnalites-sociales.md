@@ -9,7 +9,7 @@ Ce qui est déjà en place est décrit ailleurs : le contrat de l'API des amis d
 - **Le multijoueur est conseillé, jamais obligatoire.** Un joueur seul fait progresser son compagnon, réussit ses quêtes et passe aux bornes sans aucune limite. Jouer à plusieurs donne des bonus plafonnés et des skins en plus, jamais un accès au reste du jeu. Notre cible est en partie isolée : si le jeu solo était bridé, elle partirait avant d'avoir trouvé quelqu'un avec qui jouer.
 - **Mais tout pousse à se voir en vrai.** Les plus belles récompenses (skins de squad, raids, moments partagés) vont à ce qui se fait ensemble, dehors. Les bornes chez les partenaires servent de point de rencontre naturel, y compris entre joueurs qui ne se connaissent pas.
 - **Coopérer, jamais punir.** On gagne ensemble. Un défi raté ne fait rien perdre.
-- **Chacun choisit ce qu'il partage** (§ 2), et rien de sensible n'est partagé par défaut.
+- **Chacun choisit ce qu'il partage** (§ 2) : les pas et la série sont visibles des amis par défaut, et se masquent d'un geste.
 - **Personne ne peut pister personne.** Aucune position, aucune zone n'est jamais montrée à un autre joueur.
 - **Le serveur décide.** Squads, bonus et récompenses sont calculés par l'API (BCK-03), avec des contraintes d'unicité en base pour qu'une même récompense ne soit jamais donnée deux fois, même si deux téléphones envoient la même requête en même temps.
 
@@ -49,21 +49,21 @@ Ces règles sont livrées **avant ou avec** la première fonctionnalité sociale
 
 ## 2. Ce que chacun partage
 
-Chaque joueur règle, dans son compte, ce que ses amis voient de lui. Les pas sont des données d'activité physique, proches des données de santé : ils ne sont pas partagés tant que le joueur ne l'a pas décidé.
+Chaque joueur règle, dans son compte, ce que ses amis voient de lui. Les pas et la série sont partagés avec les amis par défaut, pour que l'écran Amis serve dès le premier jour ; chaque joueur peut les masquer à tout moment dans ses paramètres.
 
 | Donnée                                | Visible par                 | Par défaut       |
 | -------------------------------------- | --------------------------- | ----------------- |
 | Pseudo et compagnon (apparence, skins) | Amis et membres de sa squad | Toujours visible  |
 | Niveau du compagnon                    | Amis                        | Visible           |
-| Pas du jour et objectif                | Amis                        | **Masqué** |
-| Série de jours                        | Amis                        | **Masqué** |
+| Pas du jour et objectif                | Amis                        | Visible           |
+| Série de jours                        | Amis                        | Visible           |
 | Apparition dans le fil d'activité     | Amis                        | Visible           |
 | Succès                                 | Amis                        | Visible           |
 | Apparition dans le classement          | Amis                        | **Non**     |
 
 - Un membre de sa squad qui n'est pas son ami ne voit que son pseudo et son compagnon.
 - Une invitation reçue ne montre que le pseudo.
-- `GET /me/friends` respecte déjà les réglages des pas du jour et de la série : sans accord, elle renvoie `null` et l'app affiche « Masqué ».
+- `GET /me/friends` respecte déjà les réglages des pas du jour et de la série : quand le joueur les masque, elle renvoie `null` et l'app affiche « Masqué ».
 
 ## 3. Amis
 
@@ -339,7 +339,7 @@ Proposition, à affiner au moment du développement. Chaque table est supprimée
 
 | Table                               | Contenu                                                                       |
 | ----------------------------------- | ----------------------------------------------------------------------------- |
-| `users.share_steps`, `users.share_streak` | Fait : les réglages de partage du § 2 déjà en place sont deux colonnes de `users` (faux par défaut, `PUT /me/privacy`), pas une table à part. Les réglages suivants (fil d'activité, succès, classement) s'y ajouteront |
+| `users.share_steps`, `users.share_streak` | Fait : les réglages de partage du § 2 déjà en place sont deux colonnes de `users` (vrais par défaut, `PUT /me/privacy`), pas une table à part. Les réglages suivants (fil d'activité, succès, classement) s'y ajouteront |
 | `blocks`, `reports`             | Blocages ; signalements avec motif et état d'examen                          |
 | `cheers`                          | Coups de patte : qui, à qui, quel jour (unique par paire et par jour)        |
 | `squads`, `squad_members`       | Chef, début, fin ; membres, invitation ou scan, arrivée, départ, exclusion |

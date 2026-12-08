@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { isCancellation, QrScanError, scanQrCode } from "~/utils/qrScanner";
+import { ENCOUNTER_QR_TEXTS, isCancellation, QrScanError, scanQrCode } from "~/utils/qrScanner";
 
 const { scanBarcode, isNativePlatform } = vi.hoisted(() => ({ scanBarcode: vi.fn(), isNativePlatform: vi.fn() }));
 
@@ -58,6 +58,18 @@ describe("scanQrCode", () => {
 
 		await expect(failure).rejects.toBeInstanceOf(QrScanError);
 		await expect(failure).rejects.toThrow(/caméra/);
+	});
+
+	it("asks for the encounter QR with its own words when scanning another player", async () => {
+		scanBarcode.mockResolvedValue({ ScanResult: "jeton" });
+
+		await scanQrCode(ENCOUNTER_QR_TEXTS);
+
+		expect(scanBarcode.mock.calls[0][0].scanInstructions).toBe("Vise le QR de rencontre de l'autre joueur");
+
+		scanBarcode.mockRejectedValue(new Error("camera failure"));
+
+		await expect(scanQrCode(ENCOUNTER_QR_TEXTS)).rejects.toThrow(ENCOUNTER_QR_TEXTS.cameraError);
 	});
 
 	it("in the browser, says so instead of hanging when there is no webcam", async () => {

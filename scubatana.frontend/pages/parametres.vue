@@ -1,14 +1,15 @@
 <script setup lang="ts">
 import { readableMessage } from "~/utils/apiError";
 import { formatCount } from "~/utils/labels";
+import { SETTINGS_PROMPTS } from "~/utils/permissions";
 import { GOAL_MAX, GOAL_MIN, GOAL_STEP, shiftedGoal } from "~/utils/stepGoal";
 
 const { today, load, saveGoal } = usePlayer();
 const auth = useAuth();
-const { consents, ensureLoaded: ensureConsentsLoaded, setStepsConsent, setLocationConsent } = useConsents();
+const switches = useConsentSwitches();
+const { consents, blocked } = switches;
 const loading = ref(false);
 const saving = ref(false);
-const updatingConsent = ref(false);
 const loadError = ref("");
 const saveError = ref("");
 const confirmingDeletion = ref(false);
@@ -25,39 +26,11 @@ async function refresh(): Promise<void> {
 
 	try {
 		await load();
-		await ensureConsentsLoaded();
+		await switches.sync();
 	} catch (error) {
 		loadError.value = readableMessage(error);
 	} finally {
 		loading.value = false;
-	}
-}
-
-async function toggleStepsConsent(): Promise<void> {
-	if (updatingConsent.value) {
-		return;
-	}
-
-	updatingConsent.value = true;
-
-	try {
-		await setStepsConsent(!consents.value.steps);
-	} finally {
-		updatingConsent.value = false;
-	}
-}
-
-async function toggleLocationConsent(): Promise<void> {
-	if (updatingConsent.value) {
-		return;
-	}
-
-	updatingConsent.value = true;
-
-	try {
-		await setLocationConsent(!consents.value.location);
-	} finally {
-		updatingConsent.value = false;
 	}
 }
 
@@ -80,6 +53,11 @@ async function changeGoal(offset: number): Promise<void> {
 	}
 }
 
+function openDeletion(): void {
+	deleteError.value = "";
+	confirmingDeletion.value = true;
+}
+
 async function deleteAccount(): Promise<void> {
 	if (deleting.value) {
 		return;
@@ -98,7 +76,10 @@ async function deleteAccount(): Promise<void> {
 	}
 }
 
-onMounted(refresh);
+onMounted(() => {
+	void switches.listen();
+	void refresh();
+});
 </script>
 
 <template>
@@ -129,11 +110,10 @@ onMounted(refresh);
 			</div>
 			<div class="card stack-tight">
 				<span class="section-title">Confidentialité et données (RGPD)</span>
-				<p class="gallery-note">Tu peux activer ou suspendre à tout moment la collecte de chaque donnée utilisée par Scubanion.</p>
 				<div class="consent-row">
 					<div class="consent-copy">
 						<b>Activité physique</b>
-						<span class="gallery-note">Comptage et synchronisation quotidienne de tes pas pour faire progresser ton compagnon.</span>
+						<span class="gallery-note">Compte tes pas pour faire grandir ton compagnon.</span>
 					</div>
 					<button
 						class="consent-switch"
@@ -142,8 +122,8 @@ onMounted(refresh);
 						role="switch"
 						:aria-checked="consents.steps"
 						aria-label="Autoriser le suivi de l'activité physique"
-						:disabled="updatingConsent"
-						@click="toggleStepsConsent"
+						:disabled="switches.busy.value"
+						@click="switches.toggle('steps')"
 					>
 						<span></span>
 					</button>
@@ -151,7 +131,7 @@ onMounted(refresh);
 				<div class="consent-row">
 					<div class="consent-copy">
 						<b>Position géographique</b>
-						<span class="gallery-note">Vérification ponctuelle de ta présence sur les lieux de quête et devant les bornes.</span>
+						<span class="gallery-note">Valide ta présence sur les lieux de quête et aux bornes.</span>
 					</div>
 					<button
 						class="consent-switch"
@@ -160,35 +140,54 @@ onMounted(refresh);
 						role="switch"
 						:aria-checked="consents.location"
 						aria-label="Autoriser l'utilisation de la position géographique"
-						:disabled="updatingConsent"
-						@click="toggleLocationConsent"
+						:disabled="switches.busy.value"
+						@click="switches.toggle('location')"
 					>
 						<span></span>
 					</button>
 				</div>
 			</div>
 			<PrivacySharingCard />
-			<div class="card stack-tight">
+			<NuxtLink class="card settings-link" to="/bloques">
 				<span class="section-title">Joueurs bloqués</span>
-				<p class="gallery-note">Les joueurs que tu as bloqués ne peuvent plus t'ajouter en ami.</p>
-				<NuxtLink class="btn btn-ghost" to="/bloques">Voir les joueurs bloqués</NuxtLink>
-			</div>
+				<span class="settings-link-arrow" aria-hidden="true">›</span>
+			</NuxtLink>
 			<p v-if="loading && !today" class="gallery-note note-self-centered">Chargement…</p>
 			<div v-if="loadError" class="card stack-tight">
 				<p class="form-error">{{ loadError }}</p>
 				<button class="btn btn-ghost" type="button" :disabled="loading" @click="refresh">Réessayer</button>
 			</div>
-			<div class="card stack-tight">
-				<span class="section-title">Supprimer mon compte</span>
-				<p class="gallery-note">Ton compagnon, tes pas et toutes tes données sont effacés du serveur et de ce téléphone. C'est définitif.</p>
-				<template v-if="confirmingDeletion">
-					<button class="btn btn-danger" type="button" :disabled="deleting" @click="deleteAccount">{{ deleting ? "Suppression…" : "Supprimer définitivement" }}</button>
-					<button class="btn btn-ghost" type="button" :disabled="deleting" @click="confirmingDeletion = false">Annuler</button>
-				</template>
-				<button v-else class="btn btn-ghost" type="button" @click="confirmingDeletion = true">Supprimer mon compte</button>
-				<p v-if="deleteError" class="form-error">{{ deleteError }}</p>
-			</div>
+			<button class="delete-link" type="button" @click="openDeletion">Supprimer mon compte</button>
 		</div>
+		<DeleteAccountPrompt v-if="confirmingDeletion" :deleting="deleting" :error="deleteError" @confirm="deleteAccount" @cancel="confirmingDeletion = false" />
+		<SettingsPrompt v-if="blocked" :title="SETTINGS_PROMPTS[blocked].title" :text="SETTINGS_PROMPTS[blocked].text" @settings="switches.openSettings()" @later="switches.dismiss()" />
 		<BottomNav />
 	</div>
 </template>
+
+<style scoped>
+.settings-link {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	text-decoration: none;
+	color: inherit;
+}
+
+.settings-link-arrow {
+	font-size: 26px;
+	line-height: 1;
+	color: var(--ink-soft);
+}
+
+.delete-link {
+	align-self: center;
+	padding: 8px 12px;
+	border: none;
+	background: none;
+	color: var(--coral-dark);
+	font: inherit;
+	font-size: 13px;
+	font-weight: 600;
+}
+</style>

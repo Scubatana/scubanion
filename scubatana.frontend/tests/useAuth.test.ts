@@ -2,10 +2,11 @@ import { mockNuxtImport } from "@nuxt/test-utils/runtime";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { PENDING_EMAIL_TTL_MS } from "~/utils/pendingEmail";
 
-const { httpRequest, navigateTo, storage } = vi.hoisted(() => ({
+const { httpRequest, navigateTo, storage, removedFolders } = vi.hoisted(() => ({
 	httpRequest: vi.fn(),
 	navigateTo: vi.fn(),
-	storage: new Map<string, string>()
+	storage: new Map<string, string>(),
+	removedFolders: [] as string[]
 }));
 
 vi.mock("~/utils/http", () => ({ httpRequest }));
@@ -18,6 +19,15 @@ vi.mock("@capacitor/preferences", () => ({
 		},
 		remove: async ({ key }: { key: string }) => {
 			storage.delete(key);
+		}
+	}
+}));
+
+vi.mock("@capacitor/filesystem", () => ({
+	Directory: { Data: "DATA" },
+	Filesystem: {
+		rmdir: async ({ path }: { path: string }) => {
+			removedFolders.push(path);
 		}
 	}
 }));
@@ -40,6 +50,7 @@ describe("useAuth", () => {
 		httpRequest.mockReset();
 		navigateTo.mockReset();
 		storage.clear();
+		removedFolders.length = 0;
 		clearNuxtState();
 	});
 
@@ -149,6 +160,7 @@ describe("useAuth", () => {
 		storage.set("quests.pending.1", JSON.stringify([{ questId: 1, taskId: 2, body: {} }]));
 		storage.set("consents.1", JSON.stringify({ steps: false, location: false }));
 		storage.set("passages.pending.1", JSON.stringify([{ token: "chateau-01.t3k2w0.AbCdEfGhIjKlMnOp", recorded_at: "2026-10-13T15:00:00.000Z", latitude: 43.69, longitude: 7.28 }]));
+		storage.set("quests.album.1", JSON.stringify([{ id: "5-9-1", quest: "Souvenirs de balade", task: "Prends une photo", taken_at: "2026-10-13T15:00:00.000Z" }]));
 		storage.set("steps.device", "telephone-de-lea");
 		httpRequest.mockResolvedValue({ status: 204, data: null });
 
@@ -162,6 +174,7 @@ describe("useAuth", () => {
 		expect(useSession().token.value).toBeNull();
 		expect(usePlayer().player.value).toBeNull();
 		expect([...storage.keys()]).toEqual(["steps.device"]);
+		expect(removedFolders).toEqual(["souvenirs/1"]);
 	});
 
 	it("keeps the session and the local steps when the account could not be deleted", async () => {

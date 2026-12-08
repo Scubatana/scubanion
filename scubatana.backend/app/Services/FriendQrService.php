@@ -11,15 +11,17 @@ class FriendQrService
 {
 	public const TTL_SECONDS = 60;
 
-	private const PURPOSE = 'friend-qr';
+	public const FRIEND = 'friend-qr';
 
-	public function issue(User $player): array
+	public const ENCOUNTER = 'encounter-qr';
+
+	public function issue(User $player, string $purpose = self::FRIEND): array
 	{
 		$expiresAt = now()->addSeconds(self::TTL_SECONDS);
 
 		return [
 			'token' => Crypt::encryptString(json_encode([
-				'purpose' => self::PURPOSE,
+				'purpose' => $purpose,
 				'player' => $player->id,
 				'expires' => $expiresAt->getTimestamp(),
 			])),
@@ -27,7 +29,7 @@ class FriendQrService
 		];
 	}
 
-	public function resolve(string $token): ?User
+	public function resolve(string $token, string $purpose = self::FRIEND): ?User
 	{
 		try {
 			$payload = json_decode(Crypt::decryptString($token), true);
@@ -35,7 +37,7 @@ class FriendQrService
 			return null;
 		}
 
-		if (! is_array($payload) || ($payload['purpose'] ?? null) !== self::PURPOSE || ! is_int($payload['player'] ?? null) || ! is_int($payload['expires'] ?? null)) {
+		if (! is_array($payload) || ($payload['purpose'] ?? null) !== $purpose || ! is_int($payload['player'] ?? null) || ! is_int($payload['expires'] ?? null)) {
 			return null;
 		}
 

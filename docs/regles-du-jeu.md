@@ -41,6 +41,7 @@ La conception suit la proposition d'Evan sur la PR #10.
 | ------ | ----------------------- |
 | `auto` (pas) | les pas comptent seulement depuis le déblocage de l'étape : le total du joueur à ce moment est gardé dans `baseline`. La tâche avance à chaque envoi de pas, sans attendre que le joueur ouvre ses quêtes |
 | `checkin` | le joueur est dans le rayon du lieu (100 m par défaut) ou à l'intérieur de son contour, avec une marge égale à la précision du GPS, plafonnée à 50 m. Un lieu précis se valide en une visite. Pour un type de lieu, n'importe quel lieu actif de ce type convient, mais chaque lieu ne compte qu'une fois (« passe par 3 arrêts de bus » demande 3 arrêts différents). La tâche se valide toute seule dès qu'une position envoyée par l'app (chaque minute, app ouverte) tombe dans le lieu ; le bouton « Je suis sur place » reste là pour valider tout de suite |
+| `photo` | le joueur prend une photo depuis l'app, dans le lieu ou dans un lieu du type demandé, avec les mêmes règles de distance qu'un `checkin`. Seul le bouton « Prendre la photo » valide la tâche : passer devant le lieu ne suffit pas. La photo ne quitte jamais le téléphone ; le serveur ne reçoit que la position au moment de la photo |
 | `scan` | le code envoyé correspond, sans tenir compte de la casse ni des espaces ; il n'est jamais envoyé à l'app |
 | `answer` | quiz : une question à la fois, dans l'ordre, un seul essai. Une erreur fait rater la quête. Les réponses ne sortent jamais du serveur |
 | `meet` | chaque rencontre validée depuis le déblocage de l'étape compte |
@@ -85,6 +86,23 @@ Un refus ne consomme pas le jeton : le joueur peut le renvoyer avec sa localisat
 **Limites connues.** Une app modifiée peut envoyer n'importe quelle position, et un ami qui coupe sa localisation n'est arrêté que si sa dernière position le trahit. La vérification bloque surtout l'ami qui reçoit un jeton à l'autre bout de la ville ou du pays avec l'app normale. Une borne sans lieu n'est pas vérifiée.
 
 Le code est dans `app/Services/PassageService.php`, les tests dans `tests/Feature/Bornes/PassageTest.php`.
+
+## Rencontres
+
+Une rencontre, c'est deux joueurs qui se sont vus en vrai. Elle fait avancer les tâches `meet` des deux joueurs. Le Bluetooth n'est pas utilisé ([fonctionnalites-sociales.md](fonctionnalites-sociales.md) § 11) ; une rencontre se prouve de deux façons :
+
+1. **QR de rencontre** : l'un affiche son QR (depuis une tâche `meet`, bouton « Valider une rencontre »), l'autre le scanne. Comme une capture du QR peut s'envoyer par message, le serveur recoupe les positions :
+   - chaque joueur doit avoir une position de moins de 10 minutes : celle envoyée avec le scan, sinon la dernière reçue. L'app envoie la sienne dès l'ouverture de la feuille, pour que l'autre puisse la recouper ;
+   - les deux positions doivent être à 100 m au plus l'une de l'autre, plus la précision du GPS de chacun, plafonnée à 50 m (soit 200 m au plus) ;
+   - une position simulée bloque son auteur 24 h, et le refus est alors le même que « trop loin ».
+2. **Passage à la même borne** à moins de 10 minutes d'écart : le serveur crée la rencontre tout seul en recevant le second passage. C'est l'heure du scan qui compte, pas celle de l'envoi : un passage hors ligne envoyé plus tard rencontre bien les joueurs passés au même moment. Une erreur dans la rencontre n'empêche jamais le passage.
+
+Règles communes :
+- une seule rencontre par paire et par jour ;
+- un joueur bloqué pour triche ne rencontre personne, et rien ne le lui dit ;
+- deux joueurs dont l'un a bloqué l'autre ne se rencontrent pas, et rien ne le leur dit ;
+- le QR de rencontre est distinct du QR d'ami : l'un ne rend pas amis, l'autre ne prouve pas une rencontre ;
+- seule une zone approximative est gardée (geohash de 6 caractères, environ 1,2 km sur 0,6 km), effacée au bout de 30 jours. La rencontre elle-même reste, car elle compte pour les tâches `meet`.
 
 ## Événements
 
