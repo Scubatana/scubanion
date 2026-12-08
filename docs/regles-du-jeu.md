@@ -86,6 +86,23 @@ Un refus ne consomme pas le jeton : le joueur peut le renvoyer avec sa localisat
 
 Le code est dans `app/Services/PassageService.php`, les tests dans `tests/Feature/Bornes/PassageTest.php`.
 
+## Rencontres
+
+Une rencontre, c'est deux joueurs qui se sont vus en vrai. Elle fait avancer les tâches `meet` des deux joueurs. Le Bluetooth n'est pas utilisé ([fonctionnalites-sociales.md](fonctionnalites-sociales.md) § 11) ; une rencontre se prouve de deux façons :
+
+1. **QR de rencontre** : l'un affiche son QR (depuis une tâche `meet`, bouton « Valider une rencontre »), l'autre le scanne. Comme une capture du QR peut s'envoyer par message, le serveur recoupe les positions :
+   - chaque joueur doit avoir une position de moins de 10 minutes : celle envoyée avec le scan, sinon la dernière reçue. L'app envoie la sienne dès l'ouverture de la feuille, pour que l'autre puisse la recouper ;
+   - les deux positions doivent être à 100 m au plus l'une de l'autre, plus la précision du GPS de chacun, plafonnée à 50 m (soit 200 m au plus) ;
+   - une position simulée bloque son auteur 24 h, et le refus est alors le même que « trop loin ».
+2. **Passage à la même borne** à moins de 10 minutes d'écart : le serveur crée la rencontre tout seul en recevant le second passage. C'est l'heure du scan qui compte, pas celle de l'envoi : un passage hors ligne envoyé plus tard rencontre bien les joueurs passés au même moment. Une erreur dans la rencontre n'empêche jamais le passage.
+
+Règles communes :
+- une seule rencontre par paire et par jour ;
+- un joueur bloqué pour triche ne rencontre personne, et rien ne le lui dit ;
+- deux joueurs dont l'un a bloqué l'autre ne se rencontrent pas, et rien ne le leur dit ;
+- le QR de rencontre est distinct du QR d'ami : l'un ne rend pas amis, l'autre ne prouve pas une rencontre ;
+- seule une zone approximative est gardée (geohash de 6 caractères, environ 1,2 km sur 0,6 km), effacée au bout de 30 jours. La rencontre elle-même reste, car elle compte pour les tâches `meet`.
+
 ## Événements
 
 Un événement est limité dans le temps (BOR-05) : un bonus d'XP pour un week-end, un accessoire de saison, ou les deux. Il a une période, des bornes concernées (une liste, ou toutes les bornes) et sa récompense. Il se crée avec `php artisan evenements:creer` ([api/evenements.md](api/evenements.md#créer-un-événement)) et l'app l'annonce avec `GET /api/events`.
