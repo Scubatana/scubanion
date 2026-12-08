@@ -2,12 +2,14 @@
 import { readableMessage } from "~/utils/apiError";
 import { currentPosition } from "~/utils/geolocation";
 import { formatCount } from "~/utils/labels";
+import { jpegThumbnail, photoId, taskPlace } from "~/utils/photos";
 import { actionMessage, currentQuestion, rewardLabel, statusLabel, taskFill } from "~/utils/quests";
 import type { PlayerQuest, QuestTask } from "~/utils/types";
 
-const { quests, flushErrors, flushNotice, load, act, claim, waiting, clearFlushError } = useQuests();
+const { quests, flushErrors, flushNotice, load, act, claim, waiting, validatedPlace, clearFlushError } = useQuests();
 const { catalog, ensureLoaded } = useCatalog();
 const { today } = usePlayer();
+const { album, load: loadAlbum, keep, locate } = usePhotos();
 const loading = ref(false);
 const loadError = ref("");
 const meeting = ref(false);
@@ -15,6 +17,8 @@ const busy = ref<string | null>(null);
 const errors = ref<Record<string, string>>({});
 const notice = ref("");
 const codes = ref<Record<number, string>>({});
+const camera = ref<HTMLInputElement | null>(null);
+const photoTarget = ref<{ quest: PlayerQuest; task: QuestTask } | null>(null);
 
 const accessories = computed(() => catalog.value?.accessories ?? []);
 
@@ -69,6 +73,52 @@ function checkIn(quest: PlayerQuest, task: QuestTask): void {
 	});
 }
 
+function openCamera(quest: PlayerQuest, task: QuestTask): void {
+	photoTarget.value = { quest, task };
+	camera.value?.click();
+}
+
+function photoTaken(event: Event): void {
+	const input = event.target as HTMLInputElement;
+	const image = input.files?.[0];
+	const target = photoTarget.value;
+	input.value = "";
+	photoTarget.value = null;
+
+	if (image === undefined || target === null) {
+		return;
+	}
+
+	void run(`task-${target.task.id}`, async () => {
+		const takenAt = new Date();
+		const src = await jpegThumbnail(image);
+		const id = photoId(target.quest.id, target.task.id, takenAt);
+		const kept = await keep({ id, quest: target.quest.name, task: target.task.description, place: taskPlace(target.task), taken_at: takenAt.toISOString(), src })
+			.then(() => true, () => false);
+		let outcome: string;
+
+		try {
+			outcome = await act(target.quest.id, target.task.id, { ...(await currentPosition(true)) }, true);
+		} catch (error) {
+			throw new Error(kept ? `${actionMessage(error)} Ta photo reste dans tes souvenirs.` : actionMessage(error));
+		}
+
+		void usePosition().start(false);
+
+		if (outcome === "queued") {
+			return queuedNotice(outcome);
+		}
+
+		const place = validatedPlace(target.quest.id, target.task.id);
+
+		if (kept && place !== null) {
+			await locate(id, place).catch(() => undefined);
+		}
+
+		return kept ? "Photo gardée dans tes souvenirs." : "Étape validée, mais la photo n'a pas pu être gardée.";
+	});
+}
+
 function scan(quest: PlayerQuest, task: QuestTask): void {
 	void run(`task-${task.id}`, async () => queuedNotice(await act(quest.id, task.id, { code: codes.value[task.id] ?? "" }, true)));
 }
@@ -89,7 +139,10 @@ watch(() => today.value?.steps, () => {
 	void load().catch(() => undefined);
 });
 
-onMounted(refresh);
+onMounted(() => {
+	void refresh();
+	void loadAlbum().catch(() => undefined);
+});
 </script>
 
 <template>
@@ -121,6 +174,7 @@ onMounted(refresh);
 					<span v-if="task.rewards.length > 0" class="eyebrow">Récompense : {{ rewardLabel(task.rewards, accessories) }}</span>
 					<span v-if="waiting(quest.id, task.id)" class="eyebrow">En attente de réseau</span>
 					<template v-else-if="!task.completed">
+						<button v-if="task.action === 'photo'" class="btn btn-ghost" type="button" :disabled="busy !== null" @click="openCamera(quest, task)">{{ busy === `task-${task.id}` ? "Validation…" : "Prendre la photo" }}</button>
 						<button v-if="task.action === 'checkin'" class="btn btn-ghost" type="button" :disabled="busy !== null" @click="checkIn(quest, task)">{{ busy === `task-${task.id}` ? "Localisation…" : "Je suis sur place" }}</button>
 						<template v-if="task.action === 'scan'">
 							<div class="field">
@@ -141,6 +195,14 @@ onMounted(refresh);
 				<button v-if="quest.rewards_to_claim.length > 0" class="btn btn-primary" type="button" :disabled="busy !== null" @click="collect(quest)">Récupérer : {{ rewardLabel(quest.rewards_to_claim, accessories) }}</button>
 				<p v-if="errors[`quest-${quest.id}`]" class="form-error">{{ errors[`quest-${quest.id}`] }}</p>
 			</div>
+			<NuxtLink v-if="album.length > 0" to="/souvenirs" class="card album-link">
+				<img :src="album[0]?.src" alt="">
+				<span class="album-link-text">
+					<span class="section-title">Mes souvenirs</span>
+					<span class="gallery-note">{{ album.length }} photo{{ album.length > 1 ? "s" : "" }}</span>
+				</span>
+				<span class="album-link-arrow" aria-hidden="true">›</span>
+			</NuxtLink>
 			<p v-if="!loading && !loadError && quests.length === 0" class="gallery-note note-self-centered">Aucune quête pour le moment.</p>
 			<p v-if="loading && quests.length === 0" class="gallery-note note-self-centered">Chargement…</p>
 			<div v-if="loadError" class="card stack-tight">
@@ -148,6 +210,37 @@ onMounted(refresh);
 				<button class="btn btn-ghost" type="button" :disabled="loading" @click="refresh">Réessayer</button>
 			</div>
 		</div>
+		<input ref="camera" type="file" accept="image/*" capture="environment" hidden @change="photoTaken">
 		<BottomNav />
 	</div>
 </template>
+
+<style scoped>
+.album-link {
+	display: flex;
+	align-items: center;
+	gap: 14px;
+	text-decoration: none;
+	color: inherit;
+}
+
+.album-link img {
+	width: 56px;
+	height: 56px;
+	flex: none;
+	object-fit: cover;
+	border-radius: var(--radius-sm);
+}
+
+.album-link-text {
+	flex: 1;
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+}
+
+.album-link-arrow {
+	font-size: 26px;
+	color: var(--ink-soft);
+}
+</style>

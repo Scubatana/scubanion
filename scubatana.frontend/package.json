@@ -21,6 +21,7 @@
     "@capacitor/app": "^8.1.2",
     "@capacitor/barcode-scanner": "^3.1.5",
     "@capacitor/core": "^8.1.0",
+    "@capacitor/filesystem": "^8.1.6",
     "@capacitor/preferences": "^8.0.1",
     "nuxt": "4.4.8",
     "qrcode": "^1.5.4",
