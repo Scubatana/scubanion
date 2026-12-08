@@ -33,5 +33,6 @@ Un fichier par domaine dans ce dossier :
 - [Bornes](bornes.md) : validation d'un passage par jeton NFC signé, historique des passages.
 - [Événements](evenements.md) : événements limités dans le temps (bonus d'XP, accessoire de saison) et leur création.
 - [Sécurité entre joueurs](securite.md) : bloquer, débloquer et signaler un joueur.
+- [Rencontres](rencontres.md) : QR de rencontre et validation d'une rencontre entre deux joueurs.
 
 Chaque nouvelle fonctionnalité (rencontres, équipes…) ajoute son propre fichier dans ce dossier, pour que les PR en parallèle ne se gênent pas.
