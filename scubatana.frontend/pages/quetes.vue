@@ -2,14 +2,14 @@
 import { readableMessage } from "~/utils/apiError";
 import { currentPosition } from "~/utils/geolocation";
 import { formatCount } from "~/utils/labels";
-import { jpegThumbnail, photoDay, photoId } from "~/utils/photos";
+import { jpegThumbnail, photoId, taskPlace } from "~/utils/photos";
 import { actionMessage, currentQuestion, rewardLabel, statusLabel, taskFill } from "~/utils/quests";
 import type { PlayerQuest, QuestTask } from "~/utils/types";
 
-const { quests, flushErrors, flushNotice, load, act, claim, waiting, clearFlushError } = useQuests();
+const { quests, flushErrors, flushNotice, load, act, claim, waiting, validatedPlace, clearFlushError } = useQuests();
 const { catalog, ensureLoaded } = useCatalog();
 const { today } = usePlayer();
-const { album, load: loadAlbum, keep } = usePhotos();
+const { album, load: loadAlbum, keep, locate } = usePhotos();
 const loading = ref(false);
 const loadError = ref("");
 const busy = ref<string | null>(null);
@@ -91,7 +91,8 @@ function photoTaken(event: Event): void {
 	void run(`task-${target.task.id}`, async () => {
 		const takenAt = new Date();
 		const src = await jpegThumbnail(image);
-		const kept = await keep({ id: photoId(target.quest.id, target.task.id, takenAt), quest: target.quest.name, task: target.task.description, taken_at: takenAt.toISOString(), src })
+		const id = photoId(target.quest.id, target.task.id, takenAt);
+		const kept = await keep({ id, quest: target.quest.name, task: target.task.description, place: taskPlace(target.task), taken_at: takenAt.toISOString(), src })
 			.then(() => true, () => false);
 		let outcome: string;
 
@@ -107,7 +108,13 @@ function photoTaken(event: Event): void {
 			return queuedNotice(outcome);
 		}
 
-		return kept ? "Photo gardée dans tes souvenirs, sur ce téléphone." : "Étape validée, mais la photo n'a pas pu être gardée sur ce téléphone.";
+		const place = validatedPlace(target.quest.id, target.task.id);
+
+		if (kept && place !== null) {
+			await locate(id, place).catch(() => undefined);
+		}
+
+		return kept ? "Photo gardée dans tes souvenirs." : "Étape validée, mais la photo n'a pas pu être gardée.";
 	});
 }
 
@@ -185,16 +192,14 @@ onMounted(() => {
 				<button v-if="quest.rewards_to_claim.length > 0" class="btn btn-primary" type="button" :disabled="busy !== null" @click="collect(quest)">Récupérer : {{ rewardLabel(quest.rewards_to_claim, accessories) }}</button>
 				<p v-if="errors[`quest-${quest.id}`]" class="form-error">{{ errors[`quest-${quest.id}`] }}</p>
 			</div>
-			<div v-if="album.length > 0" class="card stack-tight">
-				<span class="section-title">Mes souvenirs</span>
-				<p class="gallery-note">Ces photos restent sur ce téléphone : elles ne sont jamais envoyées.</p>
-				<div class="album-grid">
-					<figure v-for="photo in album" :key="photo.id" class="album-photo">
-						<img :src="photo.src" :alt="photo.task">
-						<figcaption class="eyebrow">{{ photo.quest }}, {{ photoDay(photo.taken_at) }}</figcaption>
-					</figure>
-				</div>
-			</div>
+			<NuxtLink v-if="album.length > 0" to="/souvenirs" class="card album-link">
+				<img :src="album[0]?.src" alt="">
+				<span class="album-link-text">
+					<span class="section-title">Mes souvenirs</span>
+					<span class="gallery-note">{{ album.length }} photo{{ album.length > 1 ? "s" : "" }}</span>
+				</span>
+				<span class="album-link-arrow" aria-hidden="true">›</span>
+			</NuxtLink>
 			<p v-if="!loading && !loadError && quests.length === 0" class="gallery-note note-self-centered">Aucune quête pour le moment.</p>
 			<p v-if="loading && quests.length === 0" class="gallery-note note-self-centered">Chargement…</p>
 			<div v-if="loadError" class="card stack-tight">
@@ -208,23 +213,31 @@ onMounted(() => {
 </template>
 
 <style scoped>
-.album-grid {
-	display: grid;
-	grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
-	gap: 8px;
+.album-link {
+	display: flex;
+	align-items: center;
+	gap: 14px;
+	text-decoration: none;
+	color: inherit;
 }
 
-.album-photo {
+.album-link img {
+	width: 56px;
+	height: 56px;
+	flex: none;
+	object-fit: cover;
+	border-radius: var(--radius-sm);
+}
+
+.album-link-text {
+	flex: 1;
 	display: flex;
 	flex-direction: column;
-	gap: 4px;
-	margin: 0;
+	gap: 2px;
 }
 
-.album-photo img {
-	width: 100%;
-	aspect-ratio: 1;
-	object-fit: cover;
-	border-radius: var(--radius-md);
+.album-link-arrow {
+	font-size: 26px;
+	color: var(--ink-soft);
 }
 </style>

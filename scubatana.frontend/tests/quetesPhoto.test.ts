@@ -157,16 +157,17 @@ describe("page Quêtes, photo de sortie", () => {
 		mounted = null;
 	});
 
-	it("sends only the position, never the picture, and shows the photo in the album", async () => {
-		serverAnswers(async () => ({ status: 200, data: { status: "completed", quest: null } }));
+	it("sends only the position, never the picture, and keeps the photo with the place validated by the server", async () => {
+		serverAnswers(async () => ({ status: 200, data: { status: "completed", quest: null, place: { name: "Jardin Albert Ier" } } }));
 
 		const page = await takePhoto();
 
 		expect(sentBody()).toMatchObject({ latitude: 43.6953, longitude: 7.2806, accuracy_m: 12, mocked: false });
 		expect(JSON.stringify(sentBody())).not.toContain("QUJD");
-		expect(page.text()).toContain("Photo gardée dans tes souvenirs, sur ce téléphone.");
-		expect(page.text()).toContain("Mes souvenirs");
-		expect(page.find(".album-photo img").attributes("src")).toBe("data:image/jpeg;base64,QUJD");
+		expect(page.text()).toContain("Photo gardée dans tes souvenirs.");
+		expect(usePhotos().album.value[0].place).toBe("Jardin Albert Ier");
+		expect(page.get("a.album-link").attributes("href")).toBe("/souvenirs");
+		expect(page.get("a.album-link").text()).toContain("1 photo");
 	});
 
 	it("keeps the photo in the album when the server refuses it, and says so", async () => {
@@ -176,6 +177,7 @@ describe("page Quêtes, photo de sortie", () => {
 
 		expect(page.text()).toContain("Tu n'es pas encore sur place. Ta photo reste dans tes souvenirs.");
 		expect(usePhotos().album.value).toHaveLength(1);
+		expect(usePhotos().album.value[0].place).toBe("Parc");
 		expect(files.size).toBe(1);
 	});
 

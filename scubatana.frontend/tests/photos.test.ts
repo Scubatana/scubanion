@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ALBUM_MAX, addToAlbum, jpegThumbnail, parseAlbum, photoDay, scaledSize, toBase64, toDataUrl, UNREADABLE_PHOTO, type AlbumPhoto } from "~/utils/photos";
+import { ALBUM_MAX, addToAlbum, containedBox, dismissProgress, jpegThumbnail, parseAlbum, photoMoment, scaledSize, slideAt, taskPlace, toBase64, toDataUrl, UNREADABLE_PHOTO, zoomBetween, type AlbumPhoto } from "~/utils/photos";
+import type { QuestTask } from "~/utils/types";
 
 const { storage, files } = vi.hoisted(() => ({
 	storage: new Map<string, string>(),
@@ -43,7 +44,7 @@ vi.mock("@capacitor/filesystem", () => ({
 }));
 
 function photo(id: string): AlbumPhoto {
-	return { id, quest: "Souvenirs de balade", task: "Prends une photo dans un parc", taken_at: "2026-12-08T14:00:00.000Z", src: toDataUrl(`IMG${id}`) };
+	return { id, quest: "Souvenirs de balade", task: "Prends une photo dans un parc", place: "Parc", taken_at: "2026-12-08T14:00:00.000Z", src: toDataUrl(`IMG${id}`) };
 }
 
 function signIn(id: number): void {
@@ -87,11 +88,15 @@ describe("photos utils", () => {
 		expect(parseAlbum(null)).toEqual([]);
 		expect(parseAlbum("{oops")).toEqual([]);
 		expect(parseAlbum("{\"id\":\"a\"}")).toEqual([]);
-		expect(parseAlbum(JSON.stringify([{ id: "../evil", quest: "q", task: "t", taken_at: "d" }, { id: "ok", quest: "q", task: "t", taken_at: "d", src: "huge" }, { id: "nope" }])))
-			.toEqual([{ id: "ok", quest: "q", task: "t", taken_at: "d" }]);
+		expect(parseAlbum(JSON.stringify([{ id: "../evil", quest: "q", task: "t", taken_at: "d" }, { id: "ok", quest: "q", task: "t", place: "Parc Phoenix", taken_at: "d", src: "huge" }, { id: "bad-place", quest: "q", task: "t", place: 3, taken_at: "d" }, { id: "nope" }])))
+			.toEqual([{ id: "ok", quest: "q", task: "t", place: "Parc Phoenix", taken_at: "d" }]);
 	});
 
-	it("shrinks a picture to fit 480 px without ever enlarging it", () => {
+	it("reads a photo kept before places were stored, with no place", () => {
+		expect(parseAlbum(JSON.stringify([{ id: "old", quest: "q", task: "t", taken_at: "d" }]))).toEqual([{ id: "old", quest: "q", task: "t", place: null, taken_at: "d" }]);
+	});
+
+	it("shrinks a picture to fit a square without ever enlarging it", () => {
 		expect(scaledSize(4000, 3000, 480)).toEqual({ width: 480, height: 360 });
 		expect(scaledSize(3000, 4000, 480)).toEqual({ width: 360, height: 480 });
 		expect(scaledSize(200, 100, 480)).toEqual({ width: 200, height: 100 });
@@ -107,7 +112,7 @@ describe("photos utils", () => {
 		const thumbnail = await jpegThumbnail(new Blob(["x"], { type: "image/jpeg" }));
 
 		expect(thumbnail).toBe("data:image/jpeg;base64,QUJD");
-		expect(drawImage).toHaveBeenCalledWith(expect.anything(), 0, 0, 480, 360);
+		expect(drawImage).toHaveBeenCalledWith(expect.anything(), 0, 0, 1080, 810);
 		expect(toDataURL.mock.calls[0][0]).toBe("image/jpeg");
 		expect(close).toHaveBeenCalled();
 	});
@@ -125,8 +130,44 @@ describe("photos utils", () => {
 		expect(toDataUrl("QUJD")).toBe("data:image/jpeg;base64,QUJD");
 	});
 
-	it("dates a photo in French, at the time of Paris", () => {
-		expect(photoDay("2026-12-31T23:30:00.000Z")).toBe("1 janvier");
+	it("dates a photo in French with its time, at the time of Paris", () => {
+		expect(photoMoment("2026-12-31T23:30:00.000Z")).toBe("Vendredi 1 janvier à 00:30");
+	});
+
+	it("names the place of a task, or its type of place", () => {
+		const task = { place: null, place_type: null } as unknown as QuestTask;
+
+		expect(taskPlace({ ...task, place: { name: "Colline du Château" } } as unknown as QuestTask)).toBe("Colline du Château");
+		expect(taskPlace({ ...task, place_type: { code: "park", label: "Parc" } } as unknown as QuestTask)).toBe("Parc");
+		expect(taskPlace(task)).toBeNull();
+	});
+
+	it("finds where a photo is really shown inside a full screen frame", () => {
+		const box = containedBox(1080, 1440, { x: 0, y: 0, width: 400, height: 800 });
+
+		expect(box?.x).toBe(0);
+		expect(box?.y).toBeCloseTo(133.33);
+		expect(box?.width).toBe(400);
+		expect(box?.height).toBeCloseTo(533.33);
+		expect(containedBox(0, 0, { x: 0, y: 0, width: 400, height: 800 })).toBeNull();
+	});
+
+	it("moves and shrinks a shown photo onto its thumbnail", () => {
+		expect(zoomBetween({ x: 0, y: 200, width: 400, height: 400 }, { x: 20, y: 100, width: 100, height: 100 })).toEqual({ x: -130, y: -250, scale: 0.25 });
+	});
+
+	it("knows which photo the gallery has scrolled to", () => {
+		expect(slideAt(0, 400, 3)).toBe(0);
+		expect(slideAt(410, 400, 3)).toBe(1);
+		expect(slideAt(5000, 400, 3)).toBe(2);
+		expect(slideAt(300, 0, 3)).toBe(0);
+	});
+
+	it("shrinks the photo and fades the background while it is pulled down", () => {
+		expect(dismissProgress(0)).toEqual({ scale: 1, fade: 1 });
+		expect(dismissProgress(200)).toEqual({ scale: 0.825, fade: 0.6 });
+		expect(dismissProgress(2000).scale).toBeCloseTo(0.65);
+		expect(dismissProgress(2000).fade).toBeCloseTo(0.2);
 	});
 });
 
@@ -142,7 +183,7 @@ describe("usePhotos", () => {
 		await usePhotos().keep(photo("a"));
 
 		expect(files.get("souvenirs/1/a.jpg")).toBe("IMGa");
-		expect(JSON.parse(storage.get("quests.album.1") ?? "[]")).toEqual([{ id: "a", quest: "Souvenirs de balade", task: "Prends une photo dans un parc", taken_at: "2026-12-08T14:00:00.000Z" }]);
+		expect(JSON.parse(storage.get("quests.album.1") ?? "[]")).toEqual([{ id: "a", quest: "Souvenirs de balade", task: "Prends une photo dans un parc", place: "Parc", taken_at: "2026-12-08T14:00:00.000Z" }]);
 		expect(storage.get("quests.album.1")).not.toContain("IMGa");
 	});
 
@@ -183,6 +224,16 @@ describe("usePhotos", () => {
 		await usePhotos().load();
 
 		expect(usePhotos().album.value.map((entry) => entry.id)).toEqual(["b"]);
+	});
+
+	it("names the exact place once the server has validated the photo", async () => {
+		await usePhotos().keep(photo("a"));
+
+		await usePhotos().locate("a", "Jardin Albert Ier");
+		usePhotos().reset();
+		await usePhotos().load();
+
+		expect(usePhotos().album.value[0].place).toBe("Jardin Albert Ier");
 	});
 
 	it("only forgets the album in memory on logout", async () => {

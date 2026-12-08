@@ -22,7 +22,7 @@ export function usePhotos() {
 	}
 
 	function entryOf(photo: AlbumPhoto): AlbumEntry {
-		return { id: photo.id, quest: photo.quest, task: photo.task, taken_at: photo.taken_at };
+		return { id: photo.id, quest: photo.quest, task: photo.task, place: photo.place, taken_at: photo.taken_at };
 	}
 
 	async function readPhoto(playerId: number, entry: AlbumEntry): Promise<AlbumPhoto | null> {
@@ -63,6 +63,17 @@ export function usePhotos() {
 		await Promise.all(removed.map((old) => Filesystem.deleteFile(fileOf(playerId, old.id)).catch(() => undefined)));
 	}
 
+	async function locate(id: string, place: string): Promise<void> {
+		const playerId = currentPlayer();
+
+		if (playerId === null || !album.value.some((photo) => photo.id === id)) {
+			return;
+		}
+
+		album.value = album.value.map((photo) => (photo.id === id ? { ...photo, place } : photo));
+		await Preferences.set({ key: `${ALBUM_KEY_PREFIX}${playerId}`, value: JSON.stringify(album.value.map(entryOf)) });
+	}
+
 	function reset(): void {
 		album.value = [];
 		albumOwner.value = null;
@@ -80,5 +91,5 @@ export function usePhotos() {
 		await Filesystem.rmdir({ path: folderOf(playerId), directory: Directory.Data, recursive: true }).catch(() => undefined);
 	}
 
-	return { album, load, keep, reset, discard };
+	return { album, load, keep, locate, reset, discard };
 }
