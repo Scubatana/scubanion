@@ -1,4 +1,5 @@
 #include <Arduino.h>
+#include <algorithm>
 #include <MQTT.h>
 #include <WiFi.h>
 #include <WiFiClientSecure.h>
@@ -10,8 +11,10 @@
 #include "autorites_racines.h"
 #include "messages.h"
 #include "ndef.h"
+#include "presence.h"
 #include "rtc.h"
 #include "screen.h"
+#include "tag_field.h"
 #include "tag_lock.h"
 #include "token.h"
 
@@ -32,7 +35,7 @@
 
 namespace {
 
-constexpr const char* FIRMWARE_VERSION = "0.4.1";
+constexpr const char* FIRMWARE_VERSION = "0.5.0";
 
 constexpr time_t EARLIEST_VALID_TIME = 1767225600;
 
@@ -60,6 +63,14 @@ constexpr unsigned long WAITING_MESSAGE_MS = 5000;
 constexpr unsigned long HEARTBEAT_MS = 30UL * 1000;
 
 constexpr unsigned long MQTT_RETRY_MS = 5000;
+
+constexpr unsigned long MQTT_RETRY_MAX_MS = 60UL * 1000;
+
+// Par défaut, le client TLS attend 30 s une adresse qui ne répond pas, et 120 s la négociation : la borne
+// serait figée (plus de jeton, plus de détection du téléphone). On borne ces attentes.
+constexpr uint32_t MQTT_CONNECT_TIMEOUT_SECONDS = 2;
+
+constexpr unsigned long MQTT_HANDSHAKE_TIMEOUT_SECONDS = 5;
 
 constexpr int MQTT_KEEP_ALIVE_SECONDS = 15;
 
@@ -101,6 +112,22 @@ bool tagProtectionAttempted = false;
 
 unsigned long lastTagProtectionAt = 0;
 
+// Téléphone posé sur la borne : champ NFC lu toutes les 100 ms (voir src/tag_field.cpp).
+constexpr unsigned long FIELD_POLL_MS = 100;
+
+presence::Detector phone;
+
+unsigned long lastFieldPollAt = 0;
+
+// Dernier passage (téléphone posé ou affichage reçu) : l'écran se met au repos 2 minutes après.
+unsigned long lastActivityAt = 0;
+
+// Le téléphone vient de repartir : écrire un nouveau jeton, celui qu'il a lu ne servira plus.
+bool newTokenWanted = false;
+
+// Le jeton porte l'heure à la seconde : on attend la seconde suivante pour qu'il change vraiment.
+time_t lastTokenTime = 0;
+
 bool hasToken = false;
 
 unsigned long lastTokenAt = 0;
@@ -110,6 +137,8 @@ unsigned long lastWaitingMessageAt = 0;
 bool mqttAttempted = false;
 
 unsigned long lastMqttAttemptAt = 0;
+
+unsigned long mqttRetryMs = MQTT_RETRY_MS;
 
 unsigned long lastHeartbeatAt = 0;
 
@@ -253,11 +282,13 @@ bool writeTag(const std::vector<uint8_t>& tag)
 
 void writeToken()
 {
-	const std::string scanToken = token::generate(BORNE_CODE, BORNE_SECRET, static_cast<uint64_t>(time(nullptr)));
+	const time_t now = time(nullptr);
+	const std::string scanToken = token::generate(BORNE_CODE, BORNE_SECRET, static_cast<uint64_t>(now));
 	const std::string address = std::string(NFC_URL_PREFIX) + scanToken;
 
 	tokenAttempted = true;
 	lastTokenAt = millis();
+	lastTokenTime = now;
 	hasToken = writeTag(ndef::uriTag(address));
 
 	Serial.printf(hasToken ? "Tag écrit : %s\n" : "Tag NFC non écrit (puce absente ou occupée) : %s\n", address.c_str());
@@ -284,6 +315,37 @@ void receiveDisplay(String& topic, String& payload)
 	hasPendingDisplay = true;
 }
 
+// Téléphone arrivé : on réveille l'écran (l'anneau de LED suivra, #88). Reparti : nouveau jeton dans le tag.
+void watchPhone()
+{
+	if (millis() - lastFieldPollAt < FIELD_POLL_MS) {
+		return;
+	}
+
+	lastFieldPollAt = millis();
+	bool fieldOn = false;
+
+	// Une puce qui ne répond pas (occupée pendant que le téléphone la lit) ne change rien.
+	if (!tagField::read(fieldOn)) {
+		return;
+	}
+
+	switch (phone.update(fieldOn, millis())) {
+	case presence::Event::Arrived:
+		Serial.println("Téléphone posé");
+		lastActivityAt = millis();
+		screen::wake();
+		break;
+	case presence::Event::Left:
+		Serial.println("Téléphone reparti : nouveau jeton");
+		lastActivityAt = millis();
+		newTokenWanted = true;
+		break;
+	case presence::Event::None:
+		break;
+	}
+}
+
 // Montre la réponse du serveur pendant DISPLAY_DURATION_MS, puis revient à l'écran d'accueil.
 void updateScreen()
 {
@@ -292,6 +354,7 @@ void updateScreen()
 		screen::showDisplay(pendingDisplay);
 		showingDisplay = true;
 		displayShownAt = millis();
+		lastActivityAt = displayShownAt;
 		return;
 	}
 
@@ -308,8 +371,9 @@ void updateScreen()
 		idleShownOnline = online;
 	}
 
-	// displayShownAt vaut 0 au démarrage : le repos arrive aussi 2 minutes après l'allumage.
-	if (!screen::isResting() && millis() - displayShownAt >= SCREEN_REST_AFTER_MS) {
+	// lastActivityAt vaut 0 au démarrage : le repos arrive aussi 2 minutes après l'allumage.
+	// Jamais pendant qu'un téléphone est posé.
+	if (!screen::isResting() && !phone.present() && millis() - lastActivityAt >= SCREEN_REST_AFTER_MS) {
 		screen::rest();
 		Serial.println("Écran au repos");
 	}
@@ -323,9 +387,11 @@ void publishOnline()
 	lastHeartbeatAt = millis();
 }
 
+// Une tentative bloque la boucle (au plus MQTT_CONNECT_TIMEOUT_SECONDS) : on l'évite pendant qu'un téléphone
+// est posé, et on espace les tentatives tant que le broker ne répond pas.
 void connectMqtt()
 {
-	if (mqttAttempted && millis() - lastMqttAttemptAt < MQTT_RETRY_MS) {
+	if (phone.present() || (mqttAttempted && millis() - lastMqttAttemptAt < mqttRetryMs)) {
 		return;
 	}
 
@@ -333,6 +399,7 @@ void connectMqtt()
 	lastMqttAttemptAt = millis();
 
 	if (!mqtt.connect(BORNE_CODE, BORNE_CODE, MQTT_ACCOUNT_PASSWORD.c_str())) {
+		mqttRetryMs = std::min(mqttRetryMs * 2, MQTT_RETRY_MAX_MS);
 		Serial.printf("Connexion au broker MQTT %s:%d refusée ou impossible (erreur %d, code %d)\n",
 			MQTT_HOST, MQTT_PORT, static_cast<int>(mqtt.lastError()), static_cast<int>(mqtt.returnCode()));
 #if MQTT_TLS
@@ -345,6 +412,7 @@ void connectMqtt()
 		return;
 	}
 
+	mqttRetryMs = MQTT_RETRY_MS;
 	Serial.println("Connectée au broker MQTT");
 	mqtt.subscribe(DISPLAY_TOPIC.c_str(), QOS_AT_LEAST_ONCE);
 	publishOnline();
@@ -391,7 +459,9 @@ void setup()
 
 #if MQTT_TLS
 	network.setCACert(MQTT_CA_CERT);
+	network.setHandshakeTimeout(MQTT_HANDSHAKE_TIMEOUT_SECONDS);
 #endif
+	network.setTimeout(MQTT_CONNECT_TIMEOUT_SECONDS);
 
 	mqtt.begin(MQTT_HOST, MQTT_PORT, network);
 	mqtt.setKeepAlive(MQTT_KEEP_ALIVE_SECONDS);
@@ -413,11 +483,24 @@ void loop()
 		tagProtected = tagLock::protect(BORNE_SECRET);
 	}
 
+	watchPhone();
 	keepMqttConnected();
 	updateScreen();
 
 	if (!clockIsSet()) {
 		waitForClock();
+		return;
+	}
+
+	// Rien n'est écrit sous un téléphone : la puce occupée à programmer sa mémoire pourrait lui donner un mélange
+	// de l'ancien et du nouveau jeton. Son départ écrit de toute façon un nouveau jeton.
+	if (phone.present()) {
+		return;
+	}
+
+	if (newTokenWanted && time(nullptr) != lastTokenTime) {
+		newTokenWanted = false;
+		writeToken();
 		return;
 	}
 
