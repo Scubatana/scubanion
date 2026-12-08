@@ -11,7 +11,7 @@ export interface MeetResult {
 	new: boolean;
 }
 
-export const LOCATION_CONSENT_REQUIRED = "Pour valider une rencontre, Scubanion compare ta position à celle de l'autre joueur. Active « Position géographique » dans les paramètres, puis reviens scanner.";
+export const LOCATION_CONSENT_REQUIRED = "Active ta position pour valider une rencontre.";
 
 export function meetMessage(result: MeetResult): string {
 	return result.new

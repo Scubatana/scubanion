@@ -4,7 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import MeetSheet from "~/components/MeetSheet.vue";
 import { LOCATION_CONSENT_REQUIRED } from "~/utils/encounters";
 
-const { httpRequest, storage, startPosition, sendPosition, scanQrCode } = vi.hoisted(() => ({
+const { httpRequest, storage, startPosition, sendPosition, scanQrCode, access } = vi.hoisted(() => ({
+	access: { value: "granted" },
 	httpRequest: vi.fn(),
 	storage: new Map<string, string>(),
 	startPosition: vi.fn(),
@@ -26,6 +27,16 @@ vi.mock("@capacitor/preferences", () => ({
 	}
 }));
 
+vi.mock("~/utils/permissions", async (importOriginal) => ({
+	...(await importOriginal<typeof import("~/utils/permissions")>()),
+	sensorAccess: async () => access.value,
+	openSensorSettings: async () => undefined
+}));
+
+vi.mock("@capacitor/app", () => ({
+	App: { addListener: async () => ({ remove: async () => undefined }) }
+}));
+
 vi.mock("~/utils/qrScanner", async (importOriginal) => ({
 	...(await importOriginal<typeof import("~/utils/qrScanner")>()),
 	scanQrCode
@@ -33,11 +44,9 @@ vi.mock("~/utils/qrScanner", async (importOriginal) => ({
 
 mockNuxtImport("usePosition", () => () => ({
 	status: ref("idle"),
-	showPrompt: computed(() => false),
 	start: startPosition,
 	send: sendPosition,
-	dismissPrompt: vi.fn(),
-	openSettings: vi.fn()
+	stop: vi.fn()
 }));
 
 let mounted: Awaited<ReturnType<typeof mountSuspended>> | null = null;
@@ -57,6 +66,7 @@ describe("MeetSheet", () => {
 	beforeEach(async () => {
 		httpRequest.mockReset().mockResolvedValue({ status: 200, data: { token: "jeton-qr", expires_at: new Date(Date.now() + 60000).toISOString() } });
 		startPosition.mockReset();
+		access.value = "granted";
 		sendPosition.mockReset();
 		scanQrCode.mockReset();
 		storage.clear();
@@ -88,6 +98,30 @@ describe("MeetSheet", () => {
 		expect(sheetText()).not.toContain("Scanner le QR de l'autre");
 		expect(httpRequest).not.toHaveBeenCalled();
 		expect(startPosition).not.toHaveBeenCalled();
+	});
+
+	it("turns the position on from the sheet and shows the QR right away", async () => {
+		storage.set("consents.7", JSON.stringify({ steps: false, location: false }));
+		await open();
+
+		(document.body.querySelector(".sheet .btn-primary") as HTMLButtonElement).click();
+		await flushPromises();
+
+		expect(JSON.parse(storage.get("consents.7") ?? "{}").location).toBe(true);
+		expect(document.body.querySelector(".qr-image svg")).not.toBeNull();
+	});
+
+	it("offers the phone settings when the phone refuses the position", async () => {
+		storage.set("consents.7", JSON.stringify({ steps: false, location: false }));
+		access.value = "denied";
+		await open();
+
+		(document.body.querySelector(".sheet .btn-primary") as HTMLButtonElement).click();
+		await flushPromises();
+
+		expect(sheetText()).toContain("Localisation refusée");
+		expect(sheetText()).toContain("Ouvrir les paramètres");
+		expect(JSON.parse(storage.get("consents.7") ?? "{}").location).toBe(false);
 	});
 
 	it("sends my position as soon as it opens and shows my encounter QR", async () => {
