@@ -88,8 +88,6 @@ onBeforeUnmount(() => {
 					<p v-else-if="loading" class="gallery-note">Chargement…</p>
 				</div>
 
-				<p class="gallery-note note-self-centered">Il change toutes les minutes : une photo partagée ne servira à rien.</p>
-
 				<template v-if="error">
 					<p class="form-error">{{ error }}</p>
 					<button class="btn btn-ghost" type="button" :disabled="loading" @click="refresh">Réessayer</button>
