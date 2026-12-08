@@ -19,8 +19,8 @@ class User extends Authenticatable
 	use HasApiTokens, HasFactory;
 
 	protected $attributes = [
-		'share_steps' => false,
-		'share_streak' => false,
+		'share_steps' => true,
+		'share_streak' => true,
 	];
 
 	protected static function booted(): void
