@@ -6,14 +6,13 @@ const mocks = vi.hoisted(() => ({
 	navigateTo: vi.fn(),
 	access: vi.fn(),
 	current: vi.fn(),
-	openSettings: vi.fn(),
 	listeners: new Map<string, () => void>(),
 	storage: new Map<string, string>()
 }));
 
 vi.mock("~/utils/http", () => ({ httpRequest: mocks.httpRequest }));
 
-vi.mock("~/utils/geolocation", () => ({ positionAccess: mocks.access, currentPosition: mocks.current, openLocationSettings: mocks.openSettings }));
+vi.mock("~/utils/geolocation", () => ({ positionAccess: mocks.access, currentPosition: mocks.current }));
 
 vi.mock("@capacitor/app", () => ({
 	App: {
@@ -45,7 +44,6 @@ describe("usePosition", () => {
 		vi.useFakeTimers();
 		mocks.httpRequest.mockReset();
 		mocks.access.mockReset();
-		mocks.openSettings.mockReset();
 		mocks.current.mockReset();
 		mocks.storage.clear();
 		clearNuxtState();
@@ -85,7 +83,7 @@ describe("usePosition", () => {
 		expect(mocks.httpRequest).not.toHaveBeenCalled();
 	});
 
-	it("asks for the permission once per launch and offers the settings when it is refused", async () => {
+	it("asks for the permission once per launch", async () => {
 		mocks.access.mockResolvedValue("denied");
 		const position = usePosition();
 
@@ -94,22 +92,6 @@ describe("usePosition", () => {
 
 		expect(mocks.access.mock.calls).toEqual([[true], [false]]);
 		expect(position.status.value).toBe("denied");
-		expect(position.showPrompt.value).toBe(true);
-
-		await position.openSettings();
-
-		expect(mocks.openSettings).toHaveBeenCalledOnce();
-	});
-
-	it("hides the settings prompt for the rest of the launch once put off", async () => {
-		mocks.access.mockResolvedValue("denied");
-		const position = usePosition();
-
-		await position.start(true);
-		position.dismissPrompt();
-		await position.start(true);
-
-		expect(position.showPrompt.value).toBe(false);
 	});
 
 	it("starts sending as soon as the player comes back from the settings with the permission granted", async () => {
@@ -122,18 +104,16 @@ describe("usePosition", () => {
 		await vi.advanceTimersByTimeAsync(0);
 
 		expect(position.status.value).toBe("tracking");
-		expect(position.showPrompt.value).toBe(false);
 		expect(mocks.httpRequest.mock.calls[0][1]).toMatch(/\/api\/me\/position$/);
 	});
 
-	it("never shows the prompt where the position cannot be read, like in a browser", async () => {
+	it("knows when the position cannot be read, like in a browser", async () => {
 		mocks.access.mockResolvedValue("unsupported");
 		const position = usePosition();
 
 		await position.start(true);
 
 		expect(position.status.value).toBe("unsupported");
-		expect(position.showPrompt.value).toBe(false);
 	});
 
 	it("stops while the app is in the background and starts again when it comes back", async () => {

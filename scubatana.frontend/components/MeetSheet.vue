@@ -2,6 +2,7 @@
 import QRCode from "qrcode";
 import { readableMessage } from "~/utils/apiError";
 import { LOCATION_CONSENT_REQUIRED, meetErrorMessage, meetMessage } from "~/utils/encounters";
+import { SETTINGS_PROMPTS } from "~/utils/permissions";
 import { qrRefreshDelay } from "~/utils/friends";
 import { ENCOUNTER_QR_TEXTS, QrScanError, scanQrCode } from "~/utils/qrScanner";
 
@@ -11,6 +12,8 @@ const emit = defineEmits<{
 
 const { fetchQr, meet } = useEncounters();
 const { consents, ensureLoaded } = useConsents();
+const switches = useConsentSwitches();
+const { blocked } = switches;
 const position = usePosition();
 const ready = ref(false);
 const svg = ref("");
@@ -84,9 +87,13 @@ async function scanOther(): Promise<void> {
 	}
 }
 
-async function openSettings(): Promise<void> {
-	emit("close");
-	await navigateTo("/parametres");
+async function allowLocation(): Promise<void> {
+	await switches.toggle("location");
+
+	if (consents.value.location) {
+		void shareMyPosition();
+		await refreshQr();
+	}
 }
 
 function close(): void {
@@ -96,6 +103,7 @@ function close(): void {
 useSheet(close);
 
 onMounted(async () => {
+	await switches.listen();
 	await ensureLoaded();
 	ready.value = true;
 
@@ -121,7 +129,7 @@ onBeforeUnmount(() => {
 
 				<template v-if="ready && !consents.location">
 					<p class="gallery-note">{{ LOCATION_CONSENT_REQUIRED }}</p>
-					<button class="btn btn-primary" type="button" @click="openSettings">Ouvrir les paramètres</button>
+					<button class="btn btn-primary" type="button" :disabled="switches.busy.value" @click="allowLocation">Activer la position</button>
 				</template>
 
 				<template v-else-if="ready">
@@ -145,7 +153,7 @@ onBeforeUnmount(() => {
 				<button class="btn btn-ghost" type="button" @click="close">Fermer</button>
 			</div>
 		</div>
-		<LocationPrompt v-if="position.showPrompt.value" @settings="position.openSettings()" @later="position.dismissPrompt()" />
+		<SettingsPrompt v-if="blocked" :title="SETTINGS_PROMPTS[blocked].title" :text="SETTINGS_PROMPTS[blocked].text" @settings="switches.openSettings()" @later="switches.dismiss()" />
 	</Teleport>
 </template>
 
