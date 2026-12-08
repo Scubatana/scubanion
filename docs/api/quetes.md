@@ -55,7 +55,7 @@ Une quête est donnée à un joueur (automatiquement selon son ambition ou sa zo
 | `photo` | un bouton « Prendre la photo » ouvre l'appareil photo. La photo reste sur le téléphone, dans l'album « Mes souvenirs » ; l'app n'envoie que la position du moment |
 | `scan` | envoyer le code scanné |
 | `answer` | afficher les questions et envoyer les réponses une par une |
-| `meet` | rien : la tâche avance quand une rencontre avec un autre joueur est validée |
+| `meet` | proposer de valider une rencontre (bouton « Valider une rencontre », voir [rencontres.md](rencontres.md)) : la tâche avance toute seule quand une rencontre avec un autre joueur est validée, par QR ou à une borne |
 
 - `place` : le lieu à rejoindre, avec son rayon (`radius_m`) ou son contour (`outline`, liste de `[latitude, longitude]`). `place_type` : le type de lieu à rejoindre, quand n'importe quel lieu de ce type convient (« passe par un parc »).
 - `questions` (pour `answer`) : les questions et leurs choix, **sans les réponses**. `value` est le nombre de bonnes réponses déjà données, donc l'indice de la prochaine question.

@@ -79,4 +79,16 @@ class FriendQrServiceTest extends TestCase
 
 		$this->assertNull($this->qr->resolve($token));
 	}
+
+	public function test_a_token_only_serves_the_purpose_it_was_issued_for(): void
+	{
+		$player = User::factory()->create();
+		$friend = $this->qr->issue($player)['token'];
+		$encounter = $this->qr->issue($player, FriendQrService::ENCOUNTER)['token'];
+
+		$this->assertTrue($this->qr->resolve($friend)->is($player));
+		$this->assertNull($this->qr->resolve($friend, FriendQrService::ENCOUNTER));
+		$this->assertTrue($this->qr->resolve($encounter, FriendQrService::ENCOUNTER)->is($player));
+		$this->assertNull($this->qr->resolve($encounter));
+	}
 }

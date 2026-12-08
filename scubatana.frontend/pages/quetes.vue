@@ -12,6 +12,7 @@ const { today } = usePlayer();
 const { album, load: loadAlbum, keep, locate } = usePhotos();
 const loading = ref(false);
 const loadError = ref("");
+const meeting = ref(false);
 const busy = ref<string | null>(null);
 const errors = ref<Record<string, string>>({});
 const notice = ref("");
@@ -151,6 +152,7 @@ onMounted(() => {
 			<span class="topbar-title">Quêtes</span>
 			<span class="topbar-spacer"></span>
 		</div>
+		<MeetSheet v-if="meeting" @close="meeting = false" />
 		<div class="content">
 			<div v-if="flushNotice" class="card stack-tight" role="alert">
 				<p class="form-error">{{ flushNotice }}</p>
@@ -184,6 +186,7 @@ onMounted(() => {
 							<span class="section-title">{{ currentQuestion(task)?.question }}</span>
 							<button v-for="(choice, index) in currentQuestion(task)?.choices" :key="index" class="btn btn-ghost" type="button" :disabled="busy !== null" @click="answer(quest, task, index)">{{ choice }}</button>
 						</template>
+						<button v-if="task.action === 'meet'" class="btn btn-ghost" type="button" :disabled="busy !== null" @click="meeting = true">Valider une rencontre</button>
 					</template>
 					<p v-if="errors[`task-${task.id}`] || flushErrors[task.id]" class="form-error">{{ errors[`task-${task.id}`] || flushErrors[task.id] }}</p>
 				</div>
