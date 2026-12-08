@@ -32,7 +32,7 @@
 
 namespace {
 
-constexpr const char* FIRMWARE_VERSION = "0.4.1";
+constexpr const char* FIRMWARE_VERSION = "0.5.0";
 
 constexpr time_t EARLIEST_VALID_TIME = 1767225600;
 
@@ -397,6 +397,12 @@ void loop()
 
 	if (!clockIsSet()) {
 		waitForClock();
+		return;
+	}
+
+	// Rien n'est écrit sous un téléphone : la puce occupée à programmer sa mémoire pourrait lui donner un mélange
+	// de l'ancien et du nouveau jeton. Son départ écrit de toute façon un nouveau jeton.
+	if (phone.present()) {
 		return;
 	}
 
