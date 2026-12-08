@@ -45,6 +45,17 @@ class EncounterTest extends TestCase
 		$this->assertSame([$withFirst->id, $withLast->id], $found);
 	}
 
+	public function test_between_finds_the_encounters_of_a_pair_in_any_order(): void
+	{
+		[$lea, $noe, $mia] = User::factory()->count(3)->create();
+		Encounter::create(['user_id' => $noe->id, 'other_user_id' => $lea->id, 'met_at' => now()]);
+		Encounter::create(['user_id' => $lea->id, 'other_user_id' => $mia->id, 'met_at' => now()]);
+
+		$this->assertSame(1, Encounter::between($lea, $noe)->count());
+		$this->assertSame(1, Encounter::between($noe, $lea)->count());
+		$this->assertSame(0, Encounter::between($noe, $mia)->count());
+	}
+
 	public function test_it_is_validated_once_it_has_a_validation_date(): void
 	{
 		$encounter = Encounter::factory()->create();

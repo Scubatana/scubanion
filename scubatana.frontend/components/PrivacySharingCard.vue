@@ -6,7 +6,7 @@ const { player, savePrivacy } = usePlayer();
 const saving = ref(false);
 const error = ref("");
 
-const privacy = computed<PlayerPrivacy>(() => player.value?.privacy ?? { share_steps: false, share_streak: false });
+const privacy = computed<PlayerPrivacy>(() => player.value?.privacy ?? { share_steps: true, share_streak: true });
 
 async function update(next: PlayerPrivacy): Promise<void> {
 	if (saving.value || !player.value) {
@@ -37,11 +37,9 @@ function toggleStreak(): void {
 <template>
 	<div v-if="player" class="card stack-tight">
 		<span class="section-title">Partage avec mes amis</span>
-		<p class="gallery-note">Par défaut, tes pas du jour et ta série sont masqués. Choisis ce que tes amis peuvent voir.</p>
 		<div class="consent-row">
 			<div class="consent-copy">
 				<b>Pas du jour et objectif</b>
-				<span class="gallery-note">Affiche ton compteur quotidien et ta jauge sur l'écran Amis.</span>
 			</div>
 			<button
 				class="consent-switch"
@@ -59,7 +57,6 @@ function toggleStreak(): void {
 		<div class="consent-row">
 			<div class="consent-copy">
 				<b>Série de jours</b>
-				<span class="gallery-note">Affiche ta flamme de série à côté de ton pseudo.</span>
 			</div>
 			<button
 				class="consent-switch"

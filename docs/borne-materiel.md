@@ -54,11 +54,26 @@ Le module retenu est l'**Adafruit ST25DV16K** (réf. 4701), en STEMMA QT / Qwiic
 
 Sans ce fil, l'ESP32 peut interroger le bit `FIELD_ON` du registre `EH_CTRL_Dyn` toutes les 100 ms environ. Ça marche aussi, mais occupe le bus I2C en permanence et peut rater un téléphone qui ne fait que passer : le jeton lu resterait alors dans le tag jusqu'au rafraîchissement suivant.
 
+**C'est la version en place pour l'instant** (`src/tag_field.cpp`, `lib/presence`), en attendant de souder la GPO. Mesuré sur la carte (29/11/2026) : `EH_CTRL_Dyn` passe de `0x08` à `0x0C` quand un téléphone est posé. Pendant qu'il lit, la puce refuse souvent l'I2C (lecture ignorée), et le téléphone coupe parfois son champ une seconde environ : la borne ne le considère reparti qu'après **2 secondes** sans champ (`LEAVE_DELAY_MS`). Le registre `IT_STS_Dyn` marque bien aussi l'arrivée (`0x10`) et le départ (`0x08`), ce qui confirme les événements que la GPO signalera.
+
 ### Horloge : DS3231 Adafruit
 
 Le jeton contient l'heure du scan, et l'API refuse un jeton de plus de 24 h ou daté de plus de 5 minutes dans le futur. L'horloge interne de l'ESP32 repart de zéro à chaque coupure de courant et ne retrouve l'heure que par NTP, donc avec du Wi-Fi. Sans horloge sauvegardée, une borne qui redémarre sans réseau produit des jetons tous refusés.
 
 Le **DS3231** garde l'heure grâce à sa pile (précision d'environ une minute par an). Au démarrage, la borne lit l'heure dans le DS3231 ; dès que le Wi-Fi est là, elle la corrige par NTP. C'est ce qui permet le mode hors ligne (BOR-09).
+
+Dans le firmware (`lib/rtc` et `src/main.cpp`) :
+
+- au démarrage, la borne lit le registre d'état du DS3231. Si son oscillateur ne s'est pas arrêté depuis le dernier réglage (bit `OSF` à 0), elle reprend son heure (en UTC) et écrit aussitôt un jeton, sans attendre le Wi-Fi ;
+- à chaque synchronisation NTP (au démarrage, puis toutes les heures), elle recopie l'heure dans le DS3231 et efface le bit `OSF`. Le réglage est fait dans `loop()`, jamais pendant l'écriture du tag NFC, qui partage le bus I2C ;
+- un DS3231 absent, à la pile vide ou jamais réglé ne bloque rien : la borne attend NTP, comme sans horloge ;
+- la même heure sert à vérifier le certificat du broker en TLS : une borne qui redémarre se reconnecte sans attendre NTP.
+
+La conversion des registres (BCD, mode 12 ou 24 h, bit du siècle, dates impossibles) est testée sur le poste : `pio test -e native -f test_rtc`.
+
+Toute l'heure de la borne est en UTC, avec ou sans Wi-Fi (`configTime(0, 0, …)`), et le jeton porte un temps Unix, sans fuseau : c'est l'API qui affiche l'heure de Paris. Il ne faut donc jamais régler le DS3231 à la main en heure locale.
+
+**Vérifié sur la carte** (29/11/2026, pile neuve) : au premier démarrage, `Heure du DS3231 perdue ou jamais réglée`, puis réglage par NTP. Au démarrage suivant sans Wi-Fi, `Heure reprise du DS3231` et un jeton écrit dans le tag dès la première seconde, à la bonne heure.
 
 Le module retenu est l'**Adafruit DS3231 Precision RTC** (réf. 5188), et non un module générique, pour deux raisons :
 

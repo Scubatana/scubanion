@@ -1,29 +1,35 @@
 <script setup lang="ts">
 import { ApiError, readableMessage } from "~/utils/apiError";
+import { CODE_LENGTH } from "~/utils/onboarding";
 
 const auth = useAuth();
 const code = ref("");
 const termsAccepted = ref(false);
+const needsTerms = ref(false);
 const loading = ref(false);
 const resending = ref(false);
 const codeError = ref("");
-const termsError = ref("");
 const formError = ref("");
 const notice = ref("");
+const codeInput = ref<{ focus: () => void } | null>(null);
 
 if (auth.pendingEmail.value === null) {
 	await navigateTo("/login", { replace: true });
 }
 
+const bubble = computed(() => (needsTerms.value
+	? "Bienvenue ! Il ne reste qu'à accepter les conditions."
+	: `Je t'ai envoyé un code à ${auth.pendingEmail.value ?? ""}`));
+const ready = computed(() => code.value.length === CODE_LENGTH && (!needsTerms.value || termsAccepted.value));
+
 function resetMessages(): void {
 	codeError.value = "";
-	termsError.value = "";
 	formError.value = "";
 	notice.value = "";
 }
 
 async function submit(): Promise<void> {
-	if (loading.value) {
+	if (loading.value || !ready.value) {
 		return;
 	}
 
@@ -36,11 +42,21 @@ async function submit(): Promise<void> {
 	} catch (error) {
 		const fields = error instanceof ApiError ? error.fields : {};
 
-		codeError.value = fields.code ? "Ce code est incorrect ou expiré." : "";
-		termsError.value = fields.terms_accepted ? "Accepte les conditions d'utilisation pour créer ton compte." : "";
-		formError.value = codeError.value || termsError.value ? "" : readableMessage(error);
+		if (fields.terms_accepted) {
+			needsTerms.value = true;
+		} else if (fields.code) {
+			codeError.value = "Ce code est incorrect ou expiré.";
+			code.value = "";
+		} else {
+			formError.value = readableMessage(error);
+		}
 	} finally {
 		loading.value = false;
+	}
+
+	if (codeError.value) {
+		await nextTick();
+		codeInput.value?.focus();
 	}
 }
 
@@ -55,40 +71,56 @@ async function resend(): Promise<void> {
 	try {
 		await auth.requestCode(auth.pendingEmail.value);
 		code.value = "";
-		notice.value = "Un nouveau code vient d'être envoyé.";
+		notice.value = "Nouveau code envoyé.";
+		codeInput.value?.focus();
 	} catch (error) {
 		formError.value = readableMessage(error);
 	} finally {
 		resending.value = false;
 	}
 }
+
+onMounted(() => codeInput.value?.focus());
 </script>
 
 <template>
-	<div class="page">
-		<div class="content centered">
-			<div class="pet-stage">
-				<img class="pet-img small" src="/img/logo.png" alt="Scubanion">
-				<h1 class="companion-name">Vérifie ton code</h1>
-				<p class="gallery-note note-centered">Un code à 6 chiffres vient d'être envoyé à {{ auth.pendingEmail.value }}.</p>
-			</div>
-			<form class="card stack" novalidate @submit.prevent="submit">
-				<div class="field">
-					<label for="code">Code</label>
-					<input id="code" v-model="code" class="code-input" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="12" placeholder="123456">
-					<span v-if="codeError" class="field-error">{{ codeError }}</span>
+	<OnboardingShell :bubble="bubble" :progress="needsTerms ? 0.2 : null">
+		<form class="stack" novalidate @submit.prevent="submit">
+			<CodeInput ref="codeInput" v-model="code" :invalid="Boolean(codeError)" :disabled="loading" @complete="submit" />
+			<span v-if="codeError" class="field-error">{{ codeError }}</span>
+			<Transition name="slide-next">
+				<div v-if="needsTerms" class="stack">
+					<label class="checkbox-row">
+						<input v-model="termsAccepted" type="checkbox">
+						J'accepte les conditions d'utilisation
+					</label>
+					<button class="btn btn-primary" type="submit" :disabled="!ready || loading">{{ loading ? "Création…" : "Créer mon compte" }}</button>
 				</div>
-				<label class="checkbox-row">
-					<input v-model="termsAccepted" type="checkbox">
-					Accepter les conditions d'utilisation
-				</label>
-				<span v-if="termsError" class="field-error">{{ termsError }}</span>
-				<p v-if="formError" class="form-error">{{ formError }}</p>
-				<p v-if="notice" class="form-notice">{{ notice }}</p>
-				<button class="btn btn-primary" type="submit" :disabled="loading">{{ loading ? "Vérification…" : "Confirmer" }}</button>
-			</form>
+			</Transition>
+			<p v-if="loading && !needsTerms" class="gallery-note note-centered note-self-centered">Vérification…</p>
+			<p v-if="formError" class="form-error">{{ formError }}</p>
+			<p v-if="notice" class="form-notice">{{ notice }}</p>
+		</form>
+		<div class="code-links">
 			<button class="link-under" type="button" :disabled="resending" @click="resend">Renvoyer le code</button>
-			<NuxtLink class="link-under" to="/login">Changer d'adresse email</NuxtLink>
+			<NuxtLink class="link-under" to="/login">Changer d'email</NuxtLink>
 		</div>
-	</div>
+	</OnboardingShell>
 </template>
+
+<style scoped>
+.code-links {
+	display: flex;
+	justify-content: center;
+	align-items: center;
+	gap: 22px;
+	white-space: nowrap;
+}
+
+.code-links .link-under {
+	padding: 0;
+	border: none;
+	background: none;
+	font-family: inherit;
+}
+</style>

@@ -46,7 +46,7 @@ erDiagram
     users ||--o{ reports : "signale un joueur"
 ```
 
-Tables antérieures, non redessinées : `users` (avec `friend_code`, code d'invitation unique de 8 caractères, et les réglages de partage avec les amis `share_steps` et `share_streak`, faux par défaut : voir [fonctionnalites-sociales.md § 2](fonctionnalites-sociales.md#2-ce-que-chacun-partage)), `companions`, `activities` (les pas d'un jour, par téléphone), et les tables techniques `login_codes`, `personal_access_tokens`, `sessions`, `cache`, `jobs`.
+Tables antérieures, non redessinées : `users` (avec `friend_code`, code d'invitation unique de 8 caractères, et les réglages de partage avec les amis `share_steps` et `share_streak`, vrais par défaut : voir [fonctionnalites-sociales.md § 2](fonctionnalites-sociales.md#2-ce-que-chacun-partage)), `companions`, `activities` (les pas d'un jour, par téléphone), et les tables techniques `login_codes`, `personal_access_tokens`, `sessions`, `cache`, `jobs`.
 
 ## Catalogue : ce qui se configure
 
@@ -66,7 +66,7 @@ Les types, les textes, les conditions, les lieux et les bornes sont des **donné
 | `quest_tasks` | Les tâches d'une quête, rangées par étape | `step`, `position`, `task_type_id`, `description`, `target`, lieu visé (`place_id`) ou type de lieu visé (`place_type_id`), `params` (JSON). Plusieurs tâches partagent le même `step` : il faut toutes les finir pour débloquer l'étape suivante. |
 | `quest_rewards` | Les récompenses d'une quête | `xp` et/ou `accessory_id`. Rattachée à une tâche (`quest_task_id`), à une étape (`step`) ou, sans l'un ni l'autre, à la fin de la quête. Une quête peut en avoir plusieurs à chaque niveau. Refusée si elle ne peut jamais être gagnée : étape qui n'existe pas, accessoire qui n'est pas `earnable`, ou ni XP ni accessoire. |
 
-**`app_action`.** L'app ne connaît que cinq actions : `auto` (le serveur fait avancer seul, comme les pas), `checkin` (le joueur envoie sa position), `scan` (il scanne un code), `answer` (il répond à un quiz), `meet` (il croise un joueur). Un nouveau type de tâche qui réutilise une de ces actions ne demande aucune mise à jour de l'app. Livrés avec : `steps` (auto), `visit_place` et `visit_place_type` (checkin), `scan_code` (scan), `quiz` (answer), `meet_player` (meet).
+**`app_action`.** L'app ne connaît que six actions : `auto` (le serveur fait avancer seul, comme les pas), `checkin` (le joueur envoie sa position), `scan` (il scanne un code), `answer` (il répond à un quiz), `meet` (il croise un joueur), `photo` (il prend une photo dans un lieu, seule sa position est envoyée). Un nouveau type de tâche qui réutilise une de ces actions ne demande aucune mise à jour de l'app. Livrés avec : `steps` (auto), `visit_place` et `visit_place_type` (checkin), `scan_code` (scan), `quiz` (answer), `meet_player` (meet), `photo_place` et `photo_place_type` (photo).
 
 **Lieu ponctuel ou zone.** Un lieu sans points se valide par son rayon (`radius_m`) ; un lieu avec points se valide par « dedans ou dehors » du contour, après un premier filtre sur le rectangle englobant. La précision du GPS élargit la zone, au plus de 50 m (`config/places.php`), pour qu'une précision absurde ne valide pas un lieu lointain. C'est `Place::contains()`.
 
@@ -98,9 +98,9 @@ Les types, les textes, les conditions, les lieux et les bornes sont des **donné
 
 ## Rencontres
 
-`encounters` garde une ligne par paire, toujours dans le même ordre : le modèle `Encounter` range le plus petit identifiant dans `user_id`, le plus grand dans `other_user_id`, et refuse qu'un joueur se rencontre lui-même. `Encounter::involving($joueur)` retrouve les rencontres d'un joueur des deux côtés.
+`encounters` garde une ligne par paire, toujours dans le même ordre : le modèle `Encounter` range le plus petit identifiant dans `user_id`, le plus grand dans `other_user_id`, et refuse qu'un joueur se rencontre lui-même. `Encounter::involving($joueur)` retrouve les rencontres d'un joueur des deux côtés, et `Encounter::between($a, $b)` celles d'une paire, dans n'importe quel ordre. Une paire n'a qu'une rencontre par jour (à l'heure de Paris).
 
-Pour respecter la minimisation du RGPD, aucune coordonnée brute n'est gardée : `zone` contient un geohash de précision 6, soit une case d'environ 1,2 km sur 0,6 km. `validated_at` est renseigné une fois la rencontre recoupée côté serveur.
+Pour respecter la minimisation du RGPD, aucune coordonnée brute n'est gardée : `zone` contient un geohash de précision 6 (`Geo::geohash()`), soit une case d'environ 1,2 km sur 0,6 km : le milieu des deux positions pour un QR, le lieu de la borne pour un passage. Cette zone est effacée au bout de 30 jours par la commande quotidienne `rencontres:oublier-zones` ; la ligne reste, car les tâches `meet` comptent les rencontres. `validated_at` est renseigné une fois la rencontre recoupée côté serveur.
 
 ## Pour plus tard
 

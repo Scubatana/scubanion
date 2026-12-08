@@ -1,14 +1,20 @@
 #include <Arduino.h>
+#include <algorithm>
 #include <MQTT.h>
 #include <WiFi.h>
 #include <WiFiClientSecure.h>
 #include <Wire.h>
+#include <esp_sntp.h>
+#include <sys/time.h>
 #include <time.h>
 
 #include "autorites_racines.h"
 #include "messages.h"
 #include "ndef.h"
+#include "presence.h"
+#include "rtc.h"
 #include "screen.h"
+#include "tag_field.h"
 #include "tag_lock.h"
 #include "token.h"
 
@@ -29,7 +35,7 @@
 
 namespace {
 
-constexpr const char* FIRMWARE_VERSION = "0.4.1";
+constexpr const char* FIRMWARE_VERSION = "0.5.0";
 
 constexpr time_t EARLIEST_VALID_TIME = 1767225600;
 
@@ -49,11 +55,22 @@ constexpr uint8_t TAG_USER_MEMORY = 0x53;
 // La puce programme 4 octets en 5 ms environ : un jeton d'environ 70 octets demande moins de 100 ms.
 constexpr unsigned long TAG_WRITE_TIMEOUT_MS = 250;
 
+// Horloge DS3231, sur la même chaîne I2C que la puce NFC.
+constexpr uint8_t RTC_ADDRESS = 0x68;
+
 constexpr unsigned long WAITING_MESSAGE_MS = 5000;
 
 constexpr unsigned long HEARTBEAT_MS = 30UL * 1000;
 
 constexpr unsigned long MQTT_RETRY_MS = 5000;
+
+constexpr unsigned long MQTT_RETRY_MAX_MS = 60UL * 1000;
+
+// Par défaut, le client TLS attend 30 s une adresse qui ne répond pas, et 120 s la négociation : la borne
+// serait figée (plus de jeton, plus de détection du téléphone). On borne ces attentes.
+constexpr uint32_t MQTT_CONNECT_TIMEOUT_SECONDS = 2;
+
+constexpr unsigned long MQTT_HANDSHAKE_TIMEOUT_SECONDS = 5;
 
 constexpr int MQTT_KEEP_ALIVE_SECONDS = 15;
 
@@ -95,6 +112,22 @@ bool tagProtectionAttempted = false;
 
 unsigned long lastTagProtectionAt = 0;
 
+// Téléphone posé sur la borne : champ NFC lu toutes les 100 ms (voir src/tag_field.cpp).
+constexpr unsigned long FIELD_POLL_MS = 100;
+
+presence::Detector phone;
+
+unsigned long lastFieldPollAt = 0;
+
+// Dernier passage (téléphone posé ou affichage reçu) : l'écran se met au repos 2 minutes après.
+unsigned long lastActivityAt = 0;
+
+// Le téléphone vient de repartir : écrire un nouveau jeton, celui qu'il a lu ne servira plus.
+bool newTokenWanted = false;
+
+// Le jeton porte l'heure à la seconde : on attend la seconde suivante pour qu'il change vraiment.
+time_t lastTokenTime = 0;
+
 bool hasToken = false;
 
 unsigned long lastTokenAt = 0;
@@ -104,6 +137,8 @@ unsigned long lastWaitingMessageAt = 0;
 bool mqttAttempted = false;
 
 unsigned long lastMqttAttemptAt = 0;
+
+unsigned long mqttRetryMs = MQTT_RETRY_MS;
 
 unsigned long lastHeartbeatAt = 0;
 
@@ -119,9 +154,88 @@ bool idleShown = false;
 
 bool idleShownOnline = false;
 
+// Levé par la tâche SNTP à chaque synchronisation : le DS3231 est réglé ensuite dans loop(),
+// pour ne jamais utiliser le bus I2C en même temps que l'écriture du tag.
+volatile bool clockJustSynced = false;
+
 bool clockIsSet()
 {
 	return time(nullptr) > EARLIEST_VALID_TIME;
+}
+
+bool readRtc(uint8_t firstRegister, uint8_t* values, uint8_t count)
+{
+	Wire.beginTransmission(RTC_ADDRESS);
+	Wire.write(firstRegister);
+
+	if (Wire.endTransmission() != 0 || Wire.requestFrom(RTC_ADDRESS, count) != count) {
+		return false;
+	}
+
+	for (uint8_t i = 0; i < count; i++) {
+		values[i] = Wire.read();
+	}
+
+	return true;
+}
+
+bool writeRtc(uint8_t firstRegister, const uint8_t* values, uint8_t count)
+{
+	Wire.beginTransmission(RTC_ADDRESS);
+	Wire.write(firstRegister);
+	Wire.write(values, count);
+
+	return Wire.endTransmission() == 0;
+}
+
+// Au démarrage, l'ESP32 n'a pas l'heure. Le DS3231 l'a gardée sur sa pile : la borne écrit donc des
+// jetons valables même sans Wi-Fi (BOR-09), et NTP la corrige dès que le réseau revient.
+void restoreClock()
+{
+	uint8_t status = 0;
+	rtc::Registers registers{};
+	uint64_t seconds = 0;
+
+	if (!readRtc(rtc::STATUS_REGISTER, &status, 1)) {
+		Serial.println("Horloge DS3231 absente : l'heure viendra de NTP");
+		return;
+	}
+
+	if (!rtc::isTrustworthy(status) || !readRtc(rtc::TIME_REGISTER, registers.data(), registers.size())
+		|| !rtc::toUnix(registers, seconds) || seconds <= static_cast<uint64_t>(EARLIEST_VALID_TIME)) {
+		Serial.println("Heure du DS3231 perdue ou jamais réglée : l'heure viendra de NTP");
+		return;
+	}
+
+	const timeval now = {static_cast<time_t>(seconds), 0};
+	settimeofday(&now, nullptr);
+	Serial.println("Heure reprise du DS3231");
+}
+
+// Recopie l'heure NTP dans le DS3231 et efface son drapeau d'arrêt d'oscillateur.
+void saveClock()
+{
+	const rtc::Registers registers = rtc::fromUnix(static_cast<uint64_t>(time(nullptr)));
+	uint8_t status = 0;
+
+	if (!writeRtc(rtc::TIME_REGISTER, registers.data(), registers.size()) || !readRtc(rtc::STATUS_REGISTER, &status, 1)) {
+		Serial.println("Horloge DS3231 non réglée (absente ?)");
+		return;
+	}
+
+	const uint8_t cleared = rtc::clearedStatus(status);
+
+	if (cleared != status && !writeRtc(rtc::STATUS_REGISTER, &cleared, 1)) {
+		Serial.println("Drapeau d'arrêt du DS3231 non effacé");
+		return;
+	}
+
+	Serial.println("Horloge DS3231 réglée sur l'heure NTP");
+}
+
+void onClockSynced(timeval*)
+{
+	clockJustSynced = true;
 }
 
 void waitForClock()
@@ -168,11 +282,13 @@ bool writeTag(const std::vector<uint8_t>& tag)
 
 void writeToken()
 {
-	const std::string scanToken = token::generate(BORNE_CODE, BORNE_SECRET, static_cast<uint64_t>(time(nullptr)));
+	const time_t now = time(nullptr);
+	const std::string scanToken = token::generate(BORNE_CODE, BORNE_SECRET, static_cast<uint64_t>(now));
 	const std::string address = std::string(NFC_URL_PREFIX) + scanToken;
 
 	tokenAttempted = true;
 	lastTokenAt = millis();
+	lastTokenTime = now;
 	hasToken = writeTag(ndef::uriTag(address));
 
 	Serial.printf(hasToken ? "Tag écrit : %s\n" : "Tag NFC non écrit (puce absente ou occupée) : %s\n", address.c_str());
@@ -199,6 +315,37 @@ void receiveDisplay(String& topic, String& payload)
 	hasPendingDisplay = true;
 }
 
+// Téléphone arrivé : on réveille l'écran (l'anneau de LED suivra, #88). Reparti : nouveau jeton dans le tag.
+void watchPhone()
+{
+	if (millis() - lastFieldPollAt < FIELD_POLL_MS) {
+		return;
+	}
+
+	lastFieldPollAt = millis();
+	bool fieldOn = false;
+
+	// Une puce qui ne répond pas (occupée pendant que le téléphone la lit) ne change rien.
+	if (!tagField::read(fieldOn)) {
+		return;
+	}
+
+	switch (phone.update(fieldOn, millis())) {
+	case presence::Event::Arrived:
+		Serial.println("Téléphone posé");
+		lastActivityAt = millis();
+		screen::wake();
+		break;
+	case presence::Event::Left:
+		Serial.println("Téléphone reparti : nouveau jeton");
+		lastActivityAt = millis();
+		newTokenWanted = true;
+		break;
+	case presence::Event::None:
+		break;
+	}
+}
+
 // Montre la réponse du serveur pendant DISPLAY_DURATION_MS, puis revient à l'écran d'accueil.
 void updateScreen()
 {
@@ -207,6 +354,7 @@ void updateScreen()
 		screen::showDisplay(pendingDisplay);
 		showingDisplay = true;
 		displayShownAt = millis();
+		lastActivityAt = displayShownAt;
 		return;
 	}
 
@@ -223,8 +371,9 @@ void updateScreen()
 		idleShownOnline = online;
 	}
 
-	// displayShownAt vaut 0 au démarrage : le repos arrive aussi 2 minutes après l'allumage.
-	if (!screen::isResting() && millis() - displayShownAt >= SCREEN_REST_AFTER_MS) {
+	// lastActivityAt vaut 0 au démarrage : le repos arrive aussi 2 minutes après l'allumage.
+	// Jamais pendant qu'un téléphone est posé.
+	if (!screen::isResting() && !phone.present() && millis() - lastActivityAt >= SCREEN_REST_AFTER_MS) {
 		screen::rest();
 		Serial.println("Écran au repos");
 	}
@@ -238,9 +387,11 @@ void publishOnline()
 	lastHeartbeatAt = millis();
 }
 
+// Une tentative bloque la boucle (au plus MQTT_CONNECT_TIMEOUT_SECONDS) : on l'évite pendant qu'un téléphone
+// est posé, et on espace les tentatives tant que le broker ne répond pas.
 void connectMqtt()
 {
-	if (mqttAttempted && millis() - lastMqttAttemptAt < MQTT_RETRY_MS) {
+	if (phone.present() || (mqttAttempted && millis() - lastMqttAttemptAt < mqttRetryMs)) {
 		return;
 	}
 
@@ -248,6 +399,7 @@ void connectMqtt()
 	lastMqttAttemptAt = millis();
 
 	if (!mqtt.connect(BORNE_CODE, BORNE_CODE, MQTT_ACCOUNT_PASSWORD.c_str())) {
+		mqttRetryMs = std::min(mqttRetryMs * 2, MQTT_RETRY_MAX_MS);
 		Serial.printf("Connexion au broker MQTT %s:%d refusée ou impossible (erreur %d, code %d)\n",
 			MQTT_HOST, MQTT_PORT, static_cast<int>(mqtt.lastError()), static_cast<int>(mqtt.returnCode()));
 #if MQTT_TLS
@@ -260,6 +412,7 @@ void connectMqtt()
 		return;
 	}
 
+	mqttRetryMs = MQTT_RETRY_MS;
 	Serial.println("Connectée au broker MQTT");
 	mqtt.subscribe(DISPLAY_TOPIC.c_str(), QOS_AT_LEAST_ONCE);
 	publishOnline();
@@ -297,14 +450,18 @@ void setup()
 
 	screen::begin();
 	Wire.begin(I2C_SDA_PIN, I2C_SCL_PIN);
+	restoreClock();
 
 	WiFi.mode(WIFI_STA);
 	WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
+	sntp_set_time_sync_notification_cb(onClockSynced);
 	configTime(0, 0, NTP_SERVER);
 
 #if MQTT_TLS
 	network.setCACert(MQTT_CA_CERT);
+	network.setHandshakeTimeout(MQTT_HANDSHAKE_TIMEOUT_SECONDS);
 #endif
+	network.setTimeout(MQTT_CONNECT_TIMEOUT_SECONDS);
 
 	mqtt.begin(MQTT_HOST, MQTT_PORT, network);
 	mqtt.setKeepAlive(MQTT_KEEP_ALIVE_SECONDS);
@@ -315,17 +472,35 @@ void setup()
 
 void loop()
 {
+	if (clockJustSynced) {
+		clockJustSynced = false;
+		saveClock();
+	}
+
 	if (!tagProtected && (!tagProtectionAttempted || millis() - lastTagProtectionAt >= TAG_PROTECTION_RETRY_MS)) {
 		tagProtectionAttempted = true;
 		lastTagProtectionAt = millis();
 		tagProtected = tagLock::protect(BORNE_SECRET);
 	}
 
+	watchPhone();
 	keepMqttConnected();
 	updateScreen();
 
 	if (!clockIsSet()) {
 		waitForClock();
+		return;
+	}
+
+	// Rien n'est écrit sous un téléphone : la puce occupée à programmer sa mémoire pourrait lui donner un mélange
+	// de l'ancien et du nouveau jeton. Son départ écrit de toute façon un nouveau jeton.
+	if (phone.present()) {
+		return;
+	}
+
+	if (newTokenWanted && time(nullptr) != lastTokenTime) {
+		newTokenWanted = false;
+		writeToken();
 		return;
 	}
 

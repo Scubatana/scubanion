@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ApiError, readableMessage } from "~/utils/apiError";
+import { isEmail } from "~/utils/onboarding";
 
 const auth = useAuth();
 const email = ref(auth.pendingEmail.value ?? "");
@@ -7,8 +8,10 @@ const loading = ref(false);
 const fieldError = ref("");
 const formError = ref("");
 
+const ready = computed(() => isEmail(email.value));
+
 async function submit(): Promise<void> {
-	if (loading.value) {
+	if (loading.value || !ready.value) {
 		return;
 	}
 
@@ -29,23 +32,13 @@ async function submit(): Promise<void> {
 </script>
 
 <template>
-	<div class="page">
-		<div class="content centered">
-			<div class="pet-stage">
-				<img class="pet-img" src="/img/logo.png" alt="Scubanion">
-				<h1>Scubanion</h1>
-				<p class="gallery-note note-centered">Sors marcher, croise du monde, fais grandir ton compagnon.</p>
-			</div>
-			<form class="card stack" novalidate @submit.prevent="submit">
-				<div class="field">
-					<label for="email">Email</label>
-					<input id="email" v-model="email" type="email" inputmode="email" autocomplete="email" autocapitalize="none" placeholder="toi@exemple.fr">
-					<span v-if="fieldError" class="field-error">{{ fieldError }}</span>
-				</div>
-				<p v-if="formError" class="form-error">{{ formError }}</p>
-				<button class="btn btn-primary" type="submit" :disabled="loading">{{ loading ? "Envoi…" : "Continuer" }}</button>
-			</form>
-			<p class="link-under">Pas de compte ? La suite se fait automatiquement.</p>
-		</div>
-	</div>
+	<OnboardingShell bubble="Salut ! Entre ton email pour commencer l'aventure.">
+		<form class="stack" novalidate @submit.prevent="submit">
+			<input v-model="email" class="big-input" :class="{ invalid: fieldError }" type="email" inputmode="email" autocomplete="email" autocapitalize="none" placeholder="toi@exemple.fr" aria-label="Email" enterkeyhint="go">
+			<span v-if="fieldError" class="field-error">{{ fieldError }}</span>
+			<p v-if="formError" class="form-error">{{ formError }}</p>
+			<button class="btn btn-primary" type="submit" :disabled="!ready || loading">{{ loading ? "Envoi…" : "Continuer" }}</button>
+		</form>
+		<p class="gallery-note note-centered note-self-centered">Pas encore de compte ? Il se crée tout seul.</p>
+	</OnboardingShell>
 </template>
