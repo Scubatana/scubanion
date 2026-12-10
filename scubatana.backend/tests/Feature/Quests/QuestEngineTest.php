@@ -619,7 +619,8 @@ class QuestEngineTest extends TestCase
 	{
 		$this->seed();
 
-		$this->assertSame(6, Place::count());
+		$this->assertSame(6, Place::where('source', '!=', 'osm')->count());
+		$this->assertGreaterThan(4000, Place::where('source', 'osm')->count());
 		$this->assertTrue(Place::whereNull('min_lat')->doesntExist());
 		$this->assertTrue(Place::where('name', 'Centre de Nice')->sole()->points()->exists());
 	}
