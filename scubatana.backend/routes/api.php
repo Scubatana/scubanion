@@ -28,7 +28,7 @@ Route::middleware('auth:sanctum')->group(function () {
 	Route::put('/me/privacy', [MeController::class, 'updatePrivacy'])->middleware('throttle:30,1');
 	Route::put('/me/companion', [CompanionController::class, 'update']);
 	Route::post('/me/position', [PositionController::class, 'store'])->middleware('throttle:10,1');
-	Route::get('/map', [MapController::class, 'index']);
+	Route::get('/map', [MapController::class, 'index'])->middleware('cache.headers:private;etag');
 	Route::get('/catalog/types', [MapController::class, 'types'])->middleware('cache.headers:private;etag');
 	Route::get('/me/steps', [StepController::class, 'index']);
 	Route::post('/me/steps', [StepController::class, 'store']);

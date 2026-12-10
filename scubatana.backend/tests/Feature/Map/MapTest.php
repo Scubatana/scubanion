@@ -13,8 +13,6 @@ class MapTest extends TestCase
 {
 	use RefreshDatabase;
 
-	private const NICE = '7.20,43.65,7.35,43.75';
-
 	protected function setUp(): void
 	{
 		parent::setUp();
@@ -22,49 +20,37 @@ class MapTest extends TestCase
 		Sanctum::actingAs(User::factory()->create());
 	}
 
-	public function test_it_sends_the_places_of_the_area_shown_on_the_map(): void
+	public function test_it_sends_every_place_of_the_map_in_one_answer(): void
 	{
 		$castle = Place::factory()->ofType('point_of_interest')->create(['name' => 'Colline du Château', 'latitude' => 43.6953, 'longitude' => 7.2806, 'radius_m' => 150]);
-		Place::factory()->create(['name' => 'Parc à Paris', 'latitude' => 48.85, 'longitude' => 2.35]);
 		Place::factory()->create(['name' => 'Parc fermé', 'latitude' => 43.70, 'longitude' => 7.27, 'active' => false]);
 		Place::factory()->ofType('zone')->create(['name' => 'Zone de ciblage', 'latitude' => 43.70, 'longitude' => 7.27]);
+		$marseille = Place::factory()->create(['name' => 'Parc Borély', 'latitude' => 43.2603, 'longitude' => 5.3826]);
 		$forestType = PlaceType::create(['code' => 'forest', 'label' => 'Forêt']);
 		$forest = Place::factory()->create(['place_type_id' => $forestType->id, 'name' => 'Forêt', 'latitude' => 43.80, 'longitude' => 7.25]);
 		$forest->setOutline([[43.76, 7.24], [43.74, 7.26], [43.84, 7.26]]);
 
-		$this->getJson('/api/map?bbox='.self::NICE)
+		$this->getJson('/api/map')
 			->assertOk()
-			->assertJsonCount(2, 'places')
+			->assertJsonCount(3, 'places')
 			->assertJsonPath('places.0', ['id' => $castle->id, 'name' => 'Colline du Château', 'type' => 'point_of_interest', 'latitude' => 43.6953, 'longitude' => 7.2806, 'radius_m' => 150, 'outline' => null])
-			->assertJsonPath('places.1.name', 'Forêt')
-			->assertJsonPath('places.1.radius_m', null)
-			->assertJsonPath('places.1.outline', [[43.76, 7.24], [43.74, 7.26], [43.84, 7.26]]);
+			->assertJsonPath('places.1.id', $marseille->id)
+			->assertJsonPath('places.2.name', 'Forêt')
+			->assertJsonPath('places.2.radius_m', null)
+			->assertJsonPath('places.2.outline', [[43.76, 7.24], [43.74, 7.26], [43.84, 7.26]]);
 	}
 
-	public function test_a_crowded_area_keeps_the_places_closest_to_its_centre_and_says_so(): void
+	public function test_the_places_can_be_cached_with_an_etag_until_they_change(): void
 	{
-		config(['positions.map_max_places' => 2]);
-		Place::factory()->create(['name' => 'Bord', 'latitude' => 43.66, 'longitude' => 7.21]);
-		Place::factory()->create(['name' => 'Centre', 'latitude' => 43.70, 'longitude' => 7.275]);
-		Place::factory()->create(['name' => 'Près du centre', 'latitude' => 43.71, 'longitude' => 7.28]);
+		Place::factory()->create(['name' => 'Parc Phoenix']);
+		$etag = $this->getJson('/api/map')->assertOk()->headers->get('ETag');
 
-		$this->getJson('/api/map?bbox='.self::NICE)
-			->assertOk()
-			->assertJsonPath('truncated', true)
-			->assertJsonPath('places.0.name', 'Centre')
-			->assertJsonPath('places.1.name', 'Près du centre');
+		$this->assertNotEmpty($etag);
+		$this->getJson('/api/map', ['If-None-Match' => $etag])->assertStatus(304);
 
-		config(['positions.map_max_places' => 3]);
+		Place::factory()->create(['name' => 'Jardin Albert Ier']);
 
-		$this->getJson('/api/map?bbox='.self::NICE)->assertJsonPath('truncated', false)->assertJsonCount(3, 'places');
-	}
-
-	public function test_the_area_must_be_valid_and_not_too_large(): void
-	{
-		$this->getJson('/api/map')->assertUnprocessable()->assertJsonValidationErrors('bbox');
-		$this->getJson('/api/map?bbox=7.35,43.65,7.20,43.75')->assertUnprocessable()->assertJsonValidationErrors('bbox');
-		$this->getJson('/api/map?bbox=a,b,c,d')->assertUnprocessable()->assertJsonValidationErrors('bbox');
-		$this->getJson('/api/map?bbox=6.0,43.0,8.0,44.0')->assertUnprocessable()->assertJsonValidationErrors('bbox');
+		$this->getJson('/api/map', ['If-None-Match' => $etag])->assertOk()->assertJsonCount(2, 'places');
 	}
 
 	public function test_the_catalog_of_types_can_be_cached_with_an_etag(): void
@@ -86,6 +72,6 @@ class MapTest extends TestCase
 	{
 		$this->app['auth']->forgetGuards();
 
-		$this->withHeader('Authorization', 'Bearer faux')->getJson('/api/map?bbox='.self::NICE)->assertUnauthorized();
+		$this->withHeader('Authorization', 'Bearer faux')->getJson('/api/map')->assertUnauthorized();
 	}
 }

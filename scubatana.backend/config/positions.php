@@ -8,8 +8,4 @@ return [
 
 	'ban_hours' => (int) env('QUEST_BAN_HOURS', 24),
 
-	'map_max_span_degrees' => 0.5,
-
-	'map_max_places' => 500,
-
 ];
