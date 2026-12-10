@@ -1,20 +1,18 @@
 import { currentPosition } from "~/utils/geolocation";
-import {
-	buildBbox,
-	DEFAULT_MAP_CENTER,
-	serializeBbox,
-	ZOOM_SPANS,
-	type BoundingBox,
-	type Coordinates,
-	type MapPlace,
-	type MapTerminal,
-	type PlaceTypeEntry
-} from "~/utils/map";
+import { Directory, Filesystem, type Encoding } from "@capacitor/filesystem";
+import { clampToRegion, DEFAULT_MAP_CENTER, filterMapEntries, type Coordinates, type MapFilter, type MapPlace, type MapTerminal, type NearbyMapEntry, type PlaceTypeEntry } from "~/utils/map";
 
 interface MapResponse {
-	truncated: boolean;
 	places: MapPlace[];
 }
+
+interface CachedMap {
+	places: MapPlace[];
+	placeTypes: PlaceTypeEntry[];
+	terminals: MapTerminal[];
+}
+
+const CACHE_FILE = { path: "carte/lieux.json", directory: Directory.Data, encoding: "utf8" as Encoding };
 
 interface CatalogTypesResponse {
 	place_types: PlaceTypeEntry[];
@@ -39,12 +37,11 @@ async function isLocationConsentGranted(): Promise<boolean> {
 export function useMap() {
 	const center = useState<Coordinates>("map-center", () => ({ ...DEFAULT_MAP_CENTER }));
 	const playerLocation = useState<Coordinates | null>("map-player-location", () => null);
-	const zoomIndex = useState<number>("map-zoom-index", () => 1);
 	const placeTypes = useState<PlaceTypeEntry[]>("map-place-types", () => []);
 	const places = useState<MapPlace[]>("map-places", () => []);
 	const terminals = useState<MapTerminal[]>("map-terminals", () => []);
-	const truncated = useState<boolean>("map-truncated", () => false);
 	const loaded = useState<boolean>("map-loaded", () => false);
+	const fromCache = useState<boolean>("map-from-cache", () => false);
 
 	const session = useSession();
 	const player = usePlayer();
@@ -55,15 +52,26 @@ export function useMap() {
 		}
 	}, { immediate: true });
 
-	const span = computed(() => ZOOM_SPANS[zoomIndex.value] ?? ZOOM_SPANS[1]);
-	const bbox = computed<BoundingBox>(() => buildBbox(center.value, span.value));
 	const referencePoint = computed<Coordinates>(() => playerLocation.value ?? center.value);
 
-	async function loadArea(): Promise<void> {
-		const response = await useApi().get<MapResponse>(`/map?bbox=${serializeBbox(bbox.value)}`);
+	function entriesFor(filter: MapFilter): NearbyMapEntry[] {
+		return filterMapEntries(places.value, terminals.value, placeTypes.value, center.value, "", filter);
+	}
 
-		places.value = response.places;
-		truncated.value = response.truncated;
+	async function readCache(): Promise<CachedMap | null> {
+		try {
+			const { data } = await Filesystem.readFile(CACHE_FILE);
+
+			return typeof data === "string" ? JSON.parse(data) as CachedMap : null;
+		} catch {
+			return null;
+		}
+	}
+
+	async function writeCache(): Promise<void> {
+		const data = JSON.stringify({ places: places.value, placeTypes: placeTypes.value, terminals: terminals.value });
+
+		await Filesystem.writeFile({ ...CACHE_FILE, data, recursive: true }).catch(() => undefined);
 	}
 
 	async function locatePlayer(askPermission: boolean): Promise<boolean> {
@@ -78,7 +86,7 @@ export function useMap() {
 			const coords = { latitude: fix.latitude, longitude: fix.longitude };
 
 			playerLocation.value = coords;
-			center.value = coords;
+			center.value = clampToRegion(coords);
 
 			return true;
 		} catch {
@@ -89,94 +97,69 @@ export function useMap() {
 	async function load(): Promise<void> {
 		const api = useApi();
 
-		await locatePlayer(false);
+		const locating = locatePlayer(false);
 
-		const [typesResponse, terminalsResponse] = await Promise.all([
-			placeTypes.value.length > 0 ? Promise.resolve(null) : api.get<CatalogTypesResponse>("/catalog/types"),
-			api.get<TerminalsResponse>("/bornes")
-		]);
+		try {
+			const [typesResponse, terminalsResponse, mapResponse] = await Promise.all([
+				api.get<CatalogTypesResponse>("/catalog/types"),
+				api.get<TerminalsResponse>("/bornes"),
+				api.get<MapResponse>("/map")
+			]);
 
-		if (typesResponse !== null) {
 			placeTypes.value = typesResponse.place_types.filter((entry) => entry.on_map);
+			terminals.value = terminalsResponse.terminals;
+			places.value = mapResponse.places;
+			fromCache.value = false;
+			void writeCache();
+		} catch (error) {
+			const cached = await readCache();
+
+			if (cached === null) {
+				throw error;
+			}
+
+			places.value = cached.places;
+			placeTypes.value = cached.placeTypes;
+			terminals.value = cached.terminals;
+			fromCache.value = true;
+		} finally {
+			await locating;
 		}
 
-		terminals.value = terminalsResponse.terminals;
-		await loadArea();
 		loaded.value = true;
 	}
 
 	async function recenterOnPlayer(): Promise<boolean> {
-		const found = await locatePlayer(true);
-
-		if (found) {
-			await loadArea();
-		}
-
-		return found;
+		return locatePlayer(true);
 	}
 
-	async function zoomIn(): Promise<void> {
-		if (zoomIndex.value <= 0) {
-			return;
-		}
-
-		zoomIndex.value -= 1;
-		await loadArea();
-	}
-
-	async function zoomOut(): Promise<void> {
-		if (zoomIndex.value >= ZOOM_SPANS.length - 1) {
-			return;
-		}
-
-		zoomIndex.value += 1;
-		await loadArea();
-	}
-
-	async function pan(latStep: number, lngStep: number): Promise<void> {
-		const delta = span.value * 0.35;
-
-		center.value = {
-			latitude: Math.max(-89.5, Math.min(89.5, center.value.latitude + latStep * delta)),
-			longitude: Math.max(-179.5, Math.min(179.5, center.value.longitude + lngStep * delta))
-		};
-		await loadArea();
-	}
-
-	async function focusOn(coords: Coordinates): Promise<void> {
-		center.value = { ...coords };
-		await loadArea();
+	function moveTo(coords: Coordinates): void {
+		center.value = clampToRegion(coords);
 	}
 
 	function reset(): void {
 		center.value = { ...DEFAULT_MAP_CENTER };
 		playerLocation.value = null;
-		zoomIndex.value = 1;
 		placeTypes.value = [];
 		places.value = [];
 		terminals.value = [];
-		truncated.value = false;
 		loaded.value = false;
+		fromCache.value = false;
 	}
 
 	return {
 		center,
 		playerLocation,
-		zoomIndex,
-		bbox,
 		referencePoint,
 		placeTypes,
 		places,
 		terminals,
-		truncated,
 		loaded,
+		fromCache,
+		entriesFor,
 		load,
-		loadArea,
 		recenterOnPlayer,
-		zoomIn,
-		zoomOut,
-		pan,
-		focusOn,
+		moveTo,
 		reset
 	};
 }

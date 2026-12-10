@@ -6,7 +6,8 @@ const mocks = vi.hoisted(() => ({
 	httpRequest: vi.fn(),
 	navigateTo: vi.fn(),
 	currentPosition: vi.fn(),
-	storage: new Map<string, string>()
+	storage: new Map<string, string>(),
+	files: new Map<string, string>()
 }));
 
 vi.mock("~/utils/http", () => ({ httpRequest: mocks.httpRequest }));
@@ -25,6 +26,23 @@ vi.mock("@capacitor/preferences", () => ({
 	}
 }));
 
+vi.mock("@capacitor/filesystem", () => ({
+	Directory: { Data: "DATA" },
+	Filesystem: {
+		readFile: async ({ path }: { path: string }) => {
+			if (!mocks.files.has(path)) {
+				throw new Error("absent");
+			}
+
+			return { data: mocks.files.get(path) };
+		},
+		writeFile: async ({ path, data }: { path: string; data: string }) => {
+			mocks.files.set(path, data);
+			return { uri: path };
+		}
+	}
+}));
+
 mockNuxtImport("navigateTo", () => mocks.navigateTo);
 
 describe("useMap", () => {
@@ -33,6 +51,7 @@ describe("useMap", () => {
 		mocks.navigateTo.mockReset();
 		mocks.currentPosition.mockReset();
 		mocks.storage.clear();
+		mocks.files.clear();
 		clearNuxtState();
 		await useSession().open("jeton-1", true);
 		usePlayer().player.value = {
@@ -69,7 +88,6 @@ describe("useMap", () => {
 			.mockResolvedValueOnce({
 				status: 200,
 				data: {
-					truncated: false,
 					places: [{ id: 1, name: "Colline du Château", type: "park", latitude: 43.6953, longitude: 7.2806, radius_m: 150, outline: null }]
 				}
 			});
@@ -82,10 +100,10 @@ describe("useMap", () => {
 		expect(map.placeTypes.value.map((entry) => entry.code)).toEqual(["park"]);
 		expect(map.terminals.value).toHaveLength(1);
 		expect(map.places.value).toHaveLength(1);
-		expect(mocks.httpRequest.mock.calls[2][1]).toMatch(/\/api\/map\?bbox=/);
+		expect(mocks.httpRequest.mock.calls[2][1]).toMatch(/\/api\/map$/);
 	});
 
-	it("centers on the player when GPS is granted and reloads the area when zooming", async () => {
+	it("centers on the player when GPS is granted", async () => {
 		mocks.storage.set("consents.7", JSON.stringify({ steps: true, location: true }));
 		mocks.currentPosition.mockResolvedValue({
 			latitude: 43.7001,
@@ -97,20 +115,58 @@ describe("useMap", () => {
 		mocks.httpRequest
 			.mockResolvedValueOnce({ status: 200, data: { place_types: [] } })
 			.mockResolvedValueOnce({ status: 200, data: { terminals: [] } })
-			.mockResolvedValueOnce({ status: 200, data: { truncated: false, places: [] } })
-			.mockResolvedValueOnce({ status: 200, data: { truncated: true, places: [] } });
+			.mockResolvedValueOnce({ status: 200, data: { places: [] } });
 
 		const map = useMap();
 		await map.load();
 
 		expect(map.playerLocation.value).toEqual({ latitude: 43.7001, longitude: 7.2654 });
 		expect(map.center.value).toEqual({ latitude: 43.7001, longitude: 7.2654 });
+		expect(mocks.httpRequest).toHaveBeenCalledTimes(3);
+	});
 
-		await map.zoomOut();
+	it("keeps the map on the region when the player is far away", async () => {
+		mocks.storage.set("consents.7", JSON.stringify({ steps: true, location: true }));
+		mocks.currentPosition.mockResolvedValue({ latitude: 48.8566, longitude: 2.3522, accuracy_m: 10, mocked: false, recorded_at: "2026-10-13T15:00:00.000Z" });
+		mocks.httpRequest
+			.mockResolvedValueOnce({ status: 200, data: { place_types: [] } })
+			.mockResolvedValueOnce({ status: 200, data: { terminals: [] } })
+			.mockResolvedValueOnce({ status: 200, data: { places: [] } });
 
-		expect(map.zoomIndex.value).toBe(2);
-		expect(map.truncated.value).toBe(true);
-		expect(mocks.httpRequest).toHaveBeenCalledTimes(4);
+		const map = useMap();
+		await map.load();
+
+		expect(map.playerLocation.value).toEqual({ latitude: 48.8566, longitude: 2.3522 });
+		expect(map.center.value).toEqual(DEFAULT_MAP_CENTER);
+	});
+
+	it("shows the places of the last connection when the server cannot be reached", async () => {
+		mocks.storage.set("consents.7", JSON.stringify({ steps: true, location: false }));
+		const place = { id: 1, name: "Parc Phoenix", type: "park", latitude: 43.6669, longitude: 7.2153, radius_m: 200, outline: null };
+		mocks.httpRequest
+			.mockResolvedValueOnce({ status: 200, data: { place_types: [{ code: "park", label: "Parc", icon: "tree", color: "#4FA871", on_map: true }] } })
+			.mockResolvedValueOnce({ status: 200, data: { terminals: [] } })
+			.mockResolvedValueOnce({ status: 200, data: { places: [place] } });
+
+		const map = useMap();
+		await map.load();
+		await vi.waitFor(() => expect(mocks.files.size).toBe(1));
+		map.reset();
+
+		mocks.httpRequest.mockRejectedValue(new Error("Hors ligne"));
+		await map.load();
+
+		expect(map.places.value).toEqual([place]);
+		expect(map.placeTypes.value.map((entry) => entry.code)).toEqual(["park"]);
+		expect(map.fromCache.value).toBe(true);
+		expect(map.loaded.value).toBe(true);
+	});
+
+	it("reports the error when the server cannot be reached and nothing was kept", async () => {
+		mocks.httpRequest.mockRejectedValue(new Error("Hors ligne"));
+
+		await expect(useMap().load()).rejects.toThrow("Impossible de joindre le serveur");
+		expect(useMap().loaded.value).toBe(false);
 	});
 
 	it("does not locate the player or send GPS coordinates when location consent is revoked", async () => {
@@ -118,7 +174,7 @@ describe("useMap", () => {
 		mocks.httpRequest
 			.mockResolvedValueOnce({ status: 200, data: { place_types: [] } })
 			.mockResolvedValueOnce({ status: 200, data: { terminals: [] } })
-			.mockResolvedValueOnce({ status: 200, data: { truncated: false, places: [] } });
+			.mockResolvedValueOnce({ status: 200, data: { places: [] } });
 
 		const map = useMap();
 		await map.load();
@@ -140,7 +196,7 @@ describe("useMap", () => {
 		mocks.httpRequest
 			.mockResolvedValueOnce({ status: 200, data: { place_types: [] } })
 			.mockResolvedValueOnce({ status: 200, data: { terminals: [] } })
-			.mockResolvedValueOnce({ status: 200, data: { truncated: false, places: [] } });
+			.mockResolvedValueOnce({ status: 200, data: { places: [] } });
 
 		const map = useMap();
 		await map.load();
@@ -167,12 +223,12 @@ describe("useMap", () => {
 		mocks.httpRequest
 			.mockResolvedValueOnce({ status: 200, data: { place_types: [] } })
 			.mockResolvedValueOnce({ status: 200, data: { terminals: [] } })
-			.mockResolvedValueOnce({ status: 200, data: { truncated: false, places: [] } });
+			.mockResolvedValueOnce({ status: 200, data: { places: [] } });
 		await map.load();
 		expect(map.playerLocation.value).not.toBeNull();
 
 		mocks.httpRequest.mockResolvedValueOnce({ status: 401, data: { message: "Unauthenticated." } });
-		await expect(useApi().get("/map?bbox=0,0,1,1")).rejects.toThrow();
+		await expect(useApi().get("/map")).rejects.toThrow();
 		expect(map.playerLocation.value).toBeNull();
 		expect(map.center.value).toEqual(DEFAULT_MAP_CENTER);
 		expect(map.loaded.value).toBe(false);

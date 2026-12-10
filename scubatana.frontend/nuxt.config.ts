@@ -9,7 +9,8 @@ export default defineNuxtConfig({
 	runtimeConfig: {
 		public: {
 			apiUrl: process.env.NUXT_PUBLIC_API_URL || "http://localhost:8000",
-			manualBorneToken: process.env.NUXT_PUBLIC_MANUAL_BORNE_TOKEN === "true"
+			manualBorneToken: process.env.NUXT_PUBLIC_MANUAL_BORNE_TOKEN === "true",
+			mapTilesUrl: process.env.NUXT_PUBLIC_MAP_TILES_URL || "https://tile.openstreetmap.org/{z}/{x}/{y}.png"
 		}
 	},
 	app: {
