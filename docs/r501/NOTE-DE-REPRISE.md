@@ -27,7 +27,7 @@ Neuf personnes interrogées en message privé le 14/10/2026, huit réponses
 exploitables dans la cible (Damien B., 16 ans, est gardé à part). **Zone de
 chevauchement : 0,99 € à 1,49 €. Prix retenu : 1,99 € le skin, accepté par 7
 personnes sur 8.** Le choix d'un cran au-dessus de la zone est argumenté en
-section 5 du livrable 3 ; repli prévu à 1,49 € si les 20 testeurs décrochent.
+section 5 du livrable 3 ; repli prévu à 1,49 € si les cent testeurs décrochent.
 
 Les réponses brutes et les règles de lecture sont dans
 `outils/toolbox-prix.py` : c'est ce fichier qui régénère les sections 4 et 5 du
@@ -48,15 +48,16 @@ recalculent seuls.
 
 ## 2. Ce qui reste, et qui n'est pas bloquant
 
-- **Reposer les deux questions aux 20 testeurs** après une semaine d'usage
-  (action **A6**, échéance 29/11). Un joueur attaché à son compagnon n'a pas la
+- **Reposer les deux questions aux cent testeurs du campus** après une semaine
+  d'usage (action **A6** de la charte, février 2027). Un joueur attaché à son compagnon n'a pas la
   même disposition à payer qu'un inconnu.
 - **Les personas ne sont pas tous validés** : Léa est confirmée, Yanis (27 ans)
   seulement approché par Ines (24 ans, Paris), Camille (34 ans) par personne.
-- **L'échantillon n'est presque pas sur le marché pilote** : une seule réponse de
-  Paris, les autres surtout des Alpes-Maritimes, alors que le Business Model Canvas
-  vise Paris. À trancher : retester à Paris, ou rapprocher le territoire pilote du
-  terrain réel.
+- **Tranché : le marché pilote est Nice**, comme dans la soutenance de management
+  et d'économie de décembre. Six des huit réponses de la cible viennent des
+  Alpes-Maritimes, dont quatre de Nice : l'échantillon est donc sur le territoire
+  visé. La charte, le Business Model Canvas, le marketing mix et l'expérience
+  utilisateur ont été mis à jour le 14/12.
 
 ## 3. Où sont les choses
 
