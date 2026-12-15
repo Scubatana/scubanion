@@ -83,7 +83,7 @@
   </div>
   <dl class="cover-meta">
     <div><dt>Équipe</dt><dd>Scubatana &middot; 4 associés</dd></div>
-    <div><dt>Version</dt><dd>0.8 du 14/10/2026</dd></div>
+    <div><dt>Version</dt><dd>0.14 du 14/12/2026</dd></div>
     <div><dt>Charte de projet</dt><dd>document séparé, en posture entreprise</dd></div>
     <div><dt>Jalon zéro</dt><dd>12 décembre 2026</dd></div>
   </dl>
@@ -95,7 +95,7 @@
 <ul>
 <li><strong>Projet</strong> : Scubanion · <strong>Équipe</strong> : Scubatana · Projet BUT3-IoT (IUT)</li>
 <li><strong>Membres</strong> : BANDIERAS Thomas · DALMASSO Evan · KARROUCHI Hamza · LESUEUR Shaleena</li>
-<li><strong>Version</strong> : 0.8 du 14/10/2026</li>
+<li><strong>Version</strong> : 0.14 du 14/12/2026</li>
 <li><strong>Sources</strong> : cours R5.07, programme de R5.04, consignes de R5.01, notes de l'équipe, README et maquettes du dépôt</li>
 </ul>
 <p>Ce document résume le projet et les règles à respecter. C'est notre référence commune et notre liste de suivi : on coche au fil de l'avancement, et chaque décision met le document à jour (par PR, comme le code). Les éléments marqués <em>proposition</em> sont à valider en équipe.</p>
@@ -106,7 +106,7 @@
 <li><strong>Sujet imposé</strong> : « Le projet BUT3-IoT porte sur l'exploration des adaptations possibles de l'être humain à son environnement grâce à l'IoT. »</li>
 <li><strong>Notre problématique</strong> : comment réadapter l'homme à son environnement ?</li>
 <li><strong>Problème ciblé</strong> : la sédentarité et l'isolement social.</li>
-<li><strong>Cible</strong> : étudiants et jeunes actifs connectés.</li>
+<li><strong>Cible</strong> : étudiants et jeunes actifs connectés, de 18 à 29 ans. Marché pilote : Nice.</li>
 <li><strong>Notre réponse</strong> : un compagnon virtuel, façon Tamagotchi, qui ne grandit que si son propriétaire sort. <em>« Il ne grandit que si toi tu sors. »</em></li>
 </ul>
 <p>Comment ça marche :</p>
@@ -114,7 +114,7 @@
 <li>Le <strong>podomètre du téléphone</strong> compte les pas du joueur, sans matériel supplémentaire : ils font gagner de l'XP à son compagnon.</li>
 <li>Des <strong>quêtes géolocalisées</strong> l'envoient vers des lieux réels : parcs, points d'intérêt.</li>
 <li>Quand deux joueurs <strong>se croisent physiquement</strong> (détection BLE entre téléphones, recoupée par la géolocalisation côté serveur), leurs compagnons gagnent un bonus.</li>
-<li>Des <strong>bornes IoT</strong> (lecteur NFC + écran), installées dans des lieux publics ou chez des partenaires, débloquent skins, récompenses, événements, jeux et énigmes. Exemple de collab : une borne au Decathlon de Châtelet-les-Halles qui débloque un skin exclusif.</li>
+<li>Des <strong>bornes IoT</strong> (lecteur NFC + écran), installées dans des lieux publics ou chez des partenaires, débloquent skins, récompenses, événements, jeux et énigmes. Exemple de collab : une borne dans un musée niçois qui débloque un accessoire exclusif au lieu.</li>
 </ol>
 <h2 id="2-charte-de-projet">2. Charte de projet</h2>
 <blockquote>
@@ -187,7 +187,7 @@ les objectifs, les indicateurs et le plan d'action. Les deux doivent rester coh�
 </tr>
 </tbody>
 </table>
-<p><strong>O3 - Validation terrain.</strong> Valider le modèle économique avant le <strong>29/11/2026</strong> avec <strong>2 partenaires parisiens</strong> signataires d'une lettre d'intention et <strong>20 testeurs</strong> du campus ayant utilisé l'app pendant au moins 7 jours.</p>
+<p><strong>O3 - Validation terrain.</strong> Valider le modèle économique avant le <strong>29/11/2026</strong> avec <strong>2 partenaires niçois</strong> signataires d'une lettre d'intention et <strong>20 testeurs</strong> du campus ayant utilisé l'app pendant au moins 7 jours.</p>
 <p><em>Cible revue à la baisse le 13/10</em> : elle était de 3 partenaires et 30 testeurs. Le point d'avancement du 13/10 montre que la borne, qui est le chemin critique, n'est pas commencée ; tenir 3 signatures en six semaines tout en la construisant n'était pas réaliste.</p>
 <table>
 <thead>
@@ -270,14 +270,14 @@ les objectifs, les indicateurs et le plan d'action. Les deux doivent rester coh�
 <td>K6</td>
 <td><strong>Rétention à 30 jours</strong></td>
 <td>Part des joueurs encore actifs 30 jours après leur inscription, par cohorte</td>
-<td>≥ 25 %</td>
+<td>≥ 10 %, plus du double de la moyenne du marché (4 %)</td>
 <td>Mensuelle, dès le pilote</td>
 </tr>
 <tr>
 <td>K7</td>
 <td><strong>Lieux partenaires et revenu récurrent</strong></td>
 <td>Nombre de lieux sous contrat facturé, et revenu mensuel</td>
-<td>2 lieux payants au 30/06/2027, puis 40 lieux et 5 000 €/mois</td>
+<td>2 lieux payants au 30/06/2027, 25 lieux fin 2027, puis 70 lieux et environ 3 400 €/mois fin 2028</td>
 <td>Mensuelle</td>
 </tr>
 </tbody>
@@ -318,6 +318,53 @@ les objectifs, les indicateurs et le plan d'action. Les deux doivent rester coh�
 <td>K5 Passage en borne</td>
 <td>-</td>
 <td>Prototype pas encore monté (échéance 14/11).</td>
+</tr>
+<tr>
+<td>K6 Rétention à 30 jours</td>
+<td>-</td>
+<td>Aucun joueur hors équipe à ce jour. Première mesure au pilote.</td>
+</tr>
+<tr>
+<td>K7 Lieux et revenu</td>
+<td>0 lieu, 0 €</td>
+<td>Aucun rendez-vous partenaire tenu. C'est l'action A2 de la charte.</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Relevé du 17/11/2026</strong></p>
+<table>
+<thead>
+<tr>
+<th>Indicateur</th>
+<th>Valeur</th>
+<th>État</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>K1 Avancement <em>Must</em></td>
+<td>15 / 18, soit 83 %</td>
+<td>Au-dessus du palier de 50 % du 08/11. BOR-04 cochée (#76). Les 3 restantes : BOR-02 (#77 fusionnée, à valider sur la carte), APP-05 (#79 rencontres et #80 photos de sortie, en relecture), BOR-09 (#81 en relecture, à valider sur la carte).</td>
+</tr>
+<tr>
+<td>K2 Santé du pipeline</td>
+<td>-</td>
+<td>Non relevé : le miroir vers GitLab IUT attend ses secrets (#68), donc le pipeline officiel ne tourne pas encore sur <code>develop</code> et <code>master</code>.</td>
+</tr>
+<tr>
+<td>K3 Qualité du code</td>
+<td>API 95,4 % ; app 93,8 % (<code>composables/</code>, <code>utils/</code>)</td>
+<td>Mesuré en local (pcov et v8). Les composants Vue n'étaient pas mesurés : 44,5 % avec #82. SonarQube pas encore branché (D7, variables de #68).</td>
+</tr>
+<tr>
+<td>K4 Contributions</td>
+<td>Commits : Hamza 44, Shaleena 9, Thomas 7, Evan 1. Revues : Thomas 18, Hamza 15, Evan 15, Shaleena 15</td>
+<td>Du 10/11 à 0 h au 17/11 à 23 h 59, sur <code>develop</code>, hors commits de fusion (<code>git shortlog -sn --no-merges --since="2026-11-10 00:00" --until="2026-11-17 23:59"</code> : sans l'heure, <code>--since</code> part de l'heure du relevé) ; revues déposées sur GitHub sur la même période. Relevé le 17/11 à 11 h. <strong>Hors cible pour Evan</strong> (1 commit pour 5 visés) ; écart toujours fort entre Hamza et les autres.</td>
+</tr>
+<tr>
+<td>K5 Passage en borne</td>
+<td>-</td>
+<td>Pas encore mesurable : l'écriture du jeton dans le tag NFC (#77) n'est pas validée sur la carte.</td>
 </tr>
 <tr>
 <td>K6 Rétention à 30 jours</td>
@@ -535,43 +582,43 @@ abouti est repris ci-dessus : <code>D3</code> dans <strong>A1</strong> (<code>D2
 <td>App mobile</td>
 <td>Nuxt 4, Vue 3, TypeScript, Capacitor 8 (Android)</td>
 <td>Une seule base web, accès natif au BLE et au podomètre par plugin</td>
-<td>Connexion, profil, compagnon, pas</td>
+<td>Connexion, profil, compagnon, pas, quêtes, amis (QR, partage choisi), carte, passages en borne par NFC avec file hors ligne. En relecture : rencontres par QR ou passage à la même borne (#79), photos de sortie (#80)</td>
 </tr>
 <tr>
 <td>Borne</td>
-<td>ESP32, Arduino ou Raspberry Pi + lecteur NFC + écran</td>
-<td>Vrai système cyber-physique, programmé par l'équipe</td>
-<td>À choisir (D3)</td>
+<td>ESP32 avec écran tactile, tag NFC dynamique ST25DV, horloge DS3231, anneau de LED</td>
+<td>Vrai système cyber-physique, programmé par l'équipe. Détail dans <a href="borne-materiel.md">borne-materiel.md</a></td>
+<td>Carte reçue et brochage relevé ; firmware : jeton signé, MQTT en TLS (signal de vie, testament, affichage), écran, accessoire gagné au passage (#76), écriture du jeton dans le tag NFC (#77, à valider sur la carte), mise au repos de l'écran (#70), protection de la puce contre la réécriture (#91). En relecture : horloge DS3231 (#81, validée sur la carte), nouveau jeton au départ du téléphone (#92). Reste l'anneau de LED</td>
 </tr>
 <tr>
 <td>API</td>
 <td>PHP 8.4, Laravel 13</td>
 <td>ORM, migrations, authentification et tests intégrés</td>
-<td>Connexion, profil, compagnon, pas</td>
+<td>Connexion, profil, compagnon, pas, quêtes, carte, amis, passages en borne, événements</td>
 </tr>
 <tr>
 <td>Base de données</td>
 <td>MariaDB 11.4</td>
 <td>Données très relationnelles (amitiés, inventaires, passages) : un SGBD plutôt que des fichiers JSON</td>
-<td>Joueurs, compagnons, pas</td>
+<td>Joueurs, compagnons, pas, lieux, quêtes, récompenses, amitiés, bornes, passages, événements</td>
 </tr>
 <tr>
 <td>Messagerie IoT</td>
 <td>MQTT (broker type Mosquitto)</td>
 <td>Pub/sub léger, fait pour les objets contraints (vu en R5.04)</td>
-<td>À faire</td>
+<td>Mosquitto conteneurisé, un compte par borne, abonné Laravel <code>bornes:ecouter</code></td>
 </tr>
 <tr>
 <td>Flux d'événements</td>
 <td>Kafka</td>
 <td>Découpler la réception des événements des règles de jeu, pouvoir les rejouer (vu en R5.04)</td>
-<td>À évaluer (D5)</td>
+<td>Écarté en v1 (D5)</td>
 </tr>
 <tr>
 <td>Standard IoT</td>
 <td>oneM2M</td>
 <td>Décrire les bornes selon un standard (vu en R5.04)</td>
-<td>À évaluer (D5)</td>
+<td>Écarté en v1 (D5)</td>
 </tr>
 <tr>
 <td>Reverse proxy</td>
@@ -589,37 +636,37 @@ abouti est repris ci-dessus : <code>D3</code> dans <strong>A1</strong> (<code>D2
 <td>CI/CD</td>
 <td>GitLab CI (runner Docker du VPS), GitHub Actions</td>
 <td>Dépôt de travail sur GitHub, miroir évalué sur GitLab IUT (§ 6.5)</td>
-<td>GitLab CI en place sur <code>master</code>, GitHub Actions à faire</td>
+<td>GitLab CI et GitHub Actions en place, miroir GitHub → GitLab prêt (secrets à renseigner, #68)</td>
 </tr>
 <tr>
 <td>Qualité</td>
 <td>SonarQube</td>
 <td>Exigé par R5.07</td>
-<td>À faire (D7)</td>
+<td>Job <code>sonarqube</code> prêt (couverture PHP et app, quality gate) ; variables du serveur à renseigner (D7)</td>
 </tr>
 <tr>
 <td>Registre d'images</td>
 <td>DockerHub</td>
 <td>Exigé par R5.07</td>
-<td>Job prêt, attend les accès</td>
+<td>Job prêt sur GitLab CI</td>
 </tr>
 <tr>
 <td>Hébergement</td>
-<td>Azure ou autre, hôte configuré par Ansible (optionnel)</td>
+<td>VPS déployé par SSH depuis GitLab CI (Ansible optionnel)</td>
 <td>Exigé par R5.07</td>
-<td>À choisir (D6)</td>
+<td>VPS en place (<code>scuba.picsou06.fr</code>, D6) ; playbook Ansible de repli dans <code>deploy/</code></td>
 </tr>
 <tr>
 <td>Monitoring</td>
 <td>Prometheus + Grafana (+ Alertmanager)</td>
 <td>Pile vue en R5.07</td>
-<td>À faire</td>
+<td><code>/metrics</code>, Prometheus et Grafana dans le compose, signal de vie de chaque borne (<a href="r507-pipeline.md">r507-pipeline.md</a>)</td>
 </tr>
 <tr>
 <td>Passage à l'échelle</td>
-<td>Docker Swarm (réplicas de l'API)</td>
-<td>Bonus R5.07</td>
-<td>Bonus</td>
+<td>Répliques de l'API avec Docker Compose, réparties par nginx</td>
+<td>Bonus R5.07. Un seul VPS : Swarm n'apporterait rien (<a href="r507-pipeline.md#4-déploiement-supervision-et-passage-à-léchelle">r507-pipeline.md</a>)</td>
+<td>En place : <code>BACKEND_REPLICAS</code>, migrations dans un service <code>migrate</code> à part</td>
 </tr>
 </tbody>
 </table>
@@ -628,13 +675,13 @@ abouti est repris ci-dessus : <code>D3</code> dans <strong>A1</strong> (<code>D2
 <ul>
 <li>[x] <strong>APP-01</strong> · Must : Inscription et connexion par email et code à usage unique (D1).</li>
 <li>[x] <strong>APP-02</strong> · Must : Profil : pseudo, date de naissance, genre (facultatif), ambition (retrouver la forme, sortir plus souvent, rencontrer du monde, explorer son quartier). L'ambition oriente les quêtes et les objets débloqués.</li>
-<li>[ ] <strong>APP-03</strong> · Must : Compagnon animé : niveau, XP et état (humeur, santé) qui évoluent avec l'activité réelle.</li>
+<li>[x] <strong>APP-03</strong> · Must : Compagnon animé : niveau, XP et état (humeur, santé) qui évoluent avec l'activité réelle.</li>
 <li>[x] <strong>APP-04</strong> · Must : Objectif de pas du jour (5 000 par défaut) et compteur en direct.</li>
 <li>[ ] <strong>APP-05</strong> · Must : Quêtes : quiz, photos de sortie, nouveaux lieux, rencontres, défi de la semaine.</li>
-<li>[ ] <strong>APP-06</strong> · Must : Consentements explicites (localisation, Bluetooth, activité) et suppression du compte (RGPD, § 6.5).</li>
-<li>[ ] <strong>APP-07</strong> · Should : Amis : liste, invitation par code, activité des amis.</li>
+<li>[x] <strong>APP-06</strong> · Must : Consentements explicites (localisation, Bluetooth, activité) et suppression du compte (RGPD, § 6.5).</li>
+<li>[x] <strong>APP-07</strong> · Should : Amis : liste, invitation par code, activité des amis.</li>
 <li>[ ] <strong>APP-08</strong> · Should : Rencontres : deux joueurs qui se croisent gagnent un bonus (BLE entre téléphones, recoupé par la géolocalisation côté serveur).</li>
-<li>[ ] <strong>APP-09</strong> · Should : Carte : lieux, bornes et quêtes à proximité, recherche.</li>
+<li>[x] <strong>APP-09</strong> · Should : Carte : lieux, bornes et quêtes à proximité, recherche.</li>
 <li>[ ] <strong>APP-10</strong> · Could : Équipes : marcher ensemble fait grandir les deux compagnons plus vite.</li>
 <li>[ ] <strong>APP-11</strong> · Could : Chat entre amis et en équipe.</li>
 <li>[ ] <strong>APP-12</strong> · Could : Notifications (« passe au parc avant 20 h pour une quête bonus »).</li>
@@ -647,14 +694,14 @@ abouti est repris ci-dessus : <code>D3</code> dans <strong>A1</strong> (<code>D2
 </ul>
 <h3 id="53-borne-iot">5.3 Borne IoT</h3>
 <ul>
-<li>[ ] <strong>BOR-01</strong> · Must : Matériel choisi et justifié : microcontrôleur, lecteur NFC, écran (D3).</li>
+<li>[x] <strong>BOR-01</strong> · Must : Matériel choisi et justifié : microcontrôleur, puce NFC, écran (D3). Choix, commande et montage dans <a href="borne-materiel.md">borne-materiel.md</a>.</li>
 <li>[ ] <strong>BOR-02</strong> · Must : Passage prouvé par NFC (D2) : la borne transmet au téléphone un jeton signé avec son propre secret, horodaté et à usage unique. Le joueur est identifié par sa session dans l'app : aucun identifiant de joueur ne passe par la borne.</li>
-<li>[ ] <strong>BOR-03</strong> · Must : Communication avec le serveur en MQTT, via Wi-Fi : signal de vie de la borne, et réponse du serveur à afficher après chaque passage.</li>
-<li>[ ] <strong>BOR-04</strong> · Must : Récompense au passage (skin, objet ou XP), affichée à l'écran et ajoutée à l'inventaire du joueur.</li>
-<li>[ ] <strong>BOR-05</strong> · Should : Événements limités dans le temps (bonus d'un week-end, skin de saison).</li>
+<li>[x] <strong>BOR-03</strong> · Must : Communication avec le serveur en MQTT, via Wi-Fi : signal de vie de la borne, et réponse du serveur à afficher après chaque passage. Firmware : signal de vie et testament sur <code>etat</code>, affichage reçu sur <code>affichage</code> et dessiné à l'écran (<a href="mqtt.md#côté-borne">mqtt.md</a>).</li>
+<li>[x] <strong>BOR-04</strong> · Must : Récompense au passage (skin, objet ou XP), affichée à l'écran et ajoutée à l'inventaire du joueur. 100 XP par jour et par borne, et l'accessoire de la borne au premier passage (<code>bornes:creer --accessoire</code>).</li>
+<li>[x] <strong>BOR-05</strong> · Should : Événements limités dans le temps (bonus d'un week-end, skin de saison). Une période, des bornes concernées (ou toutes) et un bonus d'XP et/ou un accessoire, donnés au premier passage récompensé du jour et cumulables (<code>evenements:creer</code>, <code>GET /events</code>, <a href="regles-du-jeu.md#événements">regles-du-jeu.md</a>).</li>
 <li>[ ] <strong>BOR-06</strong> · Should : Jeux et énigmes à résoudre sur la borne.</li>
-<li>[ ] <strong>BOR-07</strong> · Should : Collabs : une borne chez un partenaire débloque un contenu exclusif (ex. Decathlon Châtelet-les-Halles).</li>
-<li>[ ] <strong>BOR-08</strong> · Must : Signal de vie envoyé au serveur, visible dans le monitoring.</li>
+<li>[ ] <strong>BOR-07</strong> · Should : Collabs : une borne chez un partenaire débloque un contenu exclusif (ex. un musée niçois).</li>
+<li>[x] <strong>BOR-08</strong> · Must : Signal de vie envoyé au serveur, visible dans le monitoring. Série <code>scubanion_terminal_online{code}</code> sur <code>/metrics</code> et panneau « Signal de vie par borne » dans Grafana.</li>
 <li>[ ] <strong>BOR-09</strong> · Must : Mode hors ligne : la borne fonctionne sans réseau (le jeton ne demande que son horloge, tenue à l'heure par NTP), et le téléphone garde le jeton puis l'envoie au serveur dans les 24 h.</li>
 </ul>
 <p>Passage à une borne : la borne donne un jeton signé au téléphone par NFC, le téléphone l'envoie à l'API (<code>POST /api/me/passages</code>), l'API le vérifie et répond à la borne par MQTT. Le protocole complet (format du jeton, messages) est dans <a href="mqtt.md">mqtt.md</a>.</p>
@@ -682,12 +729,12 @@ abouti est repris ci-dessus : <code>D3</code> dans <strong>A1</strong> (<code>D2
 </table>
 <h3 id="54-back-end-donnees-et-web">5.4 Back-end, données et web</h3>
 <ul>
-<li>[ ] <strong>BCK-01</strong> · Must : API REST pour l'app : authentification par jeton, joueur, compagnon, pas, quêtes, amis.</li>
-<li>[ ] <strong>BCK-02</strong> · Must : Base MariaDB : infos joueur, amitiés, compagnon, et le reste du modèle ci-dessous.</li>
-<li>[ ] <strong>BCK-03</strong> · Must : Règles de jeu calculées côté serveur (XP, niveaux, validation des quêtes et des passages), avec des garde-fous simples contre la triche (plafond de pas par heure, cohérence des positions).</li>
+<li>[x] <strong>BCK-01</strong> · Must : API REST pour l'app : authentification par jeton, joueur, compagnon, pas, quêtes, amis.</li>
+<li>[x] <strong>BCK-02</strong> · Must : Base MariaDB : infos joueur, amitiés, compagnon, et le reste du modèle ci-dessous.</li>
+<li>[x] <strong>BCK-03</strong> · Must : Règles de jeu calculées côté serveur (XP, niveaux, validation des quêtes et des passages), avec des garde-fous simples contre la triche (plafond de pas par heure, cohérence des positions).</li>
 <li>[x] <strong>BCK-04</strong> · Must : Abonné MQTT qui suit le signal de vie des bornes ; le serveur vérifie chaque passage (jeton signé, à usage unique) et répond à la borne par MQTT.</li>
-<li>[ ] <strong>BCK-05</strong> · Should : Kafka pour le flux d'événements (pas, passages, rencontres), si l'intérêt est démontré (D5).</li>
-<li>[ ] <strong>BCK-06</strong> · Could : Ressources oneM2M pour décrire les bornes (D5).</li>
+<li>[ ] <strong>BCK-05</strong> · Should : Kafka pour le flux d'événements (pas, passages, rencontres), si l'intérêt est démontré (D5). Écarté en v1, avec le seuil de bascule : <a href="r504-justifications.md#2-décision-d5--pourquoi-apache-kafka-et-onem2m-ne-sont-pas-retenus-en-v1">r504-justifications.md</a>.</li>
+<li>[ ] <strong>BCK-06</strong> · Could : Ressources oneM2M pour décrire les bornes (D5). Écarté en v1 : <a href="r504-justifications.md#2-décision-d5--pourquoi-apache-kafka-et-onem2m-ne-sont-pas-retenus-en-v1">r504-justifications.md</a>.</li>
 <li>[ ] <strong>BCK-07</strong> · Could : Application web de consultation (compagnon, historique, quêtes), construite à partir des maquettes de <code>scubatana.demo</code>.</li>
 <li>[ ] <strong>BCK-08</strong> · Could : Back-office pour créer quêtes, événements, skins et partenaires.</li>
 </ul>
@@ -702,11 +749,11 @@ abouti est repris ci-dessus : <code>D3</code> dans <strong>A1</strong> (<code>D2
 <tbody>
 <tr>
 <td>Joueur</td>
-<td>Pseudo, contact (email, D1), date de naissance, genre (facultatif), ambition, consentements</td>
+<td>Pseudo, code d'ami, contact (email, D1), date de naissance, genre (facultatif), ambition, consentements</td>
 </tr>
 <tr>
 <td>Compagnon</td>
-<td>Joueur, nom, espèce, niveau, XP, humeur et santé, skin porté. Le volet « relation, login » reste à définir (D4)</td>
+<td>Joueur, nom, espèce, niveau, XP, humeur et santé, apparence et accessoires portés (D4)</td>
 </tr>
 <tr>
 <td>Amitié</td>
@@ -762,23 +809,23 @@ abouti est repris ci-dessus : <code>D3</code> dans <strong>A1</strong> (<code>D2
 <p>Évaluation : dépôt (coeff. 1) + soutenance (coeff. 1) + contrôle écrit individuel de 60 min (coeff. 1). La documentation fait partie du rendu. <strong>Tous les membres doivent contribuer au pipeline.</strong></p>
 <p>Pipeline de déploiement continu exigé :</p>
 <ul>
-<li>[ ] 1. Lancer automatiquement les tests unitaires.</li>
-<li>[ ] 2. Construire l'application.</li>
+<li>[x] 1. Lancer automatiquement les tests unitaires.</li>
+<li>[x] 2. Construire l'application.</li>
 <li>[ ] 3. Publier les résultats sur un SonarQube.</li>
 <li>[ ] 4. Publier les images Docker sur DockerHub.</li>
 <li>[x] 5. Pouvoir lancer l'application avec un fichier docker-compose.</li>
 <li>[ ] 6. Déployer automatiquement sur Azure ou ailleurs (Ansible possible pour configurer l'hôte).</li>
-<li>[ ] 7. <em>Bonus</em> : faire passer à l'échelle les services qui en ont besoin.</li>
-<li>[ ] 8. Mettre en place une pile de monitoring.</li>
-<li>[ ] Stratégie Git définie et documentée.</li>
-<li>[ ] Déclencheurs du pipeline définis et documentés.</li>
-<li>[ ] Documentation qui accompagne le pipeline.</li>
+<li>[x] 7. <em>Bonus</em> : faire passer à l'échelle les services qui en ont besoin. L'API se réplique (<code>BACKEND_REPLICAS</code>) et nginx lui répartit les requêtes (<a href="r507-pipeline.md#4-déploiement-supervision-et-passage-à-léchelle">r507-pipeline.md</a>).</li>
+<li>[x] 8. Mettre en place une pile de monitoring : <code>/metrics</code>, Prometheus et Grafana (<a href="r507-pipeline.md#4-déploiement-supervision-et-passage-à-léchelle">r507-pipeline.md</a>).</li>
+<li>[x] Stratégie Git définie et documentée.</li>
+<li>[x] Déclencheurs du pipeline définis et documentés.</li>
+<li>[x] Documentation qui accompagne le pipeline (<a href="r507-pipeline.md">r507-pipeline.md</a>, <a href="../CONTRIBUTING.md">CONTRIBUTING.md</a>).</li>
 </ul>
 <p>Grille d'évaluation, à relire avant le rendu :</p>
 <ul>
 <li><strong>Fonctionnement et documentation</strong></li>
 <li>[ ] Le pipeline fonctionne de bout en bout.</li>
-<li>[ ] La documentation est claire et explique les choix de conception.</li>
+<li>[x] La documentation d'architecture pipeline et de déploiement explique les choix de conception (<a href="r507-pipeline.md">r507-pipeline.md</a>, <a href="../deploy/deploy.yml">deploy/deploy.yml</a>).</li>
 <li><strong>Git</strong> (sur GitLab IUT, noté pour chaque étudiant)</li>
 <li>[ ] La stratégie d'utilisation du dépôt est respectée.</li>
 <li>[ ] Chacun des 4 membres fait des commits réguliers et bien documentés.</li>
@@ -790,9 +837,9 @@ abouti est repris ci-dessus : <code>D3</code> dans <strong>A1</strong> (<code>D2
 <li>[ ] Images Docker de qualité : taille réduite, pas d'IP en dur.</li>
 <li>[ ] Rapports SonarQube au vert.</li>
 <li><strong>Déploiement</strong></li>
-<li>[ ] docker-compose de qualité (pas d'IP en dur, réseaux) et fichiers Ansible.</li>
-<li>[ ] Mécanisme de passage à l'échelle expliqué, s'il est mis en place.</li>
-<li>[ ] Mécanisme de monitoring expliqué.</li>
+<li>[x] docker-compose de qualité (pas d'IP en dur, réseaux) et fichiers Ansible (<a href="../docker-compose.yml">docker-compose.yml</a>, <a href="../deploy/">deploy/</a>).</li>
+<li>[x] Mécanisme de passage à l'échelle expliqué, s'il est mis en place (<a href="r507-pipeline.md#4-déploiement-supervision-et-passage-à-léchelle">r507-pipeline.md</a>).</li>
+<li>[x] Mécanisme de monitoring expliqué (<a href="r507-pipeline.md#4-déploiement-supervision-et-passage-à-léchelle">r507-pipeline.md</a>).</li>
 </ul>
 <h3 id="63-r504-programmation-avancee-iot">6.3 R5.04 - Programmation avancée (IoT)</h3>
 <p>Consigne : « Vous utiliserez ce que nous avons vu en cours. Votre code sera évalué. »</p>
@@ -824,8 +871,8 @@ abouti est repris ci-dessus : <code>D3</code> dans <strong>A1</strong> (<code>D2
 </tbody>
 </table>
 <ul>
-<li>[ ] Chaque protocole ou standard utilisé est justifié dans la documentation.</li>
-<li>[ ] Si un outil vu en cours n'est pas retenu, la raison est écrite.</li>
+<li>[x] Chaque protocole ou standard utilisé est justifié dans la documentation (<a href="r504-justifications.md">r504-justifications.md</a>).</li>
+<li>[x] Si un outil vu en cours n'est pas retenu, la raison est écrite (<a href="r504-justifications.md#2-d%C3%A9cision-d5--pourquoi-apache-kafka-et-onem2m-ne-sont-pas-retenus-en-v1">r504-justifications.md § 2 — Décision D5</a>).</li>
 </ul>
 <h3 id="64-r501-et-r513">6.4 R5.01 et R5.13</h3>
 <p>Connu à ce jour : constituer les groupes, organiser le travail au sein du groupe, prendre en compte le côté « business ». Un flyer de pitch (3 minutes) existe déjà : <code>scubatana.demo/flyer.html</code>.</p>
@@ -847,7 +894,7 @@ abouti est repris ci-dessus : <code>D3</code> dans <strong>A1</strong> (<code>D2
 <tr>
 <td>Business Model Canvas</td>
 <td><a href="business-model-canvas.html">business-model-canvas.html</a> (source) et <a href="business-model-canvas.pdf">business-model-canvas.pdf</a> (à rendre)</td>
-<td>Version 2 du 08/10/2026, revue après relecture. Page 1 le canvas, page 2 et 3 les annexes</td>
+<td>Version 3 du 14/12/2026 : Nice comme marché pilote et grille de la soutenance. Page 1 le canvas, page 2 et 3 les annexes</td>
 </tr>
 <tr>
 <td>Réponses à la relecture du BMC</td>
@@ -880,6 +927,11 @@ abouti est repris ci-dessus : <code>D3</code> dans <strong>A1</strong> (<code>D2
 <td>Récit en pictogrammes, storyboard des films, Toolbox Persona pour le prix</td>
 </tr>
 <tr>
+<td>Personas B2B</td>
+<td><a href="r501/personas-b2b.md">r501/personas-b2b.md</a></td>
+<td>Quatre personas entreprises/collectivités + suivi prospection O3</td>
+</tr>
+<tr>
 <td>Films de démonstration</td>
 <td><a href="r501/videos/">r501/videos/</a></td>
 <td>Deux animations de 15 s : passage en borne au musée et à la Trattoria</td>
@@ -889,22 +941,23 @@ abouti est repris ci-dessus : <code>D3</code> dans <strong>A1</strong> (<code>D2
 <p>Le Business Model Canvas laisse cinq hypothèses ouvertes (grille tarifaire B2B, taille du marché, coût unitaire de la borne, pertinence de l'indice de besoin de contact sans mesure cardiaque, validité des personas). Elles sont listées en fin de <code>bmc-reponses-relecture.md</code> et l'objectif <strong>O3</strong> du § 2.1 est ce qui doit les lever.</p>
 <p>Pistes, à confirmer quand les consignes arriveront :</p>
 <ul>
-<li>Modèle économique : abonnement par borne chez les partenaires, quêtes sponsorisées facturées au passage, parcours vendus aux collectivités, programme bien-être pour les employeurs et mutuelles. Le détail et le chiffrage sont dans le Business Model Canvas.</li>
+<li>Modèle économique : abonnement par borne chez les partenaires, quêtes sponsorisées facturées au passage, parcours vendus aux collectivités, programme bien-être pour les employeurs et mutuelles. Le chiffrage est celui de la soutenance de management et d'économie, repris dans la charte de projet : 25 €/mois pour un commerce, 49 €/mois et 150 € d'installation pour un musée ou une salle de sport, 45 000 € d'amorçage, rentabilité en 2029.</li>
 <li>Numérique responsable : échanges et consommation d'énergie sobres (téléphone, bornes), matériel réutilisable. Aucune publicité dans l'app, par cohérence avec cet axe.</li>
 <li>Organisation : rôles (§ 7), décisions (§ 8), planning (§ 9), suivi par ce document.</li>
 </ul>
 <h3 id="65-nos-regles-dequipe-proposition">6.5 Nos règles d'équipe (<em>proposition</em>)</h3>
 <p><strong>Dépôts</strong></p>
 <ul>
-<li><strong>GitHub</strong> (<code>Picsou06/scubanion</code>) est le dépôt de travail : branches, PR, revues.</li>
+<li><strong>GitHub</strong> (<code>Scubatana/scubanion</code>) est le dépôt de travail : branches, PR, revues.</li>
 <li>Une GitHub Action le <strong>copie automatiquement sur GitLab IUT</strong> (toutes les branches et tous les tags). C'est ce miroir que les enseignants évaluent, et son runner exécute le pipeline officiel.</li>
 <li>Les PR ne sont pas copiées sur GitLab. On fusionne donc avec un commit de merge (pas de squash) : les commits de chacun et les numéros de PR restent visibles dans l'historique.</li>
 </ul>
-<p><strong>Branches</strong> (GitHub Flow : simple, adapté au déploiement continu)</p>
+<p><strong>Branches</strong> (<code>develop</code> → <code>master</code>, détaillé dans <a href="../CONTRIBUTING.md">CONTRIBUTING.md</a>)</p>
 <ul>
-<li><code>master</code> : protégée, toujours déployable, déployée automatiquement. Pas de push direct.</li>
-<li><code>feature/&lt;sujet&gt;</code> et <code>fix/&lt;sujet&gt;</code> : une branche par tâche, fusionnée par PR quand la CI est verte et qu'un autre membre a relu.</li>
-<li>Tags <code>vX.Y.Z</code> : une release par jalon (§ 9).</li>
+<li><code>develop</code> : branche d'intégration et branche par défaut, protégée. Elle ne reçoit que des PR.</li>
+<li><code>feature/&lt;sujet&gt;</code>, <code>fix/&lt;sujet&gt;</code>, <code>docs/&lt;sujet&gt;</code>, <code>ci/&lt;sujet&gt;</code>, <code>build/&lt;sujet&gt;</code> : une branche par tâche, créée depuis <code>develop</code> et fusionnée dans <code>develop</code> par PR quand la CI est verte et qu'un autre membre a relu.</li>
+<li><code>master</code> : la version livrée, protégée. Elle ne reçoit que la PR de release <code>develop</code> → <code>master</code> ; une branche de travail n'y est jamais fusionnée (la garde des PR la redirige vers <code>develop</code>).</li>
+<li>Tags <code>vX.Y.Z</code> : créés automatiquement à chaque fusion dans <code>master</code> (<code>release.yml</code>), numéro calculé depuis les Conventional Commits ; une release par jalon (§ 9).</li>
 </ul>
 <p><strong>Commits</strong></p>
 <ul>
@@ -930,24 +983,29 @@ abouti est repris ci-dessus : <code>D3</code> dans <strong>A1</strong> (<code>D2
 </thead>
 <tbody>
 <tr>
-<td>Push sur une branche, PR</td>
-<td>Tests rapides, miroir</td>
-<td>Tests, analyse SonarQube</td>
+<td>PR vers <code>develop</code> ou <code>master</code></td>
+<td>Tests rapides, garde des PR</td>
+<td>—</td>
 </tr>
 <tr>
-<td>Merge sur<code>master</code></td>
+<td>Fusion dans <code>develop</code></td>
 <td>Miroir</td>
-<td>Tests → SonarQube → build (APK + images) → DockerHub → déploiement</td>
+<td>—</td>
 </tr>
 <tr>
-<td>Tag<code>vX.Y.Z</code></td>
+<td>Fusion dans <code>master</code> (release)</td>
+<td>Tag <code>vX.Y.Z</code> et release GitHub, miroir</td>
+<td>Tests → SonarQube → build (APK + site) → vérifications</td>
+</tr>
+<tr>
+<td>Tag <code>vX.Y.Z</code></td>
 <td>Miroir</td>
-<td>Idem + release : APK signé et images taguées<code>vX.Y.Z</code></td>
+<td>Idem + release : APK signé et images DockerHub <code>vX.Y.Z</code>, puis déploiement</td>
 </tr>
 </tbody>
 </table>
 <ul>
-<li><strong>Seul GitLab CI déploie.</strong> GitHub Actions se limite aux tests rapides et au miroir.</li>
+<li><strong>Seul GitLab CI déploie.</strong> GitHub Actions se limite aux tests rapides, au tag de version et au miroir.</li>
 <li>Les commandes de test et de build sont des scripts du projet (<code>composer test</code>, scripts npm, Dockerfiles), appelés par les deux CI : aucune logique n'est écrite deux fois.</li>
 </ul>
 <p><strong>Qualité et sécurité</strong></p>
@@ -960,13 +1018,13 @@ abouti est repris ci-dessus : <code>D3</code> dans <strong>A1</strong> (<code>D2
 <p><strong>Données personnelles (RGPD)</strong></p>
 <p>L'app traite des données personnelles : position, activité physique, rencontres entre joueurs, date de naissance.</p>
 <ul>
-<li>[ ] Consentement explicite et retirable pour la localisation, le Bluetooth et l'activité.</li>
-<li>[ ] Minimisation : pas d'historique GPS brut conservé, rencontres enregistrées avec une zone approximative.</li>
-<li>[ ] Durée de conservation définie ; suppression du compte et des données sur demande.</li>
-<li>[ ] Âge minimum fixé : en France, un mineur consent seul à partir de 15 ans.</li>
+<li>[ ] Consentement explicite et retirable pour la localisation, le Bluetooth et l'activité. Localisation et activité : en place (interrupteurs de la page Paramètres, désactivés par défaut et gardés par joueur, <code>utils/consents.ts</code>). Bluetooth : aucun code ne l'utilise, les rencontres se prouvent sans lui (<code>fonctionnalites-sociales.md</code> § 11), mais le plugin <code>bluetooth-le</code> reste installé et l'APK déclare encore <code>BLUETOOTH_SCAN</code> et <code>BLUETOOTH_CONNECT</code>. À cocher une fois le plugin et ses permissions retirés, avec les mentions du BLE au § 1, au § 4 et dans APP-06 et APP-08 harmonisées.</li>
+<li>[x] Minimisation : pas d'historique GPS brut conservé, rencontres enregistrées avec une zone approximative.</li>
+<li>[x] Durée de conservation définie ; suppression du compte et des données sur demande.</li>
+<li>[x] Âge minimum fixé : en France, un mineur consent seul à partir de 15 ans.</li>
 </ul>
 <h2 id="7-organisation-de-lequipe">7. Organisation de l'équipe</h2>
-<p>Rôles proposés par l'équipe, à confirmer le 09/10 (D9) : un référent par lot, et chaque membre porte une étape du pipeline, ce qui garantit que tout le monde y contribue (exigence R5.07). Thomas et Evan se partagent l'app mobile et l'infra.</p>
+<p>Rôles proposés par l'équipe, confirmés (D9) : un référent par lot, et chaque membre porte une étape du pipeline, ce qui garantit que tout le monde y contribue (exigence R5.07). Thomas et Evan se partagent l'app mobile et l'infra.</p>
 <table>
 <thead>
 <tr>
@@ -1025,35 +1083,35 @@ abouti est repris ci-dessus : <code>D3</code> dans <strong>A1</strong> (<code>D2
 <td>D2</td>
 <td>Identification à la borne</td>
 <td><strong>Tranchée (13/10) : le téléphone lit la borne.</strong> La borne génère à chaque scan un jeton signé avec son secret, que le téléphone lit en NFC et envoie à l'API. Écartés : émulation de carte par le téléphone (HCE), tag NFC personnel</td>
-<td>Le moyen matériel côté borne (émulation de tag par le lecteur, ou tag NFC dynamique) dépend de D3</td>
+<td>Moyen matériel côté borne tranché avec D3 : un tag NFC dynamique (ST25DV), réécrit par la borne à chaque scan</td>
 <td>11/10</td>
 </tr>
 <tr>
 <td>D3</td>
 <td>Microcontrôleur de la borne</td>
-<td>ESP32, Arduino, Raspberry Pi</td>
-<td>ESP32 : Wi-Fi et BLE intégrés, peu cher, sobre. Arduino Uno : pas de réseau sans module. Raspberry Pi : Linux et écran riche, plus cher et plus gourmand</td>
+<td><strong>Tranchée (16/10) : ESP32</strong>, sur une carte Freenove avec écran tactile de 2,8 pouces, avec un tag NFC dynamique ST25DV, une horloge DS3231 et un anneau de LED. Écartés : Arduino Uno, Raspberry Pi, lecteur PN532 en émulation de tag, lecteur RC522</td>
+<td>ESP32 : Wi-Fi intégré, peu cher, sobre. Arduino Uno : pas de réseau sans module. Raspberry Pi : plus cher et plus gourmand. Le RC522 ne sait que lire, il ne peut pas servir de tag. Justification et commande dans <a href="borne-materiel.md">borne-materiel.md</a></td>
 <td>11/10, pour avoir le temps de commander</td>
 </tr>
 <tr>
 <td>D4</td>
 <td>Compagnon : « relation » et « login »</td>
-<td>À définir</td>
-<td>Conditionne le modèle de données</td>
+<td><strong>Tranchée : humeur et santé calculées sur l'activité.</strong> Compagnon rattaché au compte du joueur (D1), niveau et XP gagnés par les pas, les quêtes et les bornes ; humeur et santé de 0 à 100 mises à jour selon le volume et la régularité des pas</td>
+<td>Implémenté dans <code>CompanionProgressService</code> et détaillé dans <a href="regles-du-jeu.md">regles-du-jeu.md</a></td>
 <td>11/10</td>
 </tr>
 <tr>
 <td>D5</td>
 <td>Kafka et oneM2M</td>
-<td>Utilisés, ou écartés avec une justification écrite</td>
-<td>R5.04 demande d'utiliser ce qui est vu en cours</td>
-<td>31/10</td>
+<td><strong>Tranchée (13/11) : Kafka et oneM2M écartés en v1.</strong> MQTT et REST JSON suffisent au parc visé ; le seuil de bascule et la passerelle possible sont écrits</td>
+<td>Justification dans <a href="r504-justifications.md#2-décision-d5--pourquoi-apache-kafka-et-onem2m-ne-sont-pas-retenus-en-v1">r504-justifications.md § 2</a></td>
+<td>31/10, tranchée le 13/11</td>
 </tr>
 <tr>
 <td>D6</td>
 <td>Hébergement</td>
-<td>Azure for Students, VM de l'IUT, autre</td>
-<td>Les crédits Azure sont limités</td>
+<td><strong>Tranchée : VPS de l'équipe</strong> (<code>scuba.picsou06.fr</code>), déployé en SSH depuis GitLab CI. Repli possible sur Azure for Students ou une VM de l'IUT</td>
+<td>Déploiement continu configuré dans <code>.gitlab-ci.yml</code></td>
 <td>18/10</td>
 </tr>
 <tr>
@@ -1066,23 +1124,23 @@ abouti est repris ci-dessus : <code>D3</code> dans <strong>A1</strong> (<code>D2
 <tr>
 <td>D8</td>
 <td>Miroir GitHub → GitLab</td>
-<td>GitHub Action, double push depuis les postes</td>
-<td>Vérifier que le GitLab IUT est joignable depuis GitHub</td>
-<td>04/10</td>
+<td><strong>Tranchée (13/11) : GitHub Action</strong> <code>miroir-gitlab.yml</code> : branches copiées à l'identique, tags ajoutés sans jamais être supprimés</td>
+<td>Secrets <code>GITLAB_MIRROR_URL</code> et <code>GITLAB_MIRROR_TOKEN</code> à renseigner (#68)</td>
+<td>04/10, tranchée le 13/11</td>
 </tr>
 <tr>
 <td>D9</td>
 <td>Rôles</td>
-<td>Voir § 7</td>
-<td></td>
+<td><strong>Tranchée : rôles du § 7 confirmés.</strong> Un référent par lot et une étape du pipeline par membre</td>
+<td>Appliqué dans le plan d'action (§ 2.3)</td>
 <td>04/10</td>
 </tr>
 <tr>
 <td>D10</td>
 <td>Stratégie Git</td>
-<td>Proposition du § 6.5</td>
-<td></td>
-<td>04/10</td>
+<td><strong>Révisée (13/11) : branche d'intégration <code>develop</code>.</strong> Les PR de travail visent <code>develop</code> ; seule une PR <code>develop</code> → <code>master</code> fusionne dans <code>master</code>, et chaque fusion crée le tag <code>vX.Y.Z</code> et la release. Fusion sans squash après relecture et CI verte. Remplace le GitHub Flow tranché le 04/10. Le 17/11, <code>master</code> redevient la branche par défaut du dépôt ; les PR visent toujours <code>develop</code></td>
+<td>Une version livrée n'embarque que ce qui a été intégré et relu ensemble sur <code>develop</code> ; tags et notes de version automatiques. Le dépôt montre par défaut la version livrée. Rulesets sur <code>develop</code> et <code>master</code>, <code>garde-des-pull-requests.yml</code>, <code>release.yml</code>, <a href="../CONTRIBUTING.md">CONTRIBUTING.md</a></td>
+<td>04/10, révisée le 13/11 et le 17/11</td>
 </tr>
 </tbody>
 </table>
@@ -1226,16 +1284,16 @@ abandonnée · <strong>Important</strong> = retard de plus d'une semaine · <str
 <p>En place : Nuxt 4 + Capacitor (Android, plugin BLE), Laravel 13, MariaDB 11.4, nginx, phpMyAdmin, maquettes HTML des écrans. Pas encore de code métier : écran d'accueil provisoire, squelette Laravel, tests d'exemple.</p>
 <p>Écarts à corriger :</p>
 <ul>
-<li>[ ] Mettre en place le miroir GitHub → GitLab IUT (D8).</li>
+<li>[ ] Mettre en place le miroir GitHub → GitLab IUT (D8). Workflow <code>miroir-gitlab.yml</code> en place ; reste à renseigner ses secrets (#68).</li>
 <li>[ ] Chaque membre configure son identité Git : vrai nom et email du compte GitLab IUT.</li>
 <li>[X] Retirer <code>docs/</code> du <code>.gitignore</code> pour versionner la documentation.</li>
-<li>[ ] Renommer Scoubanion en Scubanion : README, <code>capacitor.config.json</code>, <code>nuxt.config.ts</code>, <code>app.vue</code>, <code>strings.xml</code>, <code>APP_NAME</code> du back, maquettes. Le fichier et l'alias du keystore peuvent garder l'ancien nom.</li>
+<li>[x] Renommer Scoubanion en Scubanion : README, <code>capacitor.config.json</code>, <code>nuxt.config.ts</code>, <code>app.vue</code>, <code>strings.xml</code>, <code>APP_NAME</code> du back, maquettes. Le fichier et l'alias du keystore peuvent garder l'ancien nom.</li>
 <li>[x] Image du back : build multi-stage avec <code>composer install --no-dev</code> pendant le build. Aujourd'hui, les dépendances (dev comprises) sont installées au démarrage du conteneur, et git et unzip restent dans l'image.</li>
 <li>[x] Compose de prod : supprimer le volume partagé <code>laravel_code</code>. Il garde l'ancien code après chaque redéploiement ; le code doit être dans les images.</li>
 <li>[x] Compose : réseaux explicites, healthchecks, <code>depends_on</code> avec <code>condition: service_healthy</code>.</li>
 <li>[ ] Image du front : elle lance le serveur de développement (<code>npm run dev</code>) ; prévoir une image de prod si une app web est servie (BCK-07).</li>
 <li>[x] Remplacer les tests d'exemple par de vrais tests.</li>
-<li>[ ] Créer <code>.gitlab-ci.yml</code> (fait) et <code>.github/workflows/</code> (à faire).</li>
+<li>[x] Créer <code>.gitlab-ci.yml</code> et <code>.github/workflows/</code>.</li>
 </ul>
 <h2 id="12-historique-du-document">12. Historique du document</h2>
 <table>
@@ -1251,6 +1309,36 @@ abandonnée · <strong>Important</strong> = retard de plus d'une semaine · <str
 <td>0.1</td>
 <td>24/09/2026</td>
 <td>Première version : résumé du projet, règles des matières, exigences, décisions, planning, risques, état du dépôt</td>
+</tr>
+<tr>
+<td>0.14</td>
+<td>14/12/2026</td>
+<td>Modèle économique aligné sur la soutenance de management et d'économie : Nice comme marché pilote (cible, O3, exemple de collab, BOR-07), rétention visée à 10 % (K6), trajectoire de 25 à 70 lieux (K7), chiffrage au § 6.4. Version de l'en-tête remise à jour. Charte (v4.0), Business Model Canvas (v3), marketing mix (v1.2), expérience utilisateur (v2.2) et personas B2B alignés de même</td>
+</tr>
+<tr>
+<td>0.13</td>
+<td>17/11/2026</td>
+<td>Relevé des indicateurs du 17/11 (K1 à 83 %, une PR pour chacune des 3 <em>Must</em> restantes ; miroir GitLab pas encore synchronisé ; K4 hors cible pour Evan). Case RGPD du consentement retirable précisée : localisation et activité en place, Bluetooth à retirer de l'APK avant de la cocher. État de l'app et de la borne mis à jour au § 4 avec les PR en relecture</td>
+</tr>
+<tr>
+<td>0.12</td>
+<td>14/11/2026</td>
+<td>BOR-03 et BOR-08 cochés (14 <em>Must</em> sur 18) : la borne parle MQTT (signal de vie, affichage à l'écran) et chaque borne est suivie dans Grafana. Décisions D5 (Kafka et oneM2M écartés en v1) et D8 (miroir par GitHub Action) tranchées. Cases R5.07 de la supervision, de la documentation du pipeline et du compose cochées. État des briques du § 4 mis à jour</td>
+</tr>
+<tr>
+<td>0.11</td>
+<td>13/11/2026</td>
+<td>APP-03 et APP-06 cochés (12 <em>Must</em> sur 18), ainsi que APP-07 et APP-09 (<em>Should</em>) : compagnon animé, consentements RGPD, amis et carte sont sur <code>master</code></td>
+</tr>
+<tr>
+<td>0.10</td>
+<td>02/11/2026</td>
+<td>Suivi synchronisé avec <code>master</code> : BCK-01, BCK-02 et BCK-03 cochés (10 <em>Must</em> sur 18), état des briques au § 4 mis à jour (quêtes, carte, amis, bornes, GitHub Actions, VPS), cases R5.07 et RGPD cochées aux § 6.2 et § 6.5, décisions D4, D6, D9 et D10 actées au § 8, renommage Scubanion et workflows cochés au § 11</td>
+</tr>
+<tr>
+<td>0.9</td>
+<td>16/10/2026</td>
+<td>Décision D3 tranchée : ESP32 avec écran tactile, tag NFC dynamique ST25DV, horloge DS3231 et anneau de LED, détaillés dans <code>borne-materiel.md</code> (choix, commande, montage). BOR-01 coché, ligne « Borne » du § 4 et D2 mises à jour</td>
 </tr>
 <tr>
 <td>0.8</td>

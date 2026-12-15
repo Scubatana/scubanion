@@ -40,7 +40,7 @@ test:backend:
   extends: .backend
   stage: test
   script:
-    - (pecl install pcov > /dev/null && docker-php-ext-enable pcov) || echo "pcov indisponible : tests lancés sans couverture"
+    - (pecl install pcov > /dev/null && docker-php-ext-enable pcov) || echo "pcov indisponible, tests lancés sans couverture"
     - composer install --no-interaction --no-progress --prefer-dist
     - cp .env.example .env
     - php artisan key:generate
@@ -254,8 +254,12 @@ release:images:
 deploy:
   stage: deploy
   image: alpine:3.22
+  # Le VPS télécharge les images depuis DockerHub : il faut attendre qu'elles soient publiées.
+  # optional : release:images n'existe pas sans DOCKERHUB_TOKEN, le déploiement reste alors possible.
   needs:
     - release
+    - job: release:images
+      optional: true
   rules:
     - if: $CI_COMMIT_TAG && $DEPLOY_SSH_KEY
   environment:
