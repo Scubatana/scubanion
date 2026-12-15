@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { readableMessage } from "~/utils/apiError";
-import { FRIEND_SEARCH_FROM, cheerFlame, filterFriends, friendGoalFill, friendRowLabel, sortFriendsBySteps } from "~/utils/friends";
+import { CHEER_MOOD_BOOST, FRIEND_SEARCH_FROM, cheerFlame, filterFriends, friendGoalFill, friendRowLabel, sortFriendsBySteps, type Friendship } from "~/utils/friends";
 import { formatCount } from "~/utils/labels";
 import { PULL_THRESHOLD } from "~/utils/pullToRefresh";
 
@@ -198,6 +198,42 @@ async function cheerFromProfile(): Promise<void> {
 	}
 }
 
+function cheerButtonLabel(friendship: Friendship): string {
+	if (friendship.cheer.sent) {
+		return `Coup de patte déjà envoyé à ${friendship.player.pseudo} aujourd'hui`;
+	}
+
+	return `Envoyer un coup de patte à ${friendship.player.pseudo} : +${CHEER_MOOD_BOOST} d'humeur pour son compagnon`;
+}
+
+// Le coup de patte part directement de la liste. Si un palier de série est atteint, la fiche s'ouvre pour le fêter.
+async function cheerFromList(friendship: Friendship): Promise<void> {
+	if (busy.value !== null || friendship.cheer.sent) {
+		return;
+	}
+
+	busy.value = `cheer-${friendship.id}`;
+	clearMessages();
+
+	try {
+		const won = await cheer(friendship.id);
+		const companion = friendship.player.companion?.name ?? friendship.player.pseudo;
+
+		notice.value = `+${CHEER_MOOD_BOOST} d'humeur pour ${companion}`;
+
+		if (won.length > 0) {
+			cheerError.value = "";
+			unlocked.value = won;
+			profileId.value = friendship.id;
+		}
+	} catch (error) {
+		actionError.value = readableMessage(error);
+		load().catch(() => undefined);
+	} finally {
+		busy.value = null;
+	}
+}
+
 function actionsFromProfile(): void {
 	const friendship = profileFriendship.value;
 
@@ -388,16 +424,24 @@ onMounted(refresh);
 								<span class="name-row">
 									<span class="name">{{ friendship.player.pseudo }}</span>
 									<StreakFlame v-if="friendship.cheer.streak.days > 0" :streak="cheerFlame(friendship.cheer)" />
-									<PawIcon v-if="friendship.cheer.received && !friendship.cheer.sent" class="cheer-waiting" />
 								</span>
 								<span v-if="friendship.player.companion" class="sub">
 									{{ friendship.player.companion.name }} · Niv. {{ friendship.player.companion.level }}
 								</span>
 							</span>
 							<span v-if="friendship.player.today" class="meta">{{ formatCount(friendship.player.today.steps) }} pas</span>
-							<svg v-else class="meta-masked" viewBox="0 0 24 24" fill="none" stroke-width="1.8" aria-hidden="true">
-								<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>
-							</svg>
+						</button>
+						<button
+							class="cheer-quick"
+							:class="{ waiting: friendship.cheer.received && !friendship.cheer.sent, sent: friendship.cheer.sent }"
+							type="button"
+							:aria-label="cheerButtonLabel(friendship)"
+							:disabled="busy !== null || friendship.cheer.sent"
+							@click="cheerFromList(friendship)"
+						>
+							<svg v-if="friendship.cheer.sent" class="cheer-done" viewBox="0 0 24 24" fill="none" stroke-width="2.4" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+							<PawIcon v-else />
+							<span v-if="!friendship.cheer.sent" class="cheer-boost" aria-hidden="true">+{{ CHEER_MOOD_BOOST }}</span>
 						</button>
 						<button
 							class="more-btn"
@@ -670,17 +714,65 @@ onMounted(refresh);
 	transform: translateX(-50%);
 }
 
-.name-row .cheer-waiting {
-	width: 16px;
-	height: 16px;
+/* Coup de patte en un geste depuis la liste, avec le boost d'humeur qu'il donne. */
+.cheer-quick {
+	position: relative;
+	flex: 0 0 auto;
+	width: 40px;
+	height: 40px;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	border: 1.5px solid var(--coral);
+	border-radius: 50%;
+	background: var(--white);
 	color: var(--coral);
+	cursor: pointer;
 }
 
-.meta-masked {
-	flex: 0 0 auto;
-	width: 16px;
-	height: 16px;
-	stroke: var(--ocean-light);
+.cheer-quick .paw-icon {
+	width: 20px;
+	height: 20px;
+}
+
+/* L'ami a envoyé le sien : le bouton se remplit pour inviter à répondre. */
+.cheer-quick.waiting {
+	background: var(--coral);
+	color: var(--white);
+}
+
+.cheer-quick.sent {
+	border-color: var(--mist);
+	color: var(--ocean-light);
+	cursor: default;
+}
+
+.cheer-quick:disabled:not(.sent) {
+	opacity: 0.5;
+	cursor: default;
+}
+
+.cheer-quick:active:not(:disabled) {
+	transform: scale(0.92);
+}
+
+.cheer-done {
+	width: 18px;
+	height: 18px;
+	stroke: currentColor;
+}
+
+.cheer-boost {
+	position: absolute;
+	top: -6px;
+	right: -8px;
+	padding: 1px 5px;
+	border-radius: 999px;
+	background: var(--ocean);
+	color: var(--white);
+	font-size: 10px;
+	font-weight: 700;
+	line-height: 1.4;
 }
 
 .friend-search {
