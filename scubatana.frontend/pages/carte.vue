@@ -13,7 +13,6 @@ const searchQuery = ref("");
 const activeFilter = ref<MapFilter>("all");
 const selectedKey = ref<string | null>(null);
 const visible = ref<BoundingBox | null>(null);
-const sheetOpen = ref(false);
 const online = ref(true);
 const tilesFailed = ref(false);
 const manualPassageEnabled = import.meta.dev || useRuntimeConfig().public.manualBorneToken === true;
@@ -32,6 +31,135 @@ const listed = computed<NearbyMapEntry[]>(() => {
 const selectedEntry = computed(() => allEntries.value.find((entry) => entry.key === selectedKey.value) ?? null);
 const offline = computed(() => !online.value || tilesFailed.value);
 
+const SHEET_MIN_HEIGHT = 44;
+const SHEET_BOTTOM_OFFSET = 76;
+const SHEET_TOP_GAP = 10;
+const mapTop = ref<HTMLElement | null>(null);
+const sheetMaxHeight = ref(520);
+const sheetHeight = ref(SHEET_MIN_HEIGHT);
+const sheetDragging = ref(false);
+const sheetExpanded = computed(() => sheetHeight.value > SHEET_MIN_HEIGHT + 20);
+const effectiveSheetHeight = computed(() => (searching.value ? sheetMaxHeight.value : sheetHeight.value));
+const sheetContentVisible = computed(() => sheetExpanded.value || searching.value);
+let dragStartY = 0;
+let dragStartHeight = 0;
+let dragMoved = false;
+
+function updateSheetMaxHeight(): void {
+	const viewportHeight = window.visualViewport?.height ?? window.innerHeight;
+	const topHeight = mapTop.value?.getBoundingClientRect().height ?? 0;
+	sheetMaxHeight.value = viewportHeight - SHEET_BOTTOM_OFFSET - topHeight - SHEET_TOP_GAP;
+
+	if (sheetHeight.value > sheetMaxHeight.value) {
+		sheetHeight.value = sheetMaxHeight.value;
+	}
+}
+
+function openSheet(): void {
+	sheetHeight.value = sheetMaxHeight.value;
+}
+
+function closeSheet(): void {
+	sheetHeight.value = SHEET_MIN_HEIGHT;
+}
+
+const SHEET_PEEK_HEIGHT = 190;
+
+function peekSheet(): void {
+	sheetHeight.value = SHEET_PEEK_HEIGHT;
+}
+
+function dragStart(clientY: number): void {
+	sheetDragging.value = true;
+	dragMoved = false;
+	dragStartY = clientY;
+	dragStartHeight = sheetHeight.value;
+}
+
+function dragMove(clientY: number): void {
+	if (!sheetDragging.value) {
+		return;
+	}
+
+	const delta = dragStartY - clientY;
+
+	if (Math.abs(delta) > 4) {
+		dragMoved = true;
+	}
+
+	sheetHeight.value = Math.min(sheetMaxHeight.value, Math.max(SHEET_MIN_HEIGHT, dragStartHeight + delta));
+}
+
+function dragEnd(): void {
+	if (!sheetDragging.value) {
+		return;
+	}
+
+	sheetDragging.value = false;
+
+	if (!dragMoved) {
+		if (sheetExpanded.value) {
+			closeSheet();
+		} else {
+			openSheet();
+		}
+
+		return;
+	}
+
+	const SNAP_THRESHOLD = 32;
+
+	if (sheetHeight.value > dragStartHeight + SNAP_THRESHOLD) {
+		openSheet();
+	} else if (sheetHeight.value < dragStartHeight - SNAP_THRESHOLD) {
+		closeSheet();
+	} else if (sheetExpanded.value) {
+		openSheet();
+	} else {
+		closeSheet();
+	}
+}
+
+function onSheetHandleTouchStart(event: TouchEvent): void {
+	dragStart(event.touches[0].clientY);
+}
+
+function onSheetHandleTouchMove(event: TouchEvent): void {
+	if (sheetDragging.value) {
+		event.preventDefault();
+	}
+
+	dragMove(event.touches[0].clientY);
+}
+
+function onSheetHandleMouseDown(event: MouseEvent): void {
+	dragStart(event.clientY);
+
+	function onMouseMove(moveEvent: MouseEvent): void {
+		dragMove(moveEvent.clientY);
+	}
+
+	function onMouseUp(): void {
+		dragEnd();
+		window.removeEventListener("mousemove", onMouseMove);
+		window.removeEventListener("mouseup", onMouseUp);
+	}
+
+	window.addEventListener("mousemove", onMouseMove);
+	window.addEventListener("mouseup", onMouseUp);
+}
+
+onMounted(() => {
+	updateSheetMaxHeight();
+	window.addEventListener("resize", updateSheetMaxHeight);
+	window.visualViewport?.addEventListener("resize", updateSheetMaxHeight);
+});
+
+onBeforeUnmount(() => {
+	window.removeEventListener("resize", updateSheetMaxHeight);
+	window.visualViewport?.removeEventListener("resize", updateSheetMaxHeight);
+});
+
 function onMoved(middle: Coordinates, box: BoundingBox): void {
 	moveTo(middle);
 	visible.value = box;
@@ -39,7 +167,7 @@ function onMoved(middle: Coordinates, box: BoundingBox): void {
 
 function select(entry: NearbyMapEntry): void {
 	selectedKey.value = entry.key;
-	sheetOpen.value = false;
+	peekSheet();
 	searchQuery.value = "";
 	mapView.value?.flyTo(entry.coordinates);
 }
@@ -128,10 +256,10 @@ onBeforeUnmount(() => {
 				@offline="tilesFailed = true"
 			/>
 
-			<div class="map-top">
+			<div ref="mapTop" class="map-top">
 				<label class="map-search">
 					<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
-					<input v-model="searchQuery" type="search" autocomplete="off" placeholder="Rechercher un lieu en PACA" aria-label="Rechercher un lieu" @focus="sheetOpen = true">
+					<input v-model="searchQuery" type="search" autocomplete="off" placeholder="Rechercher un lieu en PACA" aria-label="Rechercher un lieu" @focus="openSheet">
 				</label>
 				<div class="map-chips" role="tablist" aria-label="Filtrer la carte">
 					<button class="map-chip" :class="{ active: activeFilter === 'all' }" type="button" @click="activeFilter = 'all'">Tout</button>
@@ -152,47 +280,58 @@ onBeforeUnmount(() => {
 				</button>
 			</div>
 
-			<div class="map-sheet" :class="{ open: sheetOpen || searching }">
-				<button class="map-sheet-handle" type="button" :aria-label="sheetOpen ? 'Réduire la liste' : 'Afficher la liste'" @click="sheetOpen = !sheetOpen"><span></span></button>
+			<div class="map-sheet" :class="{ dragging: sheetDragging }" :style="{ height: effectiveSheetHeight + 'px' }">
+				<button
+					class="map-sheet-handle"
+					type="button"
+					:aria-label="sheetExpanded ? 'Réduire la liste' : 'Afficher la liste'"
+					@touchstart="onSheetHandleTouchStart"
+					@touchmove="onSheetHandleTouchMove"
+					@touchend="dragEnd"
+					@touchcancel="dragEnd"
+					@mousedown="onSheetHandleMouseDown"
+				><span></span></button>
 
-				<div v-if="selectedEntry && !searching" class="map-selected">
-					<div class="row-between">
-						<div>
-							<b>{{ selectedEntry.name }}</b>
-							<span class="eyebrow block-eyebrow">{{ selectedEntry.subtitle }}</span>
+				<div v-show="sheetContentVisible || (selectedEntry && !searching)">
+					<div v-if="selectedEntry && !searching" class="map-selected">
+						<div class="row-between">
+							<div>
+								<b>{{ selectedEntry.name }}</b>
+								<span class="eyebrow block-eyebrow">{{ selectedEntry.subtitle }}</span>
+							</div>
+							<button class="map-close" type="button" aria-label="Fermer" @click="selectedKey = null">✕</button>
 						</div>
-						<button class="map-close" type="button" aria-label="Fermer" @click="selectedKey = null">✕</button>
-					</div>
-					<template v-if="selectedEntry.kind === 'terminal'">
-						<span class="status-badge" :class="{ online: selectedEntry.online }">{{ selectedEntry.online ? "Borne en ligne" : "Borne hors ligne" }}</span>
-						<span v-if="pendingPassages.length > 0" class="eyebrow">{{ pendingPassages.length }} passage{{ pendingPassages.length > 1 ? "s" : "" }} en attente de réseau</span>
-						<template v-if="manualPassageEnabled">
-							<button v-if="!showManualPassage" class="btn btn-ghost compact-btn" type="button" @click="showManualPassage = true">Saisir un jeton de borne</button>
-							<form v-else class="stack-tight" novalidate @submit.prevent="submitManualPassage">
-								<input v-model="manualPassageToken" class="big-input" type="text" autocomplete="off" placeholder="Jeton ou URL de la borne" aria-label="Jeton ou URL de la borne">
-								<button class="btn btn-primary compact-btn" type="submit" :disabled="submittingPassage">{{ submittingPassage ? "Envoi…" : "Valider le passage" }}</button>
-							</form>
+						<template v-if="selectedEntry.kind === 'terminal'">
+							<span class="status-badge" :class="{ online: selectedEntry.online }">{{ selectedEntry.online ? "Borne en ligne" : "Borne hors ligne" }}</span>
+							<span v-if="pendingPassages.length > 0" class="eyebrow">{{ pendingPassages.length }} passage{{ pendingPassages.length > 1 ? "s" : "" }} en attente de réseau</span>
+							<template v-if="manualPassageEnabled">
+								<button v-if="!showManualPassage" class="btn btn-ghost compact-btn" type="button" @click="showManualPassage = true">Saisir un jeton de borne</button>
+								<form v-else class="stack-tight" novalidate @submit.prevent="submitManualPassage">
+									<input v-model="manualPassageToken" class="big-input" type="text" autocomplete="off" placeholder="Jeton ou URL de la borne" aria-label="Jeton ou URL de la borne">
+									<button class="btn btn-primary compact-btn" type="submit" :disabled="submittingPassage">{{ submittingPassage ? "Envoi…" : "Valider le passage" }}</button>
+								</form>
+							</template>
 						</template>
-					</template>
-				</div>
-
-				<template v-else>
-					<span class="section-title">{{ searching ? "Résultats en PACA" : "Sur la carte" }}</span>
-					<p v-if="listed.length === 0" class="gallery-note">{{ searching ? "Aucun lieu ne porte ce nom." : "Aucun lieu ici : déplace la carte." }}</p>
-					<div class="map-list">
-						<button v-for="entry in listed" :key="entry.key" class="nearby-row" type="button" @click="select(entry)">
-							<span class="nearby-badge" :class="{ square: entry.kind === 'terminal' }" :style="{ backgroundColor: entry.color }"></span>
-							<span class="nearby-copy">
-								<b>{{ entry.name }}</b>
-								<span class="eyebrow">{{ entry.subtitle }}</span>
-							</span>
-							<span class="nearby-distance">{{ formatDistance(entry.distanceMeters) }}</span>
-						</button>
 					</div>
-				</template>
 
-				<p v-if="locationNotice" class="gallery-note">{{ locationNotice }}</p>
-				<p v-if="fromCache" class="gallery-note">Lieux de ta dernière connexion.</p>
+					<template v-else>
+						<span class="section-title">{{ searching ? "Résultats en PACA" : "Sur la carte" }}</span>
+						<p v-if="listed.length === 0" class="gallery-note">{{ searching ? "Aucun lieu ne porte ce nom." : "Aucun lieu ici : déplace la carte." }}</p>
+						<div class="map-list">
+							<button v-for="entry in listed" :key="entry.key" class="nearby-row" type="button" @click="select(entry)">
+								<span class="nearby-badge" :class="{ square: entry.kind === 'terminal' }" :style="{ backgroundColor: entry.color }"></span>
+								<span class="nearby-copy">
+									<b>{{ entry.name }}</b>
+									<span class="eyebrow">{{ entry.subtitle }}</span>
+								</span>
+								<span class="nearby-distance">{{ formatDistance(entry.distanceMeters) }}</span>
+							</button>
+						</div>
+					</template>
+
+					<p v-if="locationNotice" class="gallery-note">{{ locationNotice }}</p>
+					<p v-if="fromCache" class="gallery-note">Lieux de ta dernière connexion.</p>
+				</div>
 			</div>
 
 			<p v-if="loading && !loaded" class="gallery-note map-loading">Chargement…</p>
@@ -231,7 +370,7 @@ onBeforeUnmount(() => {
 	top: 0;
 	left: 0;
 	right: 0;
-	z-index: 500;
+	z-index: 620;
 	display: flex;
 	flex-direction: column;
 	gap: 10px;
@@ -357,25 +496,29 @@ onBeforeUnmount(() => {
 	display: flex;
 	flex-direction: column;
 	gap: 10px;
-	max-height: 132px;
 	padding: 6px 18px 14px;
 	border-radius: var(--radius-lg) var(--radius-lg) 0 0;
 	background: var(--white);
 	box-shadow: 0 -10px 30px -18px rgba(30, 58, 66, 0.45);
 	overflow: hidden;
-	transition: max-height 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+	transition: height 0.3s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.map-sheet.open {
-	max-height: 62vh;
-	max-height: 62dvh;
+.map-sheet.dragging {
+	transition: none;
 }
 
 .map-sheet-handle {
+	display: flex;
+	justify-content: center;
 	align-self: center;
-	padding: 6px 30px;
+	width: 100%;
+	max-width: 160px;
+	padding: 18px 30px;
+	margin: -12px 0;
 	border: none;
 	background: none;
+	touch-action: none;
 }
 
 .map-sheet-handle span {

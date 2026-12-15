@@ -71,13 +71,28 @@ async function resend(): Promise<void> {
 	try {
 		await auth.requestCode(auth.pendingEmail.value);
 		code.value = "";
-		notice.value = "Nouveau code envoyé.";
+		showNotice("Nouveau code envoyé.");
 		codeInput.value?.focus();
 	} catch (error) {
 		formError.value = readableMessage(error);
 	} finally {
 		resending.value = false;
 	}
+}
+
+let noticeTimeout: ReturnType<typeof setTimeout> | null = null;
+
+function showNotice(message: string): void {
+	notice.value = message;
+
+	if (noticeTimeout !== null) {
+		clearTimeout(noticeTimeout);
+	}
+
+	noticeTimeout = setTimeout(() => {
+		notice.value = "";
+		noticeTimeout = null;
+	}, 2600);
 }
 
 onMounted(() => codeInput.value?.focus());
@@ -99,28 +114,49 @@ onMounted(() => codeInput.value?.focus());
 			</Transition>
 			<p v-if="loading && !needsTerms" class="gallery-note note-centered note-self-centered">Vérification…</p>
 			<p v-if="formError" class="form-error">{{ formError }}</p>
-			<p v-if="notice" class="form-notice">{{ notice }}</p>
 		</form>
 		<div class="code-links">
 			<button class="link-under" type="button" :disabled="resending" @click="resend">Renvoyer le code</button>
 			<NuxtLink class="link-under" to="/login">Changer d'email</NuxtLink>
 		</div>
+		<Transition name="fade-notice">
+			<p v-if="notice" class="resend-notice">{{ notice }}</p>
+		</Transition>
 	</OnboardingShell>
 </template>
 
 <style scoped>
 .code-links {
 	display: flex;
-	justify-content: center;
+	justify-content: space-between;
 	align-items: center;
 	gap: 22px;
 	white-space: nowrap;
 }
 
 .code-links .link-under {
+	width: auto;
 	padding: 0;
 	border: none;
 	background: none;
 	font-family: inherit;
+}
+
+.resend-notice {
+	margin: 10px 0 0;
+	font-size: 12px;
+	font-weight: 500;
+	color: #2f8f5b;
+	text-align: center;
+}
+
+.fade-notice-enter-active,
+.fade-notice-leave-active {
+	transition: opacity 0.4s ease;
+}
+
+.fade-notice-enter-from,
+.fade-notice-leave-to {
+	opacity: 0;
 }
 </style>
