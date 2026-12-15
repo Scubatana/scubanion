@@ -87,6 +87,24 @@ describe("page Amis", () => {
 		mounted = null;
 	});
 
+	it("shows the day's podium with the player once at least two people walked", async () => {
+		let wrapper = await mountPage();
+
+		expect(wrapper.find(".podium-card").exists()).toBe(false);
+
+		mounted?.unmount();
+		usePlayer().player.value = { id: 7, email: "lea@example.com", pseudo: "Lea", birth_date: "2004-05-12", gender: null, ambition: "fitness", profile_completed: true, stats: { total_steps: 0, quests_done: 0, friends_count: 1 } };
+		usePlayer().today.value = { date: "2026-11-14", steps: 6000, goal: 5000 };
+		wrapper = await mountPage();
+
+		expect(wrapper.findAll(".place-name").map((name) => name.text())).toEqual(["Toi", "Yanis"]);
+
+		await wrapper.get(".rank-2 button.place-btn").trigger("click");
+		await flushPromises();
+
+		expect(wrapper.get("#friend-profile-title").text()).toBe("Yanis");
+	});
+
 	it("opens a friend's profile from the list, and reloads the list to show fresh steps", async () => {
 		const wrapper = await mountPage();
 		const loadsBefore = httpRequest.mock.calls.filter(([, url]) => String(url).endsWith("/me/friends")).length;

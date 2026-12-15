@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { readableMessage } from "~/utils/apiError";
-import { FRIEND_SEARCH_FROM, cheerFlame, filterFriends, friendGoalFill, friendRowLabel, sortFriendsBySteps, type Friendship } from "~/utils/friends";
+import { FRIEND_SEARCH_FROM, cheerFlame, filterFriends, friendGoalFill, friendRowLabel, sortFriendsBySteps, stepsPodium, type Friendship } from "~/utils/friends";
 import { formatCount } from "~/utils/labels";
 import { PULL_THRESHOLD } from "~/utils/pullToRefresh";
 
@@ -8,6 +8,7 @@ type PlayerActionsTarget = { linkId: number; playerId: number; pseudo: string; i
 
 const { friends, received, sent, loaded, load, accept, cheer, remove } = useFriends();
 const { block } = useSafety();
+const { player, companion, today } = usePlayer();
 const { ensureLoaded } = useCatalog();
 const loading = ref(false);
 const loadError = ref("");
@@ -82,6 +83,11 @@ async function closeQr(): Promise<void> {
 }
 
 const rankedFriends = computed(() => sortFriendsBySteps(friends.value));
+const podium = computed(() => {
+	const me = player.value && today.value ? { friendshipId: null, pseudo: player.value.pseudo, steps: today.value.steps, companion: companion.value } : null;
+
+	return stepsPodium(friends.value, me);
+});
 const showSearch = computed(() => friends.value.length >= FRIEND_SEARCH_FROM);
 const shownFriends = computed(() => (showSearch.value ? filterFriends(rankedFriends.value, search.value) : rankedFriends.value));
 // Par identifiant : la fiche suit les rechargements de la liste, et se ferme si l'ami n'y est plus.
@@ -376,6 +382,8 @@ onMounted(refresh);
 					</div>
 				</div>
 			</div>
+
+			<FriendsPodium v-if="loaded && podium" :podium="podium" :busy="busy !== null" @open="openProfile" />
 
 			<div v-if="loaded" class="card list-card">
 				<div class="row-between list-head">
