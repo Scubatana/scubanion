@@ -19,7 +19,6 @@ class CompanionProgressService
 	public function __construct(
 		private StepService $steps,
 		private CompanionService $companions,
-		private CheerService $cheers,
 	) {}
 
 	public function refresh(User $user): ?Companion
@@ -38,7 +37,7 @@ class CompanionProgressService
 		$companion->update([
 			'level' => $level,
 			'xp' => $xp,
-			'mood' => min(100, $this->mood($days, $today, $joined) + $this->cheers->moodBonus($user, $today)),
+			'mood' => $this->mood($days, $today, $joined),
 			'health' => $this->health($days, $today, $joined),
 		]);
 
