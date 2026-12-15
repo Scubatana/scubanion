@@ -198,19 +198,18 @@ describe("page Amis", () => {
 		expect(wrapper.find(".toast").exists()).toBe(false);
 	});
 
-	it("sends a cheer straight from the list, with the mood boost it gives", async () => {
+	it("sends a cheer straight from the list", async () => {
 		const wrapper = await mountPage();
 		const quick = wrapper.get("button.cheer-quick");
 
-		expect(quick.text()).toBe("+5");
-		expect(quick.attributes("aria-label")).toBe("Envoyer un coup de patte à Yanis : +5 d'humeur pour son compagnon");
+		expect(quick.attributes("aria-label")).toBe("Envoyer un coup de patte à Yanis");
 
 		answer({ ...view, friends: [{ ...view.friends[0], cheer: { sent: true, received: false, streak: { days: 0, record: 0 } } }] });
 		await quick.trigger("click");
 		await flushPromises();
 
 		expect(httpRequest.mock.calls.some(([method, url]) => method === "POST" && String(url).endsWith("/me/friends/12/cheer"))).toBe(true);
-		expect(wrapper.get(".toast").text()).toBe("+5 d'humeur pour Bulle");
+		expect(wrapper.get(".toast").text()).toBe("Coup de patte envoyé à Yanis");
 		expect(wrapper.get("button.cheer-quick").attributes("disabled")).toBeDefined();
 		expect(wrapper.get("button.cheer-quick").classes()).toContain("sent");
 		expect(wrapper.find("[aria-labelledby=\"friend-profile-title\"]").exists()).toBe(false);

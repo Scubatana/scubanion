@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { readableMessage } from "~/utils/apiError";
-import { CHEER_MOOD_BOOST, FRIEND_SEARCH_FROM, cheerFlame, filterFriends, friendGoalFill, friendRowLabel, sortFriendsBySteps, type Friendship } from "~/utils/friends";
+import { FRIEND_SEARCH_FROM, cheerFlame, filterFriends, friendGoalFill, friendRowLabel, sortFriendsBySteps, type Friendship } from "~/utils/friends";
 import { formatCount } from "~/utils/labels";
 import { PULL_THRESHOLD } from "~/utils/pullToRefresh";
 
@@ -203,7 +203,7 @@ function cheerButtonLabel(friendship: Friendship): string {
 		return `Coup de patte déjà envoyé à ${friendship.player.pseudo} aujourd'hui`;
 	}
 
-	return `Envoyer un coup de patte à ${friendship.player.pseudo} : +${CHEER_MOOD_BOOST} d'humeur pour son compagnon`;
+	return `Envoyer un coup de patte à ${friendship.player.pseudo}`;
 }
 
 // Le coup de patte part directement de la liste. Si un palier de série est atteint, la fiche s'ouvre pour le fêter.
@@ -217,9 +217,8 @@ async function cheerFromList(friendship: Friendship): Promise<void> {
 
 	try {
 		const won = await cheer(friendship.id);
-		const companion = friendship.player.companion?.name ?? friendship.player.pseudo;
 
-		notice.value = `+${CHEER_MOOD_BOOST} d'humeur pour ${companion}`;
+		notice.value = `Coup de patte envoyé à ${friendship.player.pseudo}`;
 
 		if (won.length > 0) {
 			cheerError.value = "";
@@ -441,7 +440,6 @@ onMounted(refresh);
 						>
 							<svg v-if="friendship.cheer.sent" class="cheer-done" viewBox="0 0 24 24" fill="none" stroke-width="2.4" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
 							<PawIcon v-else />
-							<span v-if="!friendship.cheer.sent" class="cheer-boost" aria-hidden="true">+{{ CHEER_MOOD_BOOST }}</span>
 						</button>
 						<button
 							class="more-btn"
@@ -714,9 +712,8 @@ onMounted(refresh);
 	transform: translateX(-50%);
 }
 
-/* Coup de patte en un geste depuis la liste, avec le boost d'humeur qu'il donne. */
+/* Coup de patte en un geste depuis la liste. */
 .cheer-quick {
-	position: relative;
 	flex: 0 0 auto;
 	width: 40px;
 	height: 40px;
@@ -760,19 +757,6 @@ onMounted(refresh);
 	width: 18px;
 	height: 18px;
 	stroke: currentColor;
-}
-
-.cheer-boost {
-	position: absolute;
-	top: -6px;
-	right: -8px;
-	padding: 1px 5px;
-	border-radius: 999px;
-	background: var(--ocean);
-	color: var(--white);
-	font-size: 10px;
-	font-weight: 700;
-	line-height: 1.4;
 }
 
 .friend-search {

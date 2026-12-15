@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { CHEER_MOOD_BOOST, cheerFlame, formatDays, formatFriendSince, friendGoalFill, friendSpeciesLabel, type Friendship } from "~/utils/friends";
+import { cheerFlame, formatDays, formatFriendSince, friendGoalFill, friendSpeciesLabel, type Friendship } from "~/utils/friends";
 import { formatCount } from "~/utils/labels";
 
 const props = defineProps<{
@@ -122,7 +122,6 @@ onMounted(() => closeButton.value?.focus());
 				>
 					<PawIcon />
 					<span class="cheer-label">{{ cheerLabel }}</span>
-					<span v-if="!friendship.cheer.sent" class="boost-badge">+{{ CHEER_MOOD_BOOST }} humeur</span>
 				</button>
 				<button class="btn btn-ghost" type="button" @click="emit('actions')">Plus d'actions</button>
 			</div>
@@ -309,16 +308,6 @@ onMounted(() => closeButton.value?.focus());
 
 .cheer-btn {
 	gap: 8px;
-}
-
-/* Le boost que reçoit le compagnon de l'ami, affiché sur le bouton même. */
-.boost-badge {
-	padding: 2px 8px;
-	border-radius: 999px;
-	background: rgba(255, 255, 255, 0.25);
-	font-size: 12px;
-	font-weight: 700;
-	white-space: nowrap;
 }
 
 .showcase-list {

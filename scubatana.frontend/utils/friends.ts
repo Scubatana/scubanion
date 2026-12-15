@@ -141,9 +141,6 @@ export function formatDays(days: number): string {
 // Au-delà de ce nombre d'amis, la liste propose une recherche.
 export const FRIEND_SEARCH_FROM = 8;
 
-// Humeur ajoutée au compagnon d'un ami par un coup de patte : CheerService::MOOD_BONUS côté API.
-export const CHEER_MOOD_BOOST = 5;
-
 // Recherche par pseudo, sans tenir compte des majuscules ni des accents (« ines » trouve « Inès »).
 export function filterFriends(friends: Friendship[], query: string): Friendship[] {
 	const needle = foldForSearch(query.trim());

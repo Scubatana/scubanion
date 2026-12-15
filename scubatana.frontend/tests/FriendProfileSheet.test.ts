@@ -111,12 +111,11 @@ describe("FriendProfileSheet", () => {
 		expect(wrapper.emitted("close")).toBeUndefined();
 	});
 
-	it("sends a cheer showing its mood boost, then says it was sent and keeps the button off until tomorrow", async () => {
+	it("sends a cheer, then says it was sent and keeps the button off until tomorrow", async () => {
 		const ready = await mount(friendship());
 		const button = ready.get("button.cheer-btn");
 
-		expect(button.get(".cheer-label").text()).toBe("Coup de patte");
-		expect(button.get(".boost-badge").text()).toBe("+5 humeur");
+		expect(button.text()).toBe("Coup de patte");
 		await button.trigger("click");
 		expect(ready.emitted("cheer")).toHaveLength(1);
 
@@ -124,7 +123,6 @@ describe("FriendProfileSheet", () => {
 
 		expect(sent.get("button.cheer-btn").text()).toBe("Envoyé, à demain !");
 		expect(sent.get("button.cheer-btn").attributes("disabled")).toBeDefined();
-		expect(sent.find(".boost-badge").exists()).toBe(false);
 	});
 
 	it("tells the player a friend cheered them and offers to answer", async () => {
