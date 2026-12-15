@@ -2,7 +2,7 @@
 
 - **Projet** : Scubanion · **Équipe** : Scubatana · Projet BUT3-IoT (IUT)
 - **Membres** : BANDIERAS Thomas · DALMASSO Evan · KARROUCHI Hamza · LESUEUR Shaleena
-- **Version** : 0.14 du 14/12/2026
+- **Version** : 0.15 du 15/12/2026
 - **Sources** : cours R5.07, programme de R5.04, consignes de R5.01, notes de l'équipe, README et maquettes du dépôt
 
 Ce document résume le projet et les règles à respecter. C'est notre référence commune et notre liste de suivi : on coche au fil de l'avancement, et chaque décision met le document à jour (par PR, comme le code). Les éléments marqués *proposition* sont à valider en équipe.
@@ -23,7 +23,7 @@ Comment ça marche :
 
 1. Le **podomètre du téléphone** compte les pas du joueur, sans matériel supplémentaire : ils font gagner de l'XP à son compagnon.
 2. Des **quêtes géolocalisées** l'envoient vers des lieux réels : parcs, points d'intérêt.
-3. Quand deux joueurs **se croisent physiquement** (détection BLE entre téléphones, recoupée par la géolocalisation côté serveur), leurs compagnons gagnent un bonus.
+3. Quand deux joueurs **se rencontrent physiquement** (l'un scanne le QR code de l'autre, ou ils passent à la même borne peu de temps l'un après l'autre), la rencontre est validée et fait avancer leurs quêtes de rencontre.
 4. Des **bornes IoT** (lecteur NFC + écran), installées dans des lieux publics ou chez des partenaires, débloquent skins, récompenses, événements, jeux et énigmes. Exemple de collab : une borne dans un musée niçois qui débloque un accessoire exclusif au lieu.
 
 ## 2. Charte de projet
@@ -171,7 +171,7 @@ flowchart LR
     BROKER["Broker MQTT"]
     MON["Prometheus + Grafana"]
   end
-  APP <-->|rencontre, BLE| APP2
+  APP <-->|rencontre, QR code| APP2
   BORNE -.->|jeton signé par NFC, D2| APP
   APP -->|HTTPS, API REST : passages| NGINX --> API --> DB
   BORNE -->|MQTT via Wi-Fi : signal de vie| BROKER --> API
@@ -181,8 +181,8 @@ flowchart LR
 
 | Brique                | Techno                                                   | Pourquoi                                                                                                | État            |
 | --------------------- | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- | ---------------- |
-| App mobile            | Nuxt 4, Vue 3, TypeScript, Capacitor 8 (Android)         | Une seule base web, accès natif au BLE et au podomètre par plugin                                                      | Connexion, profil, compagnon, pas, quêtes, amis (QR, partage choisi), carte, passages en borne par NFC avec file hors ligne. En relecture : rencontres par QR ou passage à la même borne (#79), photos de sortie (#80) |
-| Borne                 | ESP32 avec écran tactile, tag NFC dynamique ST25DV, horloge DS3231, anneau de LED | Vrai système cyber-physique, programmé par l'équipe. Détail dans [borne-materiel.md](borne-materiel.md) | Carte reçue et brochage relevé ; firmware : jeton signé, MQTT en TLS (signal de vie, testament, affichage), écran, accessoire gagné au passage (#76), écriture du jeton dans le tag NFC (#77, à valider sur la carte), mise au repos de l'écran (#70), protection de la puce contre la réécriture (#91). En relecture : horloge DS3231 (#81, validée sur la carte), nouveau jeton au départ du téléphone (#92). Reste l'anneau de LED |
+| App mobile            | Nuxt 4, Vue 3, TypeScript, Capacitor 8 (Android)         | Une seule base web, accès natif au NFC et au podomètre par plugin                                                      | Connexion et inscription guidée (#106), profil, compagnon, pas, quêtes (dont photos de sortie, #104), amis (QR, partage choisi), rencontres par QR ou passage à la même borne (#105), carte, passages en borne par NFC avec file hors ligne. Plugin Bluetooth retiré |
+| Borne                 | ESP32 avec écran tactile, tag NFC dynamique ST25DV, horloge DS3231, anneau de LED | Vrai système cyber-physique, programmé par l'équipe. Détail dans [borne-materiel.md](borne-materiel.md) | Carte reçue et brochage relevé ; firmware : jeton signé, MQTT en TLS (signal de vie, testament, affichage), écran, accessoire gagné au passage (#76), écriture du jeton dans le tag NFC (#77, à valider sur la carte), mise au repos de l'écran (#70), protection de la puce contre la réécriture (#91), horloge DS3231 (#81, validée sur la carte), nouveau jeton au départ du téléphone (#92). Reste l'anneau de LED |
 | API                   | PHP 8.4, Laravel 13                                      | ORM, migrations, authentification et tests intégrés                                                   | Connexion, profil, compagnon, pas, quêtes, carte, amis, passages en borne, événements |
 | Base de données      | MariaDB 11.4                                             | Données très relationnelles (amitiés, inventaires, passages) : un SGBD plutôt que des fichiers JSON | Joueurs, compagnons, pas, lieux, quêtes, récompenses, amitiés, bornes, passages, événements |
 | Messagerie IoT        | MQTT (broker type Mosquitto)                             | Pub/sub léger, fait pour les objets contraints (vu en R5.04)                                           | Mosquitto conteneurisé, un compte par borne, abonné Laravel `bornes:ecouter` |
@@ -190,8 +190,8 @@ flowchart LR
 | Standard IoT          | oneM2M                                                   | Décrire les bornes selon un standard (vu en R5.04)                                                     | Écarté en v1 (D5) |
 | Reverse proxy         | nginx                                                    | Point d'entrée HTTP unique                                                                             | Conteneur prêt  |
 | Admin BDD             | phpMyAdmin                                               | En développement uniquement                                                                            | Conteneur prêt  |
-| CI/CD                 | GitLab CI (runner Docker du VPS), GitHub Actions         | Dépôt de travail sur GitHub, miroir évalué sur GitLab IUT (§ 6.5)                                  | GitLab CI et GitHub Actions en place, miroir GitHub → GitLab prêt (secrets à renseigner, #68) |
-| Qualité              | SonarQube                                                | Exigé par R5.07                                                                                        | Job `sonarqube` prêt (couverture PHP et app, quality gate) ; variables du serveur à renseigner (D7) |
+| CI/CD                 | GitLab CI (runner Docker du VPS), GitHub Actions         | Dépôt de travail sur GitHub, miroir évalué sur GitLab IUT (§ 6.5)                                  | GitLab CI et GitHub Actions en place. Miroir GitHub → GitLab supprimé le 07/12 (#102) : GitLab IUT refuse les connexions des serveurs de GitHub. Pas encore de remplacement (D8) |
+| Qualité              | SonarCloud (SonarQube hébergé)                           | Exigé par R5.07                                                                                        | Job `sonarqube` prêt (couverture PHP et app, quality gate), clé de projet `Scubatana_scubanion` (#103) ; variables à renseigner dans GitLab (D7) |
 | Registre d'images     | DockerHub                                                | Exigé par R5.07                                                                                        | Job prêt sur GitLab CI |
 | Hébergement          | VPS déployé par SSH depuis GitLab CI (Ansible optionnel) | Exigé par R5.07                                                                                        | VPS en place (`scuba.picsou06.fr`, D6) ; playbook Ansible de repli dans `deploy/` |
 | Monitoring            | Prometheus + Grafana (+ Alertmanager)                    | Pile vue en R5.07                                                                                       | `/metrics`, Prometheus et Grafana dans le compose, signal de vie de chaque borne ([r507-pipeline.md](r507-pipeline.md)) |
@@ -205,10 +205,10 @@ flowchart LR
 - [x] **APP-02** · Must : Profil : pseudo, date de naissance, genre (facultatif), ambition (retrouver la forme, sortir plus souvent, rencontrer du monde, explorer son quartier). L'ambition oriente les quêtes et les objets débloqués.
 - [x] **APP-03** · Must : Compagnon animé : niveau, XP et état (humeur, santé) qui évoluent avec l'activité réelle.
 - [x] **APP-04** · Must : Objectif de pas du jour (5 000 par défaut) et compteur en direct.
-- [ ] **APP-05** · Must : Quêtes : quiz, photos de sortie, nouveaux lieux, rencontres, défi de la semaine.
-- [x] **APP-06** · Must : Consentements explicites (localisation, Bluetooth, activité) et suppression du compte (RGPD, § 6.5).
+- [x] **APP-05** · Must : Quêtes : quiz, photos de sortie, nouveaux lieux, rencontres, défi de la semaine. Une action par type de tâche (`answer`, `photo`, `checkin`, `meet`) et des quêtes hebdomadaires (`weekly`) ; photos de sortie (#104) et rencontres (#105).
+- [x] **APP-06** · Must : Consentements explicites (localisation, activité) et suppression du compte (RGPD, § 6.5). Le Bluetooth n'est plus utilisé.
 - [x] **APP-07** · Should : Amis : liste, invitation par code, activité des amis.
-- [ ] **APP-08** · Should : Rencontres : deux joueurs qui se croisent gagnent un bonus (BLE entre téléphones, recoupé par la géolocalisation côté serveur).
+- [ ] **APP-08** · Should : Rencontres : deux joueurs qui se croisent gagnent un bonus. Rencontre validée par QR code ou par passage à la même borne (#105), sans BLE ; elle fait avancer les quêtes de rencontre. Reste à décider si cela suffit comme « bonus ».
 - [x] **APP-09** · Should : Carte : lieux, bornes et quêtes à proximité, recherche.
 - [ ] **APP-10** · Could : Équipes : marcher ensemble fait grandir les deux compagnons plus vite.
 - [ ] **APP-11** · Could : Chat entre amis et en équipe.
@@ -223,14 +223,14 @@ flowchart LR
 ### 5.3 Borne IoT
 
 - [x] **BOR-01** · Must : Matériel choisi et justifié : microcontrôleur, puce NFC, écran (D3). Choix, commande et montage dans [borne-materiel.md](borne-materiel.md).
-- [ ] **BOR-02** · Must : Passage prouvé par NFC (D2) : la borne transmet au téléphone un jeton signé avec son propre secret, horodaté et à usage unique. Le joueur est identifié par sa session dans l'app : aucun identifiant de joueur ne passe par la borne.
+- [ ] **BOR-02** · Must : Passage prouvé par NFC (D2) : la borne transmet au téléphone un jeton signé avec son propre secret, horodaté et à usage unique. Le joueur est identifié par sa session dans l'app : aucun identifiant de joueur ne passe par la borne. Code fusionné (#77, #91, #92) ; à cocher après un passage réussi sur la vraie borne.
 - [x] **BOR-03** · Must : Communication avec le serveur en MQTT, via Wi-Fi : signal de vie de la borne, et réponse du serveur à afficher après chaque passage. Firmware : signal de vie et testament sur `etat`, affichage reçu sur `affichage` et dessiné à l'écran ([mqtt.md](mqtt.md#côté-borne)).
 - [x] **BOR-04** · Must : Récompense au passage (skin, objet ou XP), affichée à l'écran et ajoutée à l'inventaire du joueur. 100 XP par jour et par borne, et l'accessoire de la borne au premier passage (`bornes:creer --accessoire`).
 - [x] **BOR-05** · Should : Événements limités dans le temps (bonus d'un week-end, skin de saison). Une période, des bornes concernées (ou toutes) et un bonus d'XP et/ou un accessoire, donnés au premier passage récompensé du jour et cumulables (`evenements:creer`, `GET /events`, [regles-du-jeu.md](regles-du-jeu.md#événements)).
 - [ ] **BOR-06** · Should : Jeux et énigmes à résoudre sur la borne.
 - [ ] **BOR-07** · Should : Collabs : une borne chez un partenaire débloque un contenu exclusif (ex. un musée niçois).
 - [x] **BOR-08** · Must : Signal de vie envoyé au serveur, visible dans le monitoring. Série `scubanion_terminal_online{code}` sur `/metrics` et panneau « Signal de vie par borne » dans Grafana.
-- [ ] **BOR-09** · Must : Mode hors ligne : la borne fonctionne sans réseau (le jeton ne demande que son horloge, tenue à l'heure par NTP), et le téléphone garde le jeton puis l'envoie au serveur dans les 24 h.
+- [x] **BOR-09** · Must : Mode hors ligne : la borne fonctionne sans réseau (le jeton ne demande que son horloge, tenue à l'heure par NTP), et le téléphone garde le jeton puis l'envoie au serveur dans les 24 h. Horloge DS3231 qui garde l'heure sans réseau (#81), file hors ligne du téléphone (#53), jeton accepté pendant 24 h (`BORNE_MAX_REPLAY_HOURS`).
 
 Passage à une borne : la borne donne un jeton signé au téléphone par NFC, le téléphone l'envoie à l'API (`POST /api/me/passages`), l'API le vérifie et répond à la borne par MQTT. Le protocole complet (format du jeton, messages) est dans [mqtt.md](mqtt.md).
 
@@ -326,7 +326,7 @@ Programme : systèmes IoT et cyber-physiques (CPS) · supports de communication 
 | Thème du cours                                 | Dans Scubanion                                                                                                                 |
 | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
 | Systèmes cyber-physiques                       | La borne : un geste physique (approcher son téléphone de la borne, en NFC) déclenche un effet dans le jeu. Le podomètre du téléphone mesure l'activité réelle.              |
-| Supports de communication                       | BLE (téléphone ↔ téléphone), NFC (joueur ↔ borne), Wi-Fi (borne ↔ serveur), HTTPS (app ↔ API) |
+| Supports de communication                       | NFC (joueur ↔ borne), Wi-Fi (borne ↔ serveur), HTTPS (app ↔ API) |
 | Standards et protocoles                         | MQTT (borne ↔ serveur) ; Kafka et oneM2M à évaluer (D5)                                                                     |
 | Frameworks de développement et de déploiement | À compléter avec le cours (côté borne : framework Arduino ou ESP-IDF)                                                      |
 
@@ -365,7 +365,7 @@ Pistes, à confirmer quand les consignes arriveront :
 **Dépôts**
 
 - **GitHub** (`Scubatana/scubanion`) est le dépôt de travail : branches, PR, revues.
-- Une GitHub Action le **copie automatiquement sur GitLab IUT** (toutes les branches et tous les tags). C'est ce miroir que les enseignants évaluent, et son runner exécute le pipeline officiel.
+- Il doit être **copié sur GitLab IUT** (branches et tags). C'est cette copie que les enseignants évaluent, et son runner exécute le pipeline officiel. La GitHub Action qui faisait la copie a été supprimée le 07/12 (#102) : GitLab IUT refuse les connexions des serveurs de GitHub. Le remplacement reste à décider (D8).
 - Les PR ne sont pas copiées sur GitLab. On fusionne donc avec un commit de merge (pas de squash) : les commits de chacun et les numéros de PR restent visibles dans l'historique.
 
 **Branches** (`develop` → `master`, détaillé dans [CONTRIBUTING.md](../CONTRIBUTING.md))
@@ -407,13 +407,13 @@ flowchart LR
 - [ ] Aucune IP ni aucun secret en dur : noms de services Docker et variables d'environnement. Les secrets (tokens DockerHub et SonarQube, clé SSH, mots de passe du keystore) vont dans les variables masquées des CI.
 - [x] Images Docker : multi-stage, base alpine, application construite avant et seul le résultat copié, sans dépendances de dev, avec `.dockerignore` et `HEALTHCHECK` (MariaDB garde l'image officielle, qui n'existe pas en alpine).
 - [x] docker-compose : réseaux explicites, healthchecks, `depends_on` conditionnels, volumes réservés aux données.
-- [ ] Tests unitaires et fonctionnels, mocks pour le BLE, le MQTT et les services externes, couverture suivie dans SonarQube.
+- [ ] Tests unitaires et fonctionnels, mocks pour le NFC, le MQTT et les services externes, couverture suivie dans SonarQube.
 
 **Données personnelles (RGPD)**
 
 L'app traite des données personnelles : position, activité physique, rencontres entre joueurs, date de naissance.
 
-- [ ] Consentement explicite et retirable pour la localisation, le Bluetooth et l'activité. Localisation et activité : en place (interrupteurs de la page Paramètres, désactivés par défaut et gardés par joueur, `utils/consents.ts`). Bluetooth : aucun code ne l'utilise, les rencontres se prouvent sans lui (`fonctionnalites-sociales.md` § 11), mais le plugin `bluetooth-le` reste installé et l'APK déclare encore `BLUETOOTH_SCAN` et `BLUETOOTH_CONNECT`. À cocher une fois le plugin et ses permissions retirés, avec les mentions du BLE au § 1, au § 4 et dans APP-06 et APP-08 harmonisées.
+- [x] Consentement explicite et retirable pour la localisation et l'activité : interrupteurs de la page Paramètres, désactivés par défaut et gardés par joueur (`utils/consents.ts`). Le Bluetooth n'est plus demandé : le plugin `bluetooth-le` et ses permissions ont été retirés de l'APK, et les rencontres se prouvent sans lui (`fonctionnalites-sociales.md` § 11).
 - [x] Minimisation : pas d'historique GPS brut conservé, rencontres enregistrées avec une zone approximative.
 - [x] Durée de conservation définie ; suppression du compte et des données sur demande.
 - [x] Âge minimum fixé : en France, un mineur consent seul à partir de 15 ans.
@@ -442,8 +442,8 @@ Rôles proposés par l'équipe, confirmés (D9) : un référent par lot, et chaq
 | D4  | Compagnon : « relation » et « login » | **Tranchée : humeur et santé calculées sur l'activité.** Compagnon rattaché au compte du joueur (D1), niveau et XP gagnés par les pas, les quêtes et les bornes ; humeur et santé de 0 à 100 mises à jour selon le volume et la régularité des pas | Implémenté dans `CompanionProgressService` et détaillé dans [regles-du-jeu.md](regles-du-jeu.md)                                                             | 11/10                                   |
 | D5  | Kafka et oneM2M                           | **Tranchée (13/11) : Kafka et oneM2M écartés en v1.** MQTT et REST JSON suffisent au parc visé ; le seuil de bascule et la passerelle possible sont écrits | Justification dans [r504-justifications.md § 2](r504-justifications.md#2-décision-d5--pourquoi-apache-kafka-et-onem2m-ne-sont-pas-retenus-en-v1) | 31/10, tranchée le 13/11 |
 | D6  | Hébergement                              | **Tranchée : VPS de l'équipe** (`scuba.picsou06.fr`), déployé en SSH depuis GitLab CI. Repli possible sur Azure for Students ou une VM de l'IUT | Déploiement continu configuré dans `.gitlab-ci.yml`                                                                                                          | 18/10                                   |
-| D7  | SonarQube                                 | Instance de l'IUT, auto-hébergé                                                                                                               |                                                                                                                                                              | 18/10                                   |
-| D8  | Miroir GitHub → GitLab                   | **Tranchée (13/11) : GitHub Action** `miroir-gitlab.yml` : branches copiées à l'identique, tags ajoutés sans jamais être supprimés | Secrets `GITLAB_MIRROR_URL` et `GITLAB_MIRROR_TOKEN` à renseigner (#68) | 04/10, tranchée le 13/11 |
+| D7  | SonarQube                                 | **SonarCloud** (SonarQube hébergé), projet `Scubatana_scubanion` (#103). Écartés : instance de l'IUT, auto-hébergé                         | Variables `SONAR_HOST_URL` et `SONAR_TOKEN` à renseigner dans GitLab ; le job reste en `allow_failure` tant que la quality gate est rouge | 18/10                                   |
+| D8  | Miroir GitHub → GitLab                   | **À rouvrir.** La GitHub Action `miroir-gitlab.yml` (tranchée le 13/11) a été supprimée le 07/12 (#102) : GitLab IUT refuse les connexions des serveurs de GitHub. Pistes : runner GitHub auto-hébergé sur le VPS, copie planifiée depuis le VPS, push depuis les postes | Sans copie sur GitLab IUT, le pipeline officiel ne tourne pas (§ 6.2) | 04/10, tranchée le 13/11, rouverte le 07/12 |
 | D9  | Rôles                                    | **Tranchée : rôles du § 7 confirmés.** Un référent par lot et une étape du pipeline par membre                                                  | Appliqué dans le plan d'action (§ 2.3)                                                                                                                       | 04/10                                   |
 | D10 | Stratégie Git                            | **Révisée (13/11) : branche d'intégration `develop`.** Les PR de travail visent `develop` ; seule une PR `develop` → `master` fusionne dans `master`, et chaque fusion crée le tag `vX.Y.Z` et la release. Fusion sans squash après relecture et CI verte. Remplace le GitHub Flow tranché le 04/10. Le 17/11, `master` redevient la branche par défaut du dépôt ; les PR visent toujours `develop` | Une version livrée n'embarque que ce qui a été intégré et relu ensemble sur `develop` ; tags et notes de version automatiques. Le dépôt montre par défaut la version livrée. Rulesets sur `develop` et `master`, `garde-des-pull-requests.yml`, `release.yml`, [CONTRIBUTING.md](../CONTRIBUTING.md) | 04/10, révisée le 13/11 et le 17/11     |
 
@@ -472,12 +472,12 @@ abandonnée · **Important** = retard de plus d'une semaine · **Marginal** = re
 | Risque | Fréquence | Gravité | Classe | Plan préventif | Plan correctif |
 | ------ | ----------- | --------- | ------ | --------------- | --------------- |
 | Les pas du téléphone sont faciles à tricher (secousses), ou coupés en arrière-plan par Android | Probable | Important | **IV** | Garde-fous serveur : plafond de pas par heure, cohérence avec la position, lissage | Invalidation des gains aberrants, et repli sur les quêtes et passages en borne comme source d'XP |
-| Rencontres BLE : le plugin ne gère que le rôle central, pas l'émission d'annonces | Probable | Important | **IV** | Validation technique avant le 07/11 ; recherche d'un plugin ou de code natif | Rencontres validées par la géolocalisation seule, en zone approximative |
+| Rencontres BLE : le plugin ne gère que le rôle central, pas l'émission d'annonces | Probable | Important | **IV** | Validation technique avant le 07/11 ; recherche d'un plugin ou de code natif | **Survenu, plan correctif appliqué** : BLE abandonné, rencontres validées par QR code ou passage à la même borne (#105) |
 | Trop de fonctionnalités pour le délai : 13 exigences *Must* restent à livrer | Probable | Marginal | **III** | Priorités *Must / Should / Could* ; gel au 05/12 ; indicateur K1 hebdomadaire | Abandon documenté des *Should* et *Could*, justifié à la soutenance |
 | Android limite le Bluetooth et la localisation en arrière-plan | Probable | Marginal | **III** | Service au premier plan ; tests sur plusieurs versions d'Android | Détection limitée aux moments où l'app est ouverte, annoncée à l'utilisateur |
 | Délais de livraison du matériel de la borne, ou composant défectueux | Occasionnel | Critique | **III** | Trancher `D3` et commander avant le **17/10** ; lecteur NFC de rechange | Emprunt de matériel à l'IUT ; repli sur un tag NFC passif |
 | Données personnelles : position, activité physique, rencontres | Rare | Catastrophique | **III** | Minimisation, aucun historique GPS brut, zone approximative ; secrets en variables masquées ; règles du § 6.5 | Purge, rotation des secrets, information des testeurs, notification si nécessaire |
-| GitLab IUT injoignable depuis GitHub Actions : le dépôt évalué n'est plus à jour | Occasionnel | Important | **III** | Test du miroir dès sa mise en place ; alerte en cas d'échec | Double push depuis les postes ; runner auto-hébergé en dernier recours |
+| GitLab IUT injoignable depuis GitHub Actions : le dépôt évalué n'est plus à jour | Occasionnel | Important | **III** | Test du miroir dès sa mise en place ; alerte en cas d'échec | **Survenu** : miroir supprimé le 07/12 (#102). Plan correctif à appliquer : double push depuis les postes ou runner auto-hébergé (D8) |
 | Connaissances non partagées : un seul membre sait faire tourner une brique | Occasionnel | Important | **III** | Tout documenter dans `docs/` ; relectures croisées obligatoires ; un binôme par lot | Séance de transfert en binôme, et documentation rattrapée avant le jalon suivant |
 | Crédits d'hébergement épuisés avant la soutenance | Rare | Important | **II** | Surveillance de la consommation ; dimensionnement au minimum | Bascule sur une VM de l'IUT ; démonstration en local par `docker compose` |
 
@@ -487,7 +487,7 @@ En place : Nuxt 4 + Capacitor (Android, plugin BLE), Laravel 13, MariaDB 11.4, n
 
 Écarts à corriger :
 
-- [ ] Mettre en place le miroir GitHub → GitLab IUT (D8). Workflow `miroir-gitlab.yml` en place ; reste à renseigner ses secrets (#68).
+- [ ] Mettre en place le miroir GitHub → GitLab IUT (D8). Le workflow `miroir-gitlab.yml` a été supprimé le 07/12 (#102) car GitLab IUT refuse les serveurs de GitHub ; une autre solution reste à trouver.
 - [ ] Chaque membre configure son identité Git : vrai nom et email du compte GitLab IUT.
 - [X] Retirer `docs/` du `.gitignore` pour versionner la documentation.
 - [x] Renommer Scoubanion en Scubanion : README, `capacitor.config.json`, `nuxt.config.ts`, `app.vue`, `strings.xml`, `APP_NAME` du back, maquettes. Le fichier et l'alias du keystore peuvent garder l'ancien nom.
@@ -503,6 +503,7 @@ En place : Nuxt 4 + Capacitor (Android, plugin BLE), Laravel 13, MariaDB 11.4, n
 | Version | Date       | Changements                                                                                                               |
 | ------- | ---------- | ------------------------------------------------------------------------------------------------------------------------- |
 | 0.1     | 24/09/2026 | Première version : résumé du projet, règles des matières, exigences, décisions, planning, risques, état du dépôt |
+| 0.15    | 15/12/2026 | Suivi synchronisé avec `develop` : APP-05 et BOR-09 cochés (17 *Must* sur 18 ; reste BOR-02, à valider sur la borne). Bluetooth retiré : case RGPD du consentement cochée, mentions du BLE harmonisées (§ 1, § 4, § 6.3, APP-06, APP-08). D7 actée (SonarCloud, #103). D8 rouverte : miroir GitHub → GitLab supprimé le 07/12 (#102), risque correspondant marqué survenu au § 10 |
 | 0.14    | 14/12/2026 | Modèle économique aligné sur la soutenance de management et d'économie : Nice comme marché pilote (cible, O3, exemple de collab, BOR-07), rétention visée à 10 % (K6), trajectoire de 25 à 70 lieux (K7), chiffrage au § 6.4. Version de l'en-tête remise à jour. Charte (v4.0), Business Model Canvas (v3), marketing mix (v1.2), expérience utilisateur (v2.2) et personas B2B alignés de même |
 | 0.13    | 17/11/2026 | Relevé des indicateurs du 17/11 (K1 à 83 %, une PR pour chacune des 3 *Must* restantes ; miroir GitLab pas encore synchronisé ; K4 hors cible pour Evan). Case RGPD du consentement retirable précisée : localisation et activité en place, Bluetooth à retirer de l'APK avant de la cocher. État de l'app et de la borne mis à jour au § 4 avec les PR en relecture |
 | 0.12    | 14/11/2026 | BOR-03 et BOR-08 cochés (14 *Must* sur 18) : la borne parle MQTT (signal de vie, affichage à l'écran) et chaque borne est suivie dans Grafana. Décisions D5 (Kafka et oneM2M écartés en v1) et D8 (miroir par GitHub Action) tranchées. Cases R5.07 de la supervision, de la documentation du pipeline et du compose cochées. État des briques du § 4 mis à jour |
