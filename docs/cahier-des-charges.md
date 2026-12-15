@@ -2,7 +2,7 @@
 
 - **Projet** : Scubanion · **Équipe** : Scubatana · Projet BUT3-IoT (IUT)
 - **Membres** : BANDIERAS Thomas · DALMASSO Evan · KARROUCHI Hamza · LESUEUR Shaleena
-- **Version** : 0.11 du 13/11/2026
+- **Version** : 0.14 du 14/12/2026
 - **Sources** : cours R5.07, programme de R5.04, consignes de R5.01, notes de l'équipe, README et maquettes du dépôt
 
 Ce document résume le projet et les règles à respecter. C'est notre référence commune et notre liste de suivi : on coche au fil de l'avancement, et chaque décision met le document à jour (par PR, comme le code). Les éléments marqués *proposition* sont à valider en équipe.
@@ -16,7 +16,7 @@ Ce document résume le projet et les règles à respecter. C'est notre référen
 - **Sujet imposé** : « Le projet BUT3-IoT porte sur l'exploration des adaptations possibles de l'être humain à son environnement grâce à l'IoT. »
 - **Notre problématique** : comment réadapter l'homme à son environnement ?
 - **Problème ciblé** : la sédentarité et l'isolement social.
-- **Cible** : étudiants et jeunes actifs connectés.
+- **Cible** : étudiants et jeunes actifs connectés, de 18 à 29 ans. Marché pilote : Nice.
 - **Notre réponse** : un compagnon virtuel, façon Tamagotchi, qui ne grandit que si son propriétaire sort. *« Il ne grandit que si toi tu sors. »*
 
 Comment ça marche :
@@ -24,7 +24,7 @@ Comment ça marche :
 1. Le **podomètre du téléphone** compte les pas du joueur, sans matériel supplémentaire : ils font gagner de l'XP à son compagnon.
 2. Des **quêtes géolocalisées** l'envoient vers des lieux réels : parcs, points d'intérêt.
 3. Quand deux joueurs **se croisent physiquement** (détection BLE entre téléphones, recoupée par la géolocalisation côté serveur), leurs compagnons gagnent un bonus.
-4. Des **bornes IoT** (lecteur NFC + écran), installées dans des lieux publics ou chez des partenaires, débloquent skins, récompenses, événements, jeux et énigmes. Exemple de collab : une borne au Decathlon de Châtelet-les-Halles qui débloque un skin exclusif.
+4. Des **bornes IoT** (lecteur NFC + écran), installées dans des lieux publics ou chez des partenaires, débloquent skins, récompenses, événements, jeux et énigmes. Exemple de collab : une borne dans un musée niçois qui débloque un accessoire exclusif au lieu.
 
 ## 2. Charte de projet
 
@@ -57,7 +57,7 @@ Cette section est notre engagement commun : ce que le projet doit atteindre (§ 
 | Réaliste | Exigence explicite de R5.07, et elle est notée (§ 6.2). |
 | Temporel | 08/11/2026, fin du jalon J2. |
 
-**O3 - Validation terrain.** Valider le modèle économique avant le **29/11/2026** avec **2 partenaires parisiens** signataires d'une lettre d'intention et **20 testeurs** du campus ayant utilisé l'app pendant au moins 7 jours.
+**O3 - Validation terrain.** Valider le modèle économique avant le **29/11/2026** avec **2 partenaires niçois** signataires d'une lettre d'intention et **20 testeurs** du campus ayant utilisé l'app pendant au moins 7 jours.
 
 *Cible revue à la baisse le 13/10* : elle était de 3 partenaires et 30 testeurs. Le point d'avancement du 13/10 montre que la borne, qui est le chemin critique, n'est pas commencée ; tenir 3 signatures en six semaines tout en la construisant n'était pas réaliste.
 
@@ -78,8 +78,8 @@ Cette section est notre engagement commun : ce que le projet doit atteindre (§ 
 | K3 | Qualité du code | Couverture de tests et nombre de bugs bloquants ou critiques dans SonarQube | ≥ 60 % de couverture, 0 bloquant | À chaque pipeline, relevé le vendredi |
 | K4 | Équilibre des contributions | Commits et revues de PR par membre sur 7 jours | Chacun : ≥ 5 commits et ≥ 2 revues | Hebdomadaire |
 | K5 | Fiabilité du passage en borne | Part de passages NFC réussis sur une série de 20 essais, du téléphone jusqu'à la récompense affichée | ≥ 95 % au 29/11 | Hebdomadaire, dès que le prototype existe |
-| K6 | **Rétention à 30 jours** | Part des joueurs encore actifs 30 jours après leur inscription, par cohorte | ≥ 25 % | Mensuelle, dès le pilote |
-| K7 | **Lieux partenaires et revenu récurrent** | Nombre de lieux sous contrat facturé, et revenu mensuel | 2 lieux payants au 30/06/2027, puis 40 lieux et 5 000 €/mois | Mensuelle |
+| K6 | **Rétention à 30 jours** | Part des joueurs encore actifs 30 jours après leur inscription, par cohorte | ≥ 10 %, plus du double de la moyenne du marché (4 %) | Mensuelle, dès le pilote |
+| K7 | **Lieux partenaires et revenu récurrent** | Nombre de lieux sous contrat facturé, et revenu mensuel | 2 lieux payants au 30/06/2027, 25 lieux fin 2027, puis 70 lieux et environ 3 400 €/mois fin 2028 | Mensuelle |
 
 **K6 et K7 sont les indicateurs d'entreprise** : K1 à K5 disent si on livre, K6 et K7 disent si le produit trouve son marché. K6 est le plus important des sept : si la rétention ne tient pas, il n'y a plus d'audience à vendre aux lieux, et le modèle économique s'effondre. Le détail de ces deux indicateurs, et la décision que chacun déclenche, sont dans la charte de projet ([r501/charte-de-projet.pdf](r501/charte-de-projet.pdf), § 6).
 
@@ -228,7 +228,7 @@ flowchart LR
 - [x] **BOR-04** · Must : Récompense au passage (skin, objet ou XP), affichée à l'écran et ajoutée à l'inventaire du joueur. 100 XP par jour et par borne, et l'accessoire de la borne au premier passage (`bornes:creer --accessoire`).
 - [x] **BOR-05** · Should : Événements limités dans le temps (bonus d'un week-end, skin de saison). Une période, des bornes concernées (ou toutes) et un bonus d'XP et/ou un accessoire, donnés au premier passage récompensé du jour et cumulables (`evenements:creer`, `GET /events`, [regles-du-jeu.md](regles-du-jeu.md#événements)).
 - [ ] **BOR-06** · Should : Jeux et énigmes à résoudre sur la borne.
-- [ ] **BOR-07** · Should : Collabs : une borne chez un partenaire débloque un contenu exclusif (ex. Decathlon Châtelet-les-Halles).
+- [ ] **BOR-07** · Should : Collabs : une borne chez un partenaire débloque un contenu exclusif (ex. un musée niçois).
 - [x] **BOR-08** · Must : Signal de vie envoyé au serveur, visible dans le monitoring. Série `scubanion_terminal_online{code}` sur `/metrics` et panneau « Signal de vie par borne » dans Grafana.
 - [ ] **BOR-09** · Must : Mode hors ligne : la borne fonctionne sans réseau (le jeton ne demande que son horloge, tenue à l'heure par NTP), et le téléphone garde le jeton puis l'envoie au serveur dans les 24 h.
 
@@ -342,7 +342,7 @@ Livrables produits à ce jour :
 | Livrable                       | Fichier                                                                          | État                                                                   |
 | ------------------------------ | -------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
 | Flyer de pitch (3 min)         | `scubatana.demo/flyer.html`                                                      | Fait                                                                   |
-| Business Model Canvas          | [business-model-canvas.html](business-model-canvas.html) (source) et [business-model-canvas.pdf](business-model-canvas.pdf) (à rendre) | Version 2 du 08/10/2026, revue après relecture. Page 1 le canvas, page 2 et 3 les annexes |
+| Business Model Canvas          | [business-model-canvas.html](business-model-canvas.html) (source) et [business-model-canvas.pdf](business-model-canvas.pdf) (à rendre) | Version 3 du 14/12/2026 : Nice comme marché pilote et grille de la soutenance. Page 1 le canvas, page 2 et 3 les annexes |
 | Réponses à la relecture du BMC | [bmc-reponses-relecture.md](bmc-reponses-relecture.md)                           | Un commentaire = une correction ; sert d'appui pour la présentation |
 | BMC v1 annoté par la relecture | [business-model-canvas-v1-annote.pdf](business-model-canvas-v1-annote.pdf)       | Archive du 30/09/2026 : la trace des neuf commentaires                |
 | Charte de projet (complète)    | [r501/charte-de-projet.pdf](r501/charte-de-projet.pdf)                           | Structure du cours : cadrage, périmètre, pilotage, analyse des risques, plan d'action, tableau de bord |
@@ -356,7 +356,7 @@ Le Business Model Canvas laisse cinq hypothèses ouvertes (grille tarifaire B2B,
 
 Pistes, à confirmer quand les consignes arriveront :
 
-- Modèle économique : abonnement par borne chez les partenaires, quêtes sponsorisées facturées au passage, parcours vendus aux collectivités, programme bien-être pour les employeurs et mutuelles. Le détail et le chiffrage sont dans le Business Model Canvas.
+- Modèle économique : abonnement par borne chez les partenaires, quêtes sponsorisées facturées au passage, parcours vendus aux collectivités, programme bien-être pour les employeurs et mutuelles. Le chiffrage est celui de la soutenance de management et d'économie, repris dans la charte de projet : 25 €/mois pour un commerce, 49 €/mois et 150 € d'installation pour un musée ou une salle de sport, 45 000 € d'amorçage, rentabilité en 2029.
 - Numérique responsable : échanges et consommation d'énergie sobres (téléphone, bornes), matériel réutilisable. Aucune publicité dans l'app, par cohérence avec cet axe.
 - Organisation : rôles (§ 7), décisions (§ 8), planning (§ 9), suivi par ce document.
 
@@ -503,6 +503,7 @@ En place : Nuxt 4 + Capacitor (Android, plugin BLE), Laravel 13, MariaDB 11.4, n
 | Version | Date       | Changements                                                                                                               |
 | ------- | ---------- | ------------------------------------------------------------------------------------------------------------------------- |
 | 0.1     | 24/09/2026 | Première version : résumé du projet, règles des matières, exigences, décisions, planning, risques, état du dépôt |
+| 0.14    | 14/12/2026 | Modèle économique aligné sur la soutenance de management et d'économie : Nice comme marché pilote (cible, O3, exemple de collab, BOR-07), rétention visée à 10 % (K6), trajectoire de 25 à 70 lieux (K7), chiffrage au § 6.4. Version de l'en-tête remise à jour. Charte (v4.0), Business Model Canvas (v3), marketing mix (v1.2), expérience utilisateur (v2.2) et personas B2B alignés de même |
 | 0.13    | 17/11/2026 | Relevé des indicateurs du 17/11 (K1 à 83 %, une PR pour chacune des 3 *Must* restantes ; miroir GitLab pas encore synchronisé ; K4 hors cible pour Evan). Case RGPD du consentement retirable précisée : localisation et activité en place, Bluetooth à retirer de l'APK avant de la cocher. État de l'app et de la borne mis à jour au § 4 avec les PR en relecture |
 | 0.12    | 14/11/2026 | BOR-03 et BOR-08 cochés (14 *Must* sur 18) : la borne parle MQTT (signal de vie, affichage à l'écran) et chaque borne est suivie dans Grafana. Décisions D5 (Kafka et oneM2M écartés en v1) et D8 (miroir par GitHub Action) tranchées. Cases R5.07 de la supervision, de la documentation du pipeline et du compose cochées. État des briques du § 4 mis à jour |
 | 0.11    | 13/11/2026 | APP-03 et APP-06 cochés (12 *Must* sur 18), ainsi que APP-07 et APP-09 (*Should*) : compagnon animé, consentements RGPD, amis et carte sont sur `master` |
