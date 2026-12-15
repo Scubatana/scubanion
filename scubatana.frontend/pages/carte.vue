@@ -222,8 +222,8 @@ onBeforeUnmount(() => {
 	z-index: 650;
 }
 
-.map-page :deep(.leaflet-bottom) {
-	bottom: calc(80px + env(safe-area-inset-bottom, 0px));
+.map-page :deep(.leaflet-top) {
+	top: calc(max(env(safe-area-inset-top, 0px), 12px) + 126px);
 }
 
 .map-top {

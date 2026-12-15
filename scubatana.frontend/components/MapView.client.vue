@@ -116,11 +116,11 @@ onMounted(async () => {
 		maxBounds: regionBounds,
 		maxBoundsViscosity: 1,
 		zoomControl: false,
-		attributionControl: true,
+		attributionControl: false,
 		preferCanvas: true
 	});
 
-	map.attributionControl.setPrefix(false);
+	leaflet.control.attribution({ position: "topright", prefix: false }).addTo(map);
 	leaflet.tileLayer(tilesUrl, { maxZoom: 19, attribution: "© OpenStreetMap" })
 		.on("tileload", () => {
 			tilesLoaded += 1;
@@ -160,8 +160,14 @@ watch(() => props.player, drawPlayer);
 	background: #E8F1F2;
 }
 
+.map-view :deep(img.leaflet-tile) {
+	width: 257px !important;
+	height: 257px !important;
+	mix-blend-mode: normal;
+}
+
 .map-view :deep(.leaflet-control-attribution) {
-	margin: 0 6px 6px 0;
+	margin: 0 14px 0 0;
 	padding: 1px 6px;
 	border-radius: 6px;
 	background: rgba(255, 255, 255, 0.8);
