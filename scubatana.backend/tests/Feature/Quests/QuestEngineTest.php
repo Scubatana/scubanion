@@ -280,7 +280,7 @@ class QuestEngineTest extends TestCase
 
 		$this->putJson('/api/me/companion', ['name' => 'Bulle', 'species' => 'scuba', 'color' => 'ocean', 'accessories' => ['medal']])
 			->assertUnprocessable()
-			->assertJsonValidationErrors(['accessories' => 'Cet accessoire se gagne en terminant une quête.']);
+			->assertJsonValidationErrors(['accessories' => "Cet accessoire n'est pas encore débloqué."]);
 		$this->putJson('/api/me/companion', ['name' => 'Bulle', 'species' => 'scuba', 'color' => 'ocean', 'accessories' => ['tophat']])->assertOk();
 	}
 
@@ -610,8 +610,8 @@ class QuestEngineTest extends TestCase
 		$this->seed(QuestSeeder::class);
 		$this->seed(QuestSeeder::class);
 
-		$this->assertSame(5, Quest::count());
-		$this->assertSame(10, QuestTask::count());
+		$this->assertSame(6, Quest::count());
+		$this->assertSame(12, QuestTask::count());
 		$this->assertSame(['Premiers pas', 'Balade du jour', 'Défi de la semaine'], collect($this->myQuests()->json('quests'))->pluck('name')->all());
 	}
 

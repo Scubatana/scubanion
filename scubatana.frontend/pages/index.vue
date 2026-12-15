@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { readableMessage } from "~/utils/apiError";
+import { SETTINGS_PROMPTS } from "~/utils/permissions";
 
 const { companion, today, streak, load } = usePlayer();
 const steps = useSteps();
 const position = usePosition();
-const { consents, ensureLoaded: ensureConsentsLoaded, setStepsConsent } = useConsents();
+const switches = useConsentSwitches();
+const { consents, blocked } = switches;
 const loading = ref(false);
 const loadError = ref("");
 
@@ -29,9 +31,10 @@ const shownToday = computed(() => (today.value ? { ...today.value, steps: steps.
 
 onMounted(async () => {
 	await refresh();
-	await ensureConsentsLoaded();
+	await switches.listen();
 	await steps.start(true).catch(() => undefined);
 	await position.start(true).catch(() => undefined);
+	await switches.sync().catch(() => undefined);
 });
 </script>
 
@@ -51,16 +54,7 @@ onMounted(async () => {
 			<NuxtLink v-if="shownToday" class="card-link" to="/pas" aria-label="Voir l'historique de tes pas">
 				<StepGoal :today="shownToday" :streak="streak" />
 			</NuxtLink>
-			<div v-if="!consents.steps" class="card stack-tight">
-				<p class="gallery-note">Le suivi des pas est désactivé dans tes choix de confidentialité.</p>
-				<button class="btn btn-primary" type="button" @click="setStepsConsent(true)">Activer le suivi des pas</button>
-				<NuxtLink class="btn btn-ghost" to="/parametres">Gérer mes consentements</NuxtLink>
-			</div>
-			<div v-else-if="steps.status.value === 'denied'" class="card stack-tight">
-				<p class="gallery-note">Autorise l'accès à l'activité physique pour que tes pas soient comptés. Si rien ne s'affiche, active-la dans les réglages.</p>
-				<button class="btn btn-primary" type="button" @click="steps.start(true)">Autoriser le compteur de pas</button>
-				<button class="btn btn-ghost" type="button" @click="steps.openSettings()">Ouvrir les réglages</button>
-			</div>
+			<button v-if="!consents.steps" class="btn btn-primary" type="button" :disabled="switches.busy.value" @click="switches.toggle('steps')">Activer le suivi des pas</button>
 			<p v-if="consents.steps && steps.status.value === 'unavailable'" class="gallery-note note-self-centered">Le compteur de pas n'est pas disponible sur cet appareil.</p>
 			<p v-if="loading && !companion" class="gallery-note note-centered">Chargement…</p>
 			<div v-if="loadError" class="card stack-tight">
@@ -69,6 +63,6 @@ onMounted(async () => {
 			</div>
 		</div>
 		<BottomNav />
-		<LocationPrompt v-if="position.showPrompt.value" @settings="position.openSettings()" @later="position.dismissPrompt()" />
+		<SettingsPrompt v-if="blocked" :title="SETTINGS_PROMPTS[blocked].title" :text="SETTINGS_PROMPTS[blocked].text" @settings="switches.openSettings()" @later="switches.dismiss()" />
 	</div>
 </template>

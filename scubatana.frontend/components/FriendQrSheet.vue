@@ -66,6 +66,8 @@ function close(): void {
 	emit("close");
 }
 
+useSheet(close);
+
 onMounted(refresh);
 
 onBeforeUnmount(() => {
@@ -85,8 +87,6 @@ onBeforeUnmount(() => {
 					<div v-if="svg" class="qr-image" role="img" aria-label="QR code à scanner par ton ami" v-html="svg"></div>
 					<p v-else-if="loading" class="gallery-note">Chargement…</p>
 				</div>
-
-				<p class="gallery-note note-self-centered">Il change toutes les minutes : une photo partagée ne servira à rien.</p>
 
 				<template v-if="error">
 					<p class="form-error">{{ error }}</p>
@@ -108,24 +108,6 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-.sheet-backdrop {
-	position: fixed;
-	inset: 0;
-	z-index: 50;
-	display: flex;
-	align-items: flex-end;
-	justify-content: center;
-	padding: 16px;
-	background: rgba(30, 58, 66, 0.45);
-}
-
-.sheet {
-	width: 100%;
-	max-width: 480px;
-	max-height: calc(100vh - 32px);
-	overflow-y: auto;
-}
-
 .qr-box {
 	align-self: center;
 	width: min(72vw, 260px);

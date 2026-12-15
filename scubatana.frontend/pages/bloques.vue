@@ -8,6 +8,15 @@ const loadError = ref("");
 const actionError = ref("");
 const notice = ref("");
 const unblocking = ref<number | null>(null);
+const router = useRouter();
+
+function goBack(): void {
+	if (window.history.state?.back) {
+		router.back();
+	} else {
+		void navigateTo("/amis");
+	}
+}
 
 async function refresh(): Promise<void> {
 	if (loading.value) {
@@ -51,18 +60,14 @@ onMounted(refresh);
 <template>
 	<div class="page">
 		<div class="topbar">
-			<NuxtLink class="avatar-btn" to="/amis" aria-label="Retour aux amis">
+			<button class="avatar-btn" type="button" aria-label="Retour" @click="goBack">
 				<svg viewBox="0 0 24 24" fill="none" stroke-width="1.8"><path d="M15 5l-7 7 7 7"/></svg>
-			</NuxtLink>
+			</button>
 			<span class="topbar-title">Joueurs bloqués</span>
 			<span class="topbar-spacer"></span>
 		</div>
 		<div class="content">
 			<div class="card stack-tight">
-				<p class="gallery-note">
-					Un joueur bloqué ne peut plus t'ajouter en ami, et il n'en est pas prévenu.
-					Le débloquer ne vous rend pas amis : il faudra une nouvelle invitation.
-				</p>
 				<p v-if="loaded && blocked.length === 0" class="gallery-note">Tu n'as bloqué personne.</p>
 				<div v-for="entry in blocked" :key="entry.id" class="blocked-row">
 					<div>

@@ -25,6 +25,10 @@ export async function stepSensorAvailable(): Promise<boolean> {
 	return (await StepCounter.isAvailable()).available;
 }
 
+export async function stepPermission(): Promise<StepPermissionState> {
+	return (await StepCounter.checkPermissions()).activity;
+}
+
 export async function stepPermissionGranted(askIfNeeded: boolean): Promise<boolean> {
 	const current = (await StepCounter.checkPermissions()).activity;
 

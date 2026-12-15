@@ -388,16 +388,14 @@ FRAGMENT = """<!-- ===================== TOOLBOX : RESULTATS ===================
       <li><strong>Huit réponses, c'est plus que le minimum du cours, mais pas un
         échantillon statistique.</strong> On obtient un ordre de grandeur et un point de
         départ, pas une certitude.</li>
-      <li><strong>L'échantillon est presque entièrement hors du marché pilote.</strong> Une
-        seule réponse vient de Paris, celle d'Ines ; les autres viennent des
-        Alpes-Maritimes, du Cantal et de la Sarthe, alors que le Business Model Canvas vise
-        Paris intra-muros. La réponse parisienne ne montre pas de prime (son plafond est à
-        2 €), mais une réponse ne suffit pas à conclure. À retester sur le territoire visé,
-        ou à rapprocher le territoire pilote de notre terrain réel.</li>
+      <li><strong>L'échantillon est désormais sur le marché pilote.</strong> Depuis que
+        le pilote se fait à Nice, six des huit réponses de la cible viennent du territoire
+        visé, les Alpes-Maritimes, dont quatre de Nice même ; les deux autres viennent du
+        Cantal et de Paris. Le prix reste à confirmer auprès des testeurs du pilote.</li>
       <li><strong>La méthode mesure une intention déclarée.</strong> Entre dire « j'achète
         à 1,99 € » et sortir sa carte, il y a un écart que seul un vrai lancement mesure.</li>
-      <li><strong>Prochaine étape</strong> : reposer les deux questions aux 20 testeurs du
-        campus (action <strong>A6</strong> de la charte, échéance 29/11), cette fois après
+      <li><strong>Prochaine étape</strong> : reposer les deux questions aux cent testeurs
+        du campus (action <strong>A6</strong> de la charte, février 2027), cette fois après
         une semaine d'usage. Un joueur attaché à son compagnon n'a pas la même disposition
         à payer qu'un inconnu. <strong>Si 1,99 € y perd plus d'un testeur sur huit, nous
         passerons à 1,49 €.</strong></li>
@@ -405,8 +403,8 @@ FRAGMENT = """<!-- ===================== TOOLBOX : RESULTATS ===================
   </div>
 
   <div class="foot">
-    <span>Scubanion &middot; équipe Scubatana &middot; expérience utilisateur v2.1</span>
-    <span>R5.01 &middot; 14 octobre 2026</span>
+    <span>Scubanion &middot; équipe Scubatana &middot; expérience utilisateur v2.2</span>
+    <span>R5.01 &middot; 14 décembre 2026</span>
   </div>
 </section>
 """

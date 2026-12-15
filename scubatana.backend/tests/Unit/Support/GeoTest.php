@@ -7,6 +7,13 @@ use PHPUnit\Framework\TestCase;
 
 class GeoTest extends TestCase
 {
+	public function test_it_encodes_a_point_as_a_published_geohash(): void
+	{
+		$this->assertSame('u4pruydqqvj', Geo::geohash(57.64911, 10.40744, 11));
+		$this->assertSame('u4pruy', Geo::geohash(57.64911, 10.40744, 6));
+		$this->assertSame('ezs42', Geo::geohash(42.6, -5.6, 5));
+	}
+
 	public function test_it_measures_the_distance_between_two_points(): void
 	{
 		$this->assertSame(0.0, Geo::distanceInMeters(43.6953, 7.2806, 43.6953, 7.2806));

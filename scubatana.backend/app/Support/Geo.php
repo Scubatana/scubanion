@@ -8,6 +8,8 @@ class Geo
 
 	private const METERS_PER_DEGREE = 111320;
 
+	private const GEOHASH_ALPHABET = '0123456789bcdefghjkmnpqrstuvwxyz';
+
 	public static function distanceInMeters(float $fromLatitude, float $fromLongitude, float $toLatitude, float $toLongitude): float
 	{
 		$latitudeDelta = deg2rad($toLatitude - $fromLatitude);
@@ -64,6 +66,29 @@ class Geo
 			'min_lng' => $longitude - $longitudeSpan,
 			'max_lng' => $longitude + $longitudeSpan,
 		];
+	}
+
+	public static function geohash(float $latitude, float $longitude, int $precision): string
+	{
+		$ranges = [[-180.0, 180.0], [-90.0, 90.0]];
+		$values = [$longitude, $latitude];
+		$hash = '';
+		$index = 0;
+
+		for ($bit = 0; $bit < $precision * 5; $bit++) {
+			$axis = $bit % 2;
+			$middle = ($ranges[$axis][0] + $ranges[$axis][1]) / 2;
+			$upper = $values[$axis] >= $middle;
+			$ranges[$axis][$upper ? 0 : 1] = $middle;
+			$index = ($index << 1) | (int) $upper;
+
+			if ($bit % 5 === 4) {
+				$hash .= self::GEOHASH_ALPHABET[$index];
+				$index = 0;
+			}
+		}
+
+		return $hash;
 	}
 
 	private static function distanceFromOriginToSegment(array $from, array $to): float

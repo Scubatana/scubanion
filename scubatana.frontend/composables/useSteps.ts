@@ -1,7 +1,7 @@
 import { App } from "@capacitor/app";
 import { ApiError } from "~/utils/apiError";
 import { Preferences } from "@capacitor/preferences";
-import { openStepSettings, readRecordedSteps, stepPermissionGranted, stepSensorAvailable, watchSteps } from "~/utils/stepCounter";
+import { readRecordedSteps, stepPermissionGranted, stepSensorAvailable, watchSteps } from "~/utils/stepCounter";
 import { acceptedEntries, applyReading, applyRecorded, emptyLedger, localDay, markSynced, parseLedger, pendingEntries, recordedFrom, resume, suspend, unsyncedSteps, type StepEntry, type StepLedger } from "~/utils/stepLedger";
 import type { Companion, Streak, Today } from "~/utils/types";
 
@@ -213,9 +213,5 @@ export function useSteps() {
 		}
 	}
 
-	async function openSettings(): Promise<void> {
-		await openStepSettings();
-	}
-
-	return { status, displayedSteps, start, sync, settled, halt, reset, discard, openSettings };
+	return { status, displayedSteps, start, sync, settled, halt, reset, discard };
 }

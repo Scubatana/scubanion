@@ -1,5 +1,5 @@
 import { App } from "@capacitor/app";
-import { currentPosition, openLocationSettings, positionAccess } from "~/utils/geolocation";
+import { currentPosition, positionAccess } from "~/utils/geolocation";
 
 const SEND_INTERVAL_MS = 60000;
 
@@ -28,8 +28,6 @@ function clearTimer(): void {
 export function usePosition() {
 	const status = useState<PositionStatus>("position.status", () => "idle");
 	const asked = useState("position.asked", () => false);
-	const promptDismissed = useState("position.prompt-dismissed", () => false);
-	const showPrompt = computed(() => useConsents().consents.value.location && status.value === "denied" && !promptDismissed.value);
 
 	async function send(): Promise<void> {
 		if (useSession().token.value === null || !useConsents().consents.value.location) {
@@ -95,13 +93,5 @@ export function usePosition() {
 		status.value = "idle";
 	}
 
-	function dismissPrompt(): void {
-		promptDismissed.value = true;
-	}
-
-	async function openSettings(): Promise<void> {
-		await openLocationSettings();
-	}
-
-	return { status, showPrompt, start, stop, send, dismissPrompt, openSettings };
+	return { status, start, stop, send };
 }

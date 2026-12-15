@@ -11,6 +11,7 @@ interface QuestsResponse {
 interface ActResponse {
 	status: QuestStatus;
 	quest: PlayerQuest | null;
+	place?: { name: string } | null;
 }
 
 interface ClaimResponse {
@@ -31,6 +32,7 @@ export function useQuests() {
 	const pendingOwner = useState<number | null>("quests-pending-owner", () => null);
 	const flushErrors = useState<Record<number, string>>("quests-flush-errors", () => ({}));
 	const flushNotice = useState<string>("quests-flush-notice", () => "");
+	const validatedPlaces = useState<Record<string, string>>("quests-validated-places", () => ({}));
 
 	function queueKey(): string | null {
 		const playerId = usePlayer().player.value?.id;
@@ -69,6 +71,10 @@ export function useQuests() {
 		const response = await useApi().post<ActResponse>(`/me/quests/${action.questId}/tasks/${action.taskId}`, action.body);
 
 		replace(action.questId, response.quest);
+
+		if (response.place) {
+			validatedPlaces.value = { ...validatedPlaces.value, [`${action.questId}-${action.taskId}`]: response.place.name };
+		}
 
 		return response.status;
 	}
@@ -144,6 +150,10 @@ export function useQuests() {
 		return response.claimed;
 	}
 
+	function validatedPlace(questId: number, taskId: number): string | null {
+		return validatedPlaces.value[`${questId}-${taskId}`] ?? null;
+	}
+
 	function waiting(questId: number, taskId: number): boolean {
 		return isPending(pending.value, questId, taskId);
 	}
@@ -168,6 +178,7 @@ export function useQuests() {
 		pendingOwner.value = null;
 		flushErrors.value = {};
 		flushNotice.value = "";
+		validatedPlaces.value = {};
 	}
 
 	async function discard(): Promise<void> {
@@ -179,5 +190,5 @@ export function useQuests() {
 		}
 	}
 
-	return { quests, pending, flushErrors, flushNotice, load, act, claim, flush, waiting, clearFlushError, reset, discard };
+	return { quests, pending, flushErrors, flushNotice, load, act, claim, flush, waiting, validatedPlace, clearFlushError, reset, discard };
 }

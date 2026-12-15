@@ -29,7 +29,7 @@ class PrivacyAndValidationTest extends TestCase
 		Sanctum::actingAs($yanis);
 		$this->getJson('/api/me')
 			->assertOk()
-			->assertJsonPath('player.privacy', ['share_steps' => false, 'share_streak' => false]);
+			->assertJsonPath('player.privacy', ['share_steps' => true, 'share_streak' => true]);
 
 		$this->putJson('/api/me/privacy', ['share_steps' => true, 'share_streak' => false])
 			->assertOk()

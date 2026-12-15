@@ -61,13 +61,13 @@ describe("PrivacySharingCard", () => {
 		expect(wrapper.find("button[role=\"switch\"]").exists()).toBe(false);
 	});
 
-	it("shows both settings hidden by default when the player has none yet", async () => {
+	it("shows both settings shared by default when the player has none yet", async () => {
 		usePlayer().player.value = player(undefined);
 		const wrapper = await mountSuspended(PrivacySharingCard);
 		const { steps, streak } = switches(wrapper);
 
-		expect(steps.attributes("aria-checked")).toBe("false");
-		expect(streak.attributes("aria-checked")).toBe("false");
+		expect(steps.attributes("aria-checked")).toBe("true");
+		expect(streak.attributes("aria-checked")).toBe("true");
 	});
 
 	it("saves one switch at a time and shows the state confirmed by the server", async () => {

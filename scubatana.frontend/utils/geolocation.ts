@@ -61,6 +61,10 @@ export async function positionAllowed(askIfNeeded: boolean): Promise<boolean> {
 	return (await positionAccess(askIfNeeded)) === "granted";
 }
 
+export async function positionPermission(): Promise<PositionPermission | "unsupported"> {
+	return Capacitor.isNativePlatform() ? (await Position.checkPermissions()).location : "unsupported";
+}
+
 export async function openLocationSettings(): Promise<void> {
 	await Position.openSettings();
 }

@@ -66,6 +66,7 @@ Par exemple `https://scuba.picsou06.fr/b/chateau-01.tmuk40.` suivi des 16 caract
 
 - Les caractères du jeton (lettres, chiffres, `-`, `_` et `.`) passent tels quels dans une adresse, sans encodage.
 - Le tout fait moins de 80 octets, en-têtes compris : la zone 1 de la puce suffit largement.
+- Octets écrits à l'adresse 0 de la mémoire utilisateur (`lib/ndef`) : l'en-tête Type 5 `E1 43 40 01` (lecture libre, écriture annoncée comme interdite, 512 octets déclarés, lecture de plusieurs blocs), le TLV NDEF `03 {longueur}`, un enregistrement URI court `D1 01 {longueur} 55 04` (`04` abrège `https://`), le reste de l'adresse, puis `FE`.
 - Le domaine est un réglage du firmware, comme le Wi-Fi. L'app doit reconnaître celui qu'utilisent les bornes.
 - Le téléphone ne fait que lire : la puce refuse toute écriture en NFC (voir [Protéger la puce NFC](borne-materiel.md#protéger-la-puce-nfc)).
 
@@ -83,8 +84,8 @@ Le téléphone lit le tag dès qu'il entre dans le champ NFC, en quelques millis
 | Moment | Ce que fait la borne |
 | ------ | -------------------- |
 | Au démarrage, dès qu'elle a l'heure (horloge ou NTP) | écrit un premier jeton |
-| Un téléphone arrive (`FIELD_RISING`) | lance l'animation de l'anneau, sans rien écrire |
-| Le téléphone repart (`FIELD_FALLING`) | écrit un nouveau jeton : celui qui vient d'être lu ne servira plus |
+| Un téléphone arrive (champ NFC présent) | réveille l'écran (et lancera l'animation de l'anneau, #88), sans rien écrire |
+| Le téléphone repart (2 s sans champ) | écrit un nouveau jeton, à la seconde suivante au besoin : celui qui vient d'être lu ne servira plus |
 | 5 minutes sans scan | écrit un nouveau jeton, pour que son heure reste proche de celle de la lecture |
 
 Conséquences :
@@ -127,6 +128,10 @@ Publié par l'API dès qu'un passage est enregistré :
 | `rewarded` | premier passage du joueur à cette borne ce jour-là | « Bravo {pseudo} ! +100 XP » |
 | `already_rewarded` | le joueur est déjà passé ce jour-là : le passage est enregistré, sans récompense | « Ton passage du jour est déjà compté, {pseudo}. Reviens demain ! » |
 
+Quand le passage débloque l'accessoire de la borne, le message devient « Bravo {pseudo} ! +100 XP, nouvel accessoire : {nom} » et le message porte en plus `"accessory": { "id": "crown", "label": "Couronne" }`, que le firmware peut ignorer.
+
+Pendant un événement ([api/evenements.md](api/evenements.md)), le format ne change pas : `reward_xp` comprend le bonus et le message nomme l'événement, par exemple « Bravo {pseudo} ! +150 XP, bonus Week-end au parc, nouvel accessoire : Couronne ». Le nom d'un événement fait 40 caractères au plus, mais deux événements et plusieurs accessoires allongent le message, que l'écran coupe sur plusieurs lignes.
+
 `scanned_at` reprend l'heure du jeton : la borne sait ainsi à quel scan correspond la réponse. Un jeton refusé (faux, expiré ou déjà utilisé) ne produit pas d'affichage : seul le téléphone reçoit l'erreur. Si le téléphone envoie le jeton plus tard (hors ligne), l'affichage arrive plus tard aussi ; la borne l'ignore si son `scanned_at` a plus de 10 minutes (le jeton est écrit au plus 5 minutes avant le scan).
 
 ## Connexion au broker
@@ -151,9 +156,9 @@ Le nom du compte de l'API contient un point, qu'un code de borne ne peut pas con
 
 Une borne ne peut donc ni se faire passer pour une autre, ni lire l'affichage d'une autre borne (qui contient le pseudo des joueurs), ni écrire sur son propre écran.
 
-**Où sont les comptes.** L'API écrit les fichiers `passwd` (mots de passe hachés au format de `mosquitto_passwd`) et `acl` (droits) dans `storage/app/mqtt`, que le broker lit dans `/mosquitto/comptes`. En prod, c'est le volume `mqtt_comptes`, partagé entre `backend` et `mosquitto`.
+**Où sont les comptes.** L'API écrit les fichiers `passwd` (mots de passe hachés au format de `mosquitto_passwd`) et `acl` (droits) dans `storage/app/mqtt`, que le broker lit dans `/mosquitto/comptes`. En prod, c'est le volume `mqtt_comptes`, partagé entre `migrate`, `backend` et `mosquitto`.
 
-- Le conteneur `backend` les écrit à chaque démarrage (`php artisan bornes:comptes-mqtt`), avant que le broker ne démarre.
+- Le service `migrate` les écrit à chaque démarrage de la pile (`php artisan bornes:comptes-mqtt`), avant que le broker ne démarre.
 - `php artisan bornes:creer` ajoute aussitôt le compte de la nouvelle borne. Le broker ne relit ses fichiers que sur demande : `docker compose kill -s HUP mosquitto`, sans redémarrage ni coupure.
 
 ## Chiffrement TLS
@@ -201,18 +206,31 @@ Le firmware (`scubatana.borne`) se connecte au broker `MQTT_HOST:MQTT_PORT` de `
 
 - **Session persistante** (`clean session` à faux) et abonnement en QoS 1 à `affichage` : un affichage publié pendant une courte coupure arrive à la reconnexion, et la règle des 10 minutes écarte ceux qui sont trop vieux.
 - **Keep alive de 15 secondes** : le broker publie le testament environ 20 secondes après une coupure franche (borne débranchée, Wi-Fi perdu).
-- **Reconnexion** toutes les 5 secondes tant que le broker ne répond pas. Le jeton continue d'être écrit, mais une tentative vers une adresse injoignable bloque la boucle quelques secondes : à revoir avec la détection du téléphone par la broche GPO.
-- **Écran** : au repos, l'accueil : le logo de l'app qui flotte doucement (±6 px, un aller-retour en 3,6 s), « Pose ton téléphone sur le cercle », et en bas à gauche une pastille verte ou rouge selon la connexion au broker, pour l'équipe. Un affichage reçu reste 8 secondes : fond vert et titre « Bien joué ! » pour `rewarded`, fond orange pour `already_rewarded`, avec le `message` de l'API coupé en lignes. Il est aussi écrit sur le port série.
+- **Reconnexion** : une tentative bloque la boucle, donc elle est bornée à 2 secondes pour la connexion et 5 pour la négociation TLS (par défaut, le client TLS de l'ESP32 attendait 30 s et 120 s : une borne au broker injoignable ne détectait plus les téléphones). Ces limites ne couvrent pas la résolution du nom du broker, faite avant : si le DNS ne répond pas (Wi-Fi connecté mais box sans Internet), elle peut encore bloquer jusqu'à 15 s. Tant que le broker ne répond pas, les tentatives s'espacent (5 s, 10, 20, 40, puis toutes les minutes), et il n'y en a aucune pendant qu'un téléphone est posé.
+- **Tag NFC** : le jeton est écrit en I2C (SDA IO27, SCL IO18) dans la mémoire utilisateur du ST25DV (`0x53`), au démarrage dès que la borne a l'heure, à chaque départ d'un téléphone, et toutes les 5 minutes. Si la puce ne répond pas (absente, ou occupée par un téléphone), la borne réessaie chaque seconde. La puce est protégée contre la réécriture en NFC ([Protéger la puce NFC](borne-materiel.md#protéger-la-puce-nfc)).
+- **Téléphone posé** : la borne lit le bit `FIELD_ON` de la puce toutes les 100 ms ([Détecter le téléphone](borne-materiel.md#nfc--un-tag-dynamique-pas-un-lecteur)). Un téléphone posé réveille l'écran et empêche sa mise au repos ; quand il repart, un nouveau jeton est écrit.
+- **Écran** : l'accueil montre le logo de l'app qui flotte doucement (±6 px, un aller-retour en 3,6 s), « Pose ton téléphone sur le cercle », et en bas à gauche une pastille verte ou rouge selon la connexion au broker, pour l'équipe. Un affichage reçu reste 8 secondes : fond vert et titre « Bien joué ! » pour `rewarded`, fond orange pour `already_rewarded`, avec le `message` de l'API coupé en lignes. Il est aussi écrit sur le port série.
+- **Repos de l'écran** (sobriété, R5.13) : 2 minutes sans passage (et 2 minutes après l'allumage), le rétroéclairage descend à environ 10 % (PWM `ledc` sur IO21) et le logo s'immobilise ; l'accueil reste lisible. Un téléphone posé ou un affichage reçu rallume l'écran à fond.
 
 L'écran est une dalle ST7789 (identifiant `81 81 B3`) pilotée par Adafruit ST7789, sans inversion des couleurs, et le texte passe par U8g2 pour les accents. Ses broches sont dans `src/screen.cpp`. Le logo est une image RGB565 dans `src/logo.h`, générée par `tools/logo.py` depuis `scubatana.frontend/public/img/logo.png`.
 
-Le code testable est dans `lib/messages` (topics, messages JSON, lecture de `scanned_at`) et `lib/text` (coupure du message en lignes), testé par `pio test -e native`.
+Le code testable est dans `lib/messages` (topics, messages JSON, lecture de `scanned_at`), `lib/text` (coupure du message en lignes) et `lib/ndef` (contenu du tag NFC), testé par `pio test -e native`.
+
+### Tester une borne en dev
+
+Le broker de `dev-docker-compose.yml` n'a pas de certificat : il écoute seulement en clair sur 1883, publié sur `127.0.0.1` par défaut. Une borne en Wi-Fi ne peut donc pas le joindre sans ces réglages :
+
+1. Dans le `.env` racine du PC : `MQTT_BIND=0.0.0.0`, puis `docker compose -f dev-docker-compose.yml up -d mosquitto` (le conteneur est recréé avec le nouveau port).
+2. Autoriser le port 1883 en entrée dans le pare-feu du PC, pour le réseau privé seulement.
+3. Dans `include/borne_config.h` : `MQTT_HOST` à l'adresse IP du PC sur le réseau local (`ipconfig` sous Windows, `ip addr` sous Linux), `MQTT_TLS` à `false` et `MQTT_PORT` à `1883`, puis flasher la borne.
+
+Le mot de passe de la borne circule alors en clair : à faire seulement sur un réseau de confiance, et remettre `MQTT_BIND=127.0.0.1` ensuite. Pour tester le TLS lui-même en local, il faut un broker avec un certificat signé par une autorité de test, et `MQTT_CA_CERT` sur la borne (voir [Chiffrement TLS](#chiffrement-tls)).
 
 ## Côté serveur
 
 | Commande | Rôle |
 | -------- | ---- |
-| `php artisan bornes:creer chateau-01 "Borne du Château" --lieu=3` | déclare une borne, rattachée à un lieu, affiche son secret une seule fois et ajoute son compte MQTT |
+| `php artisan bornes:creer chateau-01 "Borne du Château" --lieu=3` | déclare une borne, rattachée à un lieu, affiche son secret une seule fois et ajoute son compte MQTT. `--accessoire=crown` lui donne un accessoire à faire gagner (un accessoire `earnable`) |
 | `php artisan bornes:comptes-mqtt` | réécrit les comptes et les droits du broker (voir [Connexion au broker](#connexion-au-broker)) |
 | `php artisan bornes:ecouter` | écoute les signaux de vie des bornes. Processus permanent : un conteneur ou un service dédié en prod |
 | `php artisan bornes:simuler chateau-01` | joue le rôle de la borne : affiche le jeton qu'elle donnerait au téléphone, puis attend et affiche la réponse publiée sur `affichage` |
