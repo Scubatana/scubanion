@@ -12,6 +12,8 @@
 #include "messages.h"
 #include "ndef.h"
 #include "presence.h"
+#include "ring.h"
+#include "ring_leds.h"
 #include "rtc.h"
 #include "screen.h"
 #include "st25dv.h"
@@ -37,7 +39,7 @@
 
 namespace {
 
-constexpr const char* FIRMWARE_VERSION = "0.6.0";
+constexpr const char* FIRMWARE_VERSION = "0.7.0";
 
 constexpr time_t EARLIEST_VALID_TIME = 1767225600;
 
@@ -125,6 +127,9 @@ constexpr unsigned long FIELD_CHECK_WINDOW_MS = 1000;
 constexpr unsigned long FIELD_IDLE_POLL_MS = 1000;
 
 presence::Detector phone;
+
+// Anneau de LED : respiration au repos, remplissage sous le téléphone, vert ou orange selon la réponse.
+ring::Animator ringAnimator;
 
 unsigned long lastFieldPollAt = 0;
 
@@ -311,7 +316,7 @@ void receiveDisplay(String& topic, String& payload)
 	hasPendingDisplay = true;
 }
 
-// Téléphone arrivé : on réveille l'écran (l'anneau de LED suivra, #88). Reparti : nouveau jeton dans le tag.
+// Téléphone arrivé : on réveille l'écran et l'anneau se remplit. Reparti : nouveau jeton dans le tag.
 void watchPhone()
 {
 	if (gpoPulsed) {
@@ -337,11 +342,13 @@ void watchPhone()
 		Serial.println("Téléphone posé");
 		lastActivityAt = millis();
 		screen::wake();
+		ringAnimator.phoneArrived(millis());
 		break;
 	case presence::Event::Left:
 		Serial.println("Téléphone reparti : nouveau jeton");
 		lastActivityAt = millis();
 		newTokenWanted = true;
+		ringAnimator.phoneLeft();
 		break;
 	case presence::Event::None:
 		break;
@@ -356,6 +363,7 @@ void updateScreen()
 		screen::showDisplay(pendingDisplay);
 		showingDisplay = true;
 		displayShownAt = millis();
+		ringAnimator.showResult(ring::resultFor(pendingDisplay.status), displayShownAt, DISPLAY_DURATION_MS);
 		lastActivityAt = displayShownAt;
 		return;
 	}
@@ -381,6 +389,13 @@ void updateScreen()
 	}
 
 	screen::animate();
+}
+
+// L'anneau suit l'écran : il baisse quand l'écran se met au repos.
+void updateRing()
+{
+	ringAnimator.setResting(screen::isResting());
+	ringLeds::show(ringAnimator.frame(millis()));
 }
 
 void publishOnline()
@@ -451,6 +466,7 @@ void setup()
 	Serial.printf("Borne %s, firmware %s\n", BORNE_CODE, FIRMWARE_VERSION);
 
 	screen::begin();
+	ringLeds::begin();
 	Wire.begin(I2C_SDA_PIN, I2C_SCL_PIN);
 	restoreClock();
 
@@ -492,6 +508,7 @@ void loop()
 	watchPhone();
 	keepMqttConnected();
 	updateScreen();
+	updateRing();
 
 	if (!clockIsSet()) {
 		waitForClock();
