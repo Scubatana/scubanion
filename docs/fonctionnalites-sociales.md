@@ -81,7 +81,7 @@ Le QR d'ami **change toutes les minutes** tant qu'il est affiché. Comme le scan
 Un bouton « Coup de patte » sur la fiche de chaque ami : le compagnon envoie un petit signe d'encouragement.
 
 - Un coup de patte par jour et par ami, vérifié par le serveur.
-- L'ami reçoit une notification (§ 7), et son compagnon gagne un petit bonus d'humeur, plafonné.
+- L'ami reçoit une notification (§ 7).
 - Il peut répondre d'un coup de patte le même jour, ce qui fait avancer leur série (§ 3.6).
 - But : un lien de tous les jours, sans avoir besoin d'écrire.
 - Avec les messages (§ 8), les coups de patte s'afficheront aussi dans la conversation entre les deux amis, à leur place dans l'ordre chronologique (« Lina t'a envoyé un coup de patte »). La table `cheers` garde déjà l'historique ; seule l'API ne renvoie pour l'instant que ceux du jour.

@@ -12,11 +12,6 @@ use Illuminate\Support\Facades\DB;
 
 class CheerService
 {
-	// Chaque coup de patte reçu dans la journée remonte l'humeur du compagnon, dans la limite d'un plafond par jour.
-	public const MOOD_BONUS = 5;
-
-	public const MOOD_BONUS_MAX = 15;
-
 	public const STREAK_MILESTONES = [
 		7 => 'paw_scarf',
 		30 => 'paw_bucket_hat',
@@ -46,13 +41,6 @@ class CheerService
 			'sent' => $cheers->where('user_id', $player->id)->pluck('friend_id')->all(),
 			'received' => $cheers->where('friend_id', $player->id)->pluck('user_id')->all(),
 		];
-	}
-
-	public function moodBonus(User $user, CarbonImmutable $day): int
-	{
-		$received = Cheer::where('friend_id', $user->id)->where('day', $day->toDateString())->count();
-
-		return min(self::MOOD_BONUS_MAX, $received * self::MOOD_BONUS);
 	}
 
 	public function exchangeDaysFor(User $player, ?User $friend = null): array
