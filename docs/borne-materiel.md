@@ -91,6 +91,17 @@ Un anneau de 24 LED WS2812 entoure la zone de scan : il montre où poser le tél
 
 L'anneau est piloté directement par une broche de l'ESP32. Il est alimenté en 5 V **à travers une diode 1N4001** : la tension de l'anneau descend à environ 4,3 V, ce qui lui permet de comprendre le signal en 3,3 V de l'ESP32.
 
+Ce qu'il affiche (`lib/ring` pour les couleurs, testé en natif ; `src/ring_leds.cpp` pour l'envoi, bibliothèque Adafruit NeoPixel, ordre GRB) :
+
+| Moment | Anneau |
+| ------ | ------ |
+| Accueil | bleu doux qui « respire », un cycle en 4 s, sans s'éteindre |
+| Écran au repos (2 minutes sans passage) | veilleuse bleue fixe, nettement plus faible |
+| Téléphone posé | se remplit LED par LED en 1,5 s, puis reste plein tant que le téléphone est là |
+| Réponse du serveur | tout vert (`rewarded`) ou tout orange (`already_rewarded`) pendant les 8 s de l'affichage, puis fondu d'une seconde vers l'accueil |
+
+Chaque image passe par un plafond de courant : le firmware estime le courant de l'anneau (environ 20 mA par couleur allumée à fond, plus 1 mA par LED) et assombrit l'image si elle dépasse 350 mA. Les couleurs choisies restent dessous anneau plein, le plafond ne sert que de garde-fou.
+
 ### Alimentation
 
 Le seul 5 V de la carte sort par son port Serial, qui passe par les pistes de la carte : on n'y branche pas l'anneau, qui peut tirer jusqu'à 1 A à pleine luminosité. Un **chargeur USB à deux ports** alimente la carte d'un côté (câble USB-C fourni) et l'anneau de l'autre, par un **adaptateur USB vers bornier à vis**.
@@ -244,7 +255,7 @@ Le rail + porte le **5 V** : le fil de Vin (3,3 V) ne doit jamais y aller. Sur u
 | Élément | Consommation estimée |
 | ------- | -------------------- |
 | Carte (ESP32 avec Wi-Fi, écran) | 0,3 à 0,5 A |
-| Anneau, luminosité bridée dans le code | 0,2 à 0,4 A |
+| Anneau, luminosité bridée dans le code (plafond de 350 mA estimés) | 0,03 A en veilleuse, 0,35 A au plus |
 | Modules NFC et horloge | quelques mA |
 
 Le tout reste sous 1 A, pour 2,4 A disponibles.

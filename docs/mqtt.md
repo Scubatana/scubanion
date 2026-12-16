@@ -84,7 +84,7 @@ Le téléphone lit le tag dès qu'il entre dans le champ NFC, en quelques millis
 | Moment | Ce que fait la borne |
 | ------ | -------------------- |
 | Au démarrage, dès qu'elle a l'heure (horloge ou NTP) | écrit un premier jeton |
-| Un téléphone arrive (champ NFC présent) | réveille l'écran (et lancera l'animation de l'anneau, #88), sans rien écrire |
+| Un téléphone arrive (champ NFC présent) | réveille l'écran et remplit l'anneau de LED, sans rien écrire |
 | Le téléphone repart (2 s sans champ) | écrit un nouveau jeton, à la seconde suivante au besoin : celui qui vient d'être lu ne servira plus |
 | 5 minutes sans scan | écrit un nouveau jeton, pour que son heure reste proche de celle de la lecture |
 
