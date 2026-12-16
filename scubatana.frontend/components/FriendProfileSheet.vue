@@ -23,7 +23,8 @@ const species = computed(() => (player.value.companion ? friendSpeciesLabel(cata
 const since = computed(() => formatFriendSince(props.friendship.since));
 const unlockedAccessories = computed(() => (catalog.value?.accessories ?? []).filter((accessory) => props.unlocked?.includes(accessory.id)));
 const cheerStreak = computed(() => props.friendship.cheer.streak);
-const sharesEverything = computed(() => player.value.today !== null && player.value.streak !== null);
+// Une tuile masquée n'apporte rien : on n'affiche que ce que l'ami partage.
+const tileCount = computed(() => 1 + (player.value.today ? 1 : 0) + (player.value.streak ? 1 : 0));
 
 const cheerLabel = computed(() => {
 	if (props.cheering) {
@@ -31,7 +32,7 @@ const cheerLabel = computed(() => {
 	}
 
 	if (props.friendship.cheer.sent) {
-		return "Coup de patte envoyé";
+		return "Envoyé, à demain !";
 	}
 
 	return props.friendship.cheer.received ? "Répondre d'un coup de patte" : "Coup de patte";
@@ -71,43 +72,30 @@ onMounted(() => closeButton.value?.focus());
 					<span v-if="since" class="eyebrow">Amis depuis le {{ since }}</span>
 				</div>
 
-				<div class="stat-grid">
+				<div class="stat-grid" :style="{ gridTemplateColumns: `repeat(${tileCount}, 1fr)` }">
 					<div class="stat-tile">
 						<span class="stat-value">{{ player.companion ? player.companion.level : "–" }}</span>
 						<span class="eyebrow">Niveau</span>
 					</div>
-					<div class="stat-tile" :class="{ masked: !player.today }">
-						<template v-if="player.today">
-							<span class="stat-value">{{ formatCount(player.today.steps) }}</span>
-							<span class="eyebrow">pas sur {{ formatCount(player.today.goal) }}</span>
-							<div
-								class="wave-bar thin"
-								:style="{ '--fill': friendGoalFill(player.today) }"
-								role="img"
-								:aria-label="`${formatCount(player.today.steps)} pas sur ${formatCount(player.today.goal)}`"
-							><span></span></div>
-						</template>
-						<template v-else>
-							<span class="stat-value stat-masked" aria-hidden="true">–</span>
-							<span class="eyebrow">Pas masqués</span>
-						</template>
+					<div v-if="player.today" class="stat-tile">
+						<span class="stat-value">{{ formatCount(player.today.steps) }}</span>
+						<span class="eyebrow">pas sur {{ formatCount(player.today.goal) }}</span>
+						<div
+							class="wave-bar thin"
+							:style="{ '--fill': friendGoalFill(player.today) }"
+							role="img"
+							:aria-label="`${formatCount(player.today.steps)} pas sur ${formatCount(player.today.goal)}`"
+						><span></span></div>
 					</div>
-					<div class="stat-tile" :class="{ masked: !player.streak }">
-						<template v-if="player.streak">
-							<span class="stat-value">{{ player.streak.days }}</span>
-							<span class="eyebrow">{{ player.streak.days <= 1 ? "jour d'objectif" : "jours d'objectif" }}</span>
-						</template>
-						<template v-else>
-							<span class="stat-value stat-masked" aria-hidden="true">–</span>
-							<span class="eyebrow">Objectifs masqués</span>
-						</template>
+					<div v-if="player.streak" class="stat-tile">
+						<span class="stat-value">{{ player.streak.days }}</span>
+						<span class="eyebrow">{{ player.streak.days <= 1 ? "jour d'objectif" : "jours d'objectif" }}</span>
 					</div>
 				</div>
-				<p v-if="!sharesEverything" class="gallery-note privacy-note">{{ player.pseudo }} a choisi de ne pas tout partager.</p>
 
 				<p v-if="friendship.cheer.received" class="cheer-received" role="status">
 					<PawIcon />
-					{{ player.pseudo }} t'a envoyé un coup de patte aujourd'hui.
+					{{ player.pseudo }} t'a envoyé un coup de patte
 				</p>
 				<div v-if="unlockedAccessories.length > 0" class="milestone" role="status">
 					<span class="milestone-title">Palier de série atteint !</span>
@@ -120,18 +108,10 @@ onMounted(() => closeButton.value?.focus());
 					</ul>
 					<NuxtLink class="btn btn-ghost milestone-link" to="/compagnon">{{ unlockedAccessories.length > 1 ? "Les porter" : "Le porter" }} sur mon compagnon</NuxtLink>
 				</div>
-				<p class="cheer-streak-info">
-					<template v-if="cheerStreak.days > 0">
-						<StreakFlame :streak="cheerFlame(friendship.cheer)" :label="`Série de coups de patte de ${formatDays(cheerStreak.days)}`" />
-						<span>Série de coups de patte : <b>{{ formatDays(cheerStreak.days) }}</b></span>
-						<span v-if="cheerStreak.record > cheerStreak.days" class="cheer-record">Record : {{ formatDays(cheerStreak.record) }}</span>
-					</template>
-					<template v-else-if="cheerStreak.record > 0">
-						<span>Record de série : <b>{{ formatDays(cheerStreak.record) }}</b>. Un échange aujourd'hui en relance une.</span>
-					</template>
-					<template v-else>
-						<span>Échangez un coup de patte le même jour pour lancer une série.</span>
-					</template>
+				<p v-if="cheerStreak.days > 0" class="cheer-streak-info">
+					<StreakFlame :streak="cheerFlame(friendship.cheer)" :label="`Série de coups de patte de ${formatDays(cheerStreak.days)}`" />
+					<span>Série : <b>{{ formatDays(cheerStreak.days) }}</b></span>
+					<span v-if="cheerStreak.record > cheerStreak.days" class="cheer-record">Record : {{ formatDays(cheerStreak.record) }}</span>
 				</p>
 				<p v-if="cheerError" class="form-error">{{ cheerError }}</p>
 				<button
@@ -141,9 +121,8 @@ onMounted(() => closeButton.value?.focus());
 					@click="emit('cheer')"
 				>
 					<PawIcon />
-					{{ cheerLabel }}
+					<span class="cheer-label">{{ cheerLabel }}</span>
 				</button>
-				<p v-if="friendship.cheer.sent" class="gallery-note cheer-note" role="status">Tu pourras lui en envoyer un autre demain.</p>
 				<button class="btn btn-ghost" type="button" @click="emit('actions')">Plus d'actions</button>
 			</div>
 		</div>
@@ -250,10 +229,6 @@ onMounted(() => closeButton.value?.focus());
 	text-align: center;
 }
 
-.stat-tile.masked {
-	border-style: dashed;
-}
-
 .stat-tile .wave-bar {
 	width: 100%;
 	margin-top: 2px;
@@ -265,16 +240,6 @@ onMounted(() => closeButton.value?.focus());
 	font-weight: 700;
 	line-height: 1;
 	color: var(--ocean-dark);
-}
-
-.stat-masked {
-	color: var(--ocean-light);
-}
-
-.privacy-note {
-	max-width: none;
-	margin-top: -6px;
-	text-align: center;
 }
 
 .cheer-received {
@@ -343,13 +308,6 @@ onMounted(() => closeButton.value?.focus());
 
 .cheer-btn {
 	gap: 8px;
-}
-
-.cheer-note {
-	max-width: none;
-	margin-top: -8px;
-	text-align: center;
-	font-size: 13px;
 }
 
 .showcase-list {
