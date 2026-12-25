@@ -14,7 +14,7 @@ Le compagnon est recalculé à chaque ouverture de l'accueil (`GET /api/me`), à
 
 | Valeur | Règle |
 | ------ | ----- |
-| XP | 1 XP pour 10 pas, plus 50 XP de bonus chaque jour où l'objectif est atteint, plus l'XP des récompenses de quête déjà récupérées (`user_rewards`) et de chaque passage récompensé à une borne (`passages.reward_xp`, bonus des [événements](#événements) compris). |
+| XP | 1 XP pour 10 pas, plus 50 XP de bonus chaque jour où l'objectif est atteint, plus l'XP des récompenses de quête déjà récupérées (`user_rewards`), de chaque passage récompensé à une borne (`passages.reward_xp`, bonus des [événements](#événements) compris) et de chaque rencontre (`encounters.reward_xp`). |
 | Niveau | Passer du niveau N au niveau N + 1 demande N × 1 000 XP : 1 000 XP pour le niveau 2, 2 000 de plus pour le niveau 3, etc. L'API renvoie l'XP gagnée dans le niveau en cours (`xp`) et celle qu'il faut pour passer au suivant (`xp_for_next_level`). |
 | Humeur (0 à 100) | La part de l'objectif atteinte aujourd'hui ou hier, la meilleure des deux. Elle tombe à 0 après deux jours sans marcher, et remonte dès la première balade. |
 | Santé (0 à 100) | La part moyenne de l'objectif atteinte sur les 7 jours précédant aujourd'hui. Elle reflète la régularité et bouge lentement. |
@@ -89,7 +89,7 @@ Le code est dans `app/Services/PassageService.php`, les tests dans `tests/Featur
 
 ## Rencontres
 
-Une rencontre, c'est deux joueurs qui se sont vus en vrai. Elle fait avancer les tâches `meet` des deux joueurs. Le Bluetooth n'est pas utilisé ([fonctionnalites-sociales.md](fonctionnalites-sociales.md) § 11) ; une rencontre se prouve de deux façons :
+Une rencontre, c'est deux joueurs qui se sont vus en vrai. Elle rapporte 50 XP à chacun (`ENCOUNTER_REWARD_XP`) et fait avancer leurs tâches `meet`. Le Bluetooth n'est pas utilisé ([fonctionnalites-sociales.md](fonctionnalites-sociales.md) § 11) ; une rencontre se prouve de deux façons :
 
 1. **QR de rencontre** : l'un affiche son QR (depuis une tâche `meet`, bouton « Valider une rencontre »), l'autre le scanne. Comme une capture du QR peut s'envoyer par message, le serveur recoupe les positions :
    - chaque joueur doit avoir une position de moins de 10 minutes : celle envoyée avec le scan, sinon la dernière reçue. L'app envoie la sienne dès l'ouverture de la feuille, pour que l'autre puisse la recouper ;
@@ -98,11 +98,15 @@ Une rencontre, c'est deux joueurs qui se sont vus en vrai. Elle fait avancer les
 2. **Passage à la même borne** à moins de 10 minutes d'écart : le serveur crée la rencontre tout seul en recevant le second passage. C'est l'heure du scan qui compte, pas celle de l'envoi : un passage hors ligne envoyé plus tard rencontre bien les joueurs passés au même moment. Une erreur dans la rencontre n'empêche jamais le passage.
 
 Règles communes :
-- une seule rencontre par paire et par jour ;
+- une seule rencontre par paire et par jour, donc un seul bonus : se scanner plusieurs fois ne rapporte rien de plus ;
+- à une borne, le bonus s'ajoute à l'XP du passage : 100 XP pour le passage, plus 50 XP par joueur rencontré ;
+- l'XP donnée est gardée dans la rencontre : changer le bonus plus tard ne modifie pas les rencontres passées, et celles d'avant le bonus valent 0 XP ;
 - un joueur bloqué pour triche ne rencontre personne, et rien ne le lui dit ;
 - deux joueurs dont l'un a bloqué l'autre ne se rencontrent pas, et rien ne le leur dit ;
 - le QR de rencontre est distinct du QR d'ami : l'un ne rend pas amis, l'autre ne prouve pas une rencontre ;
-- seule une zone approximative est gardée (geohash de 6 caractères, environ 1,2 km sur 0,6 km), effacée au bout de 30 jours. La rencontre elle-même reste, car elle compte pour les tâches `meet`.
+- seule une zone approximative est gardée (geohash de 6 caractères, environ 1,2 km sur 0,6 km), effacée au bout de 30 jours. La rencontre elle-même reste, car elle compte pour les tâches `meet` et pour l'XP.
+
+**Limite connue.** Supprimer un compte efface ses rencontres (RGPD) : l'XP qu'elles avaient donnée à l'autre joueur disparaît aussi, soit 50 XP par rencontre.
 
 ## Événements
 

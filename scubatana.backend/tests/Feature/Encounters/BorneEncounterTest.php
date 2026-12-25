@@ -3,6 +3,7 @@
 namespace Tests\Feature\Encounters;
 
 use App\Models\Block;
+use App\Models\Companion;
 use App\Models\Encounter;
 use App\Models\Passage;
 use App\Models\Place;
@@ -10,6 +11,7 @@ use App\Models\QuestBan;
 use App\Models\Terminal;
 use App\Models\User;
 use App\Services\EncounterService;
+use App\Services\QuestEngine;
 use App\Services\TerminalDisplay;
 use App\Services\TerminalTokenService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -61,6 +63,17 @@ class BorneEncounterTest extends TestCase
 		$this->assertTrue(Encounter::between($this->lea, $this->noe)->exists());
 	}
 
+	public function test_meeting_at_a_terminal_adds_the_encounter_bonus_to_the_passage_reward(): void
+	{
+		Companion::factory()->for($this->lea)->create();
+		Companion::factory()->for($this->noe)->create();
+
+		$this->pass($this->noe, '2026-12-08 14:52:00')->assertOk()->assertJsonPath('companion.xp', 100);
+		$this->pass($this->lea)->assertOk()->assertJsonPath('reward_xp', 100)->assertJsonPath('companion.xp', 100 + 50);
+
+		$this->assertSame(100 + 50, $this->noe->companion()->sole()->xp);
+	}
+
 	public function test_two_passages_more_than_ten_minutes_apart_are_not_an_encounter(): void
 	{
 		$this->pass($this->noe, '2026-12-08 14:49:00')->assertOk();
@@ -104,6 +117,21 @@ class BorneEncounterTest extends TestCase
 		$this->pass($this->lea)->assertOk();
 
 		$this->assertSame(0, Encounter::count());
+	}
+
+	public function test_a_failing_refresh_never_stops_the_other_encounters(): void
+	{
+		Exceptions::fake();
+		$this->mock(QuestEngine::class)->shouldReceive('refreshPlayer')->andThrow(new RuntimeException('panne'));
+		Companion::factory()->for($this->lea)->create();
+		$mia = User::factory()->create(['pseudo' => 'Mia']);
+
+		$this->pass($this->noe, '2026-12-08 14:52:00')->assertOk();
+		$this->pass($mia, '2026-12-08 14:55:00')->assertOk();
+		$this->pass($this->lea)->assertOk()->assertJsonPath('companion.xp', 100 + 50 + 50);
+
+		$this->assertSame(2, Encounter::involving($this->lea)->count());
+		Exceptions::assertReported(RuntimeException::class);
 	}
 
 	public function test_a_failing_encounter_never_fails_the_passage(): void

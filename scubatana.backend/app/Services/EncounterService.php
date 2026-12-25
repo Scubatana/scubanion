@@ -11,6 +11,7 @@ use App\Support\Geo;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use Throwable;
 
 class EncounterService
 {
@@ -24,6 +25,7 @@ class EncounterService
 		private FriendQrService $qr,
 		private PositionService $positions,
 		private QuestEngine $quests,
+		private CompanionProgressService $progress,
 	) {}
 
 	public function issueQr(User $player): array
@@ -64,6 +66,7 @@ class EncounterService
 			'player' => ['pseudo' => $other->pseudo],
 			'met_at' => $encounter->met_at->toIso8601String(),
 			'new' => $new,
+			'reward_xp' => $new ? $encounter->reward_xp : 0,
 		];
 	}
 
@@ -121,16 +124,27 @@ class EncounterService
 				'other_user_id' => $other->id,
 				'met_at' => $metAt,
 				'zone' => $zone,
+				'reward_xp' => config('encounters.reward_xp'),
 				'validated_at' => now(),
 			]), true];
 		});
 
 		if ($result[1]) {
-			$this->quests->refreshPlayer($player);
-			$this->quests->refreshPlayer($other);
+			$this->refresh($player);
+			$this->refresh($other);
 		}
 
 		return $result;
+	}
+
+	private function refresh(User $player): void
+	{
+		try {
+			$this->progress->refresh($player);
+			$this->quests->refreshPlayer($player);
+		} catch (Throwable $error) {
+			report($error);
+		}
 	}
 
 	private function recentPosition(User $player): ?UserPosition
