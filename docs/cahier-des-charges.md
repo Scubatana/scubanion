@@ -2,7 +2,7 @@
 
 - **Projet** : Scubanion · **Équipe** : Scubatana · Projet BUT3-IoT (IUT)
 - **Membres** : BANDIERAS Thomas · DALMASSO Evan · KARROUCHI Hamza · LESUEUR Shaleena
-- **Version** : 0.15 du 15/12/2026
+- **Version** : 0.16 du 25/12/2026
 - **Sources** : cours R5.07, programme de R5.04, consignes de R5.01, notes de l'équipe, README et maquettes du dépôt
 
 Ce document résume le projet et les règles à respecter. C'est notre référence commune et notre liste de suivi : on coche au fil de l'avancement, et chaque décision met le document à jour (par PR, comme le code). Les éléments marqués *proposition* sont à valider en équipe.
@@ -327,8 +327,8 @@ Programme : systèmes IoT et cyber-physiques (CPS) · supports de communication 
 | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
 | Systèmes cyber-physiques                       | La borne : un geste physique (approcher son téléphone de la borne, en NFC) déclenche un effet dans le jeu. Le podomètre du téléphone mesure l'activité réelle.              |
 | Supports de communication                       | NFC (joueur ↔ borne), Wi-Fi (borne ↔ serveur), HTTPS (app ↔ API) |
-| Standards et protocoles                         | MQTT (borne ↔ serveur) ; Kafka et oneM2M à évaluer (D5)                                                                     |
-| Frameworks de développement et de déploiement | À compléter avec le cours (côté borne : framework Arduino ou ESP-IDF)                                                      |
+| Standards et protocoles                         | MQTT (borne ↔ serveur), tag NFC Forum Type 5 avec un enregistrement NDEF URI (borne → téléphone) ; Kafka et oneM2M écartés en v1 (D5) |
+| Frameworks de développement et de déploiement | Framework Arduino sur l'ESP32, compilé avec PlatformIO, logique testée sur le PC (`pio test -e native`). Choix expliqués dans [r504-justifications.md § 3](r504-justifications.md#3-le-firmware-de-la-borne) |
 
 - [x] Chaque protocole ou standard utilisé est justifié dans la documentation ([r504-justifications.md](r504-justifications.md)).
 - [x] Si un outil vu en cours n'est pas retenu, la raison est écrite ([r504-justifications.md § 2 — Décision D5](r504-justifications.md#2-d%C3%A9cision-d5--pourquoi-apache-kafka-et-onem2m-ne-sont-pas-retenus-en-v1)).
@@ -503,6 +503,7 @@ En place : Nuxt 4 + Capacitor (Android, plugin BLE), Laravel 13, MariaDB 11.4, n
 | Version | Date       | Changements                                                                                                               |
 | ------- | ---------- | ------------------------------------------------------------------------------------------------------------------------- |
 | 0.1     | 24/09/2026 | Première version : résumé du projet, règles des matières, exigences, décisions, planning, risques, état du dépôt |
+| 0.16    | 25/12/2026 | § 6.3 : frameworks de la borne renseignés (Arduino et PlatformIO, partie 3 de [r504-justifications.md](r504-justifications.md)), standards complétés avec le tag NFC Type 5 et NDEF, D5 notée comme tranchée |
 | 0.15    | 15/12/2026 | Suivi synchronisé avec `develop` : APP-05 et BOR-09 cochés (17 *Must* sur 18 ; reste BOR-02, à valider sur la borne). Bluetooth retiré : case RGPD du consentement cochée, mentions du BLE harmonisées (§ 1, § 4, § 6.3, APP-06, APP-08). D7 actée (SonarCloud, #103). D8 rouverte : miroir GitHub → GitLab supprimé le 07/12 (#102), risque correspondant marqué survenu au § 10 |
 | 0.14    | 14/12/2026 | Modèle économique aligné sur la soutenance de management et d'économie : Nice comme marché pilote (cible, O3, exemple de collab, BOR-07), rétention visée à 10 % (K6), trajectoire de 25 à 70 lieux (K7), chiffrage au § 6.4. Version de l'en-tête remise à jour. Charte (v4.0), Business Model Canvas (v3), marketing mix (v1.2), expérience utilisateur (v2.2) et personas B2B alignés de même |
 | 0.13    | 17/11/2026 | Relevé des indicateurs du 17/11 (K1 à 83 %, une PR pour chacune des 3 *Must* restantes ; miroir GitLab pas encore synchronisé ; K4 hors cible pour Evan). Case RGPD du consentement retirable précisée : localisation et activité en place, Bluetooth à retirer de l'APK avant de la cocher. État de l'app et de la borne mis à jour au § 4 avec les PR en relecture |
