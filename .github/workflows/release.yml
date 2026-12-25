@@ -25,8 +25,9 @@ jobs:
     # Lancé à la main depuis une autre branche, il taguerait (et ferait déployer) du code non relu.
     if: github.ref_name == 'master' || github.ref_name == 'main'
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
 
@@ -50,7 +51,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if gh workflow view miroir-gitlab.yml > /dev/null 2>&1; then
+          if [ -f .github/workflows/miroir-gitlab.yml ]; then
             gh workflow run miroir-gitlab.yml --ref "$GITHUB_REF_NAME"
           else
             echo "::notice::Pas de workflow miroir-gitlab.yml : le tag n'est pas copié automatiquement sur GitLab."
