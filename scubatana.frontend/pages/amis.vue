@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { readableMessage } from "~/utils/apiError";
-import { FRIEND_SEARCH_FROM, cheerFlame, filterFriends, friendGoalFill, friendRowLabel, sortFriendsBySteps } from "~/utils/friends";
+import { FRIEND_SEARCH_FROM, cheerFlame, filterFriends, friendGoalFill, friendRowLabel, sortFriendsBySteps, stepsPodium, type Friendship } from "~/utils/friends";
 import { formatCount } from "~/utils/labels";
 import { PULL_THRESHOLD } from "~/utils/pullToRefresh";
 
@@ -8,6 +8,7 @@ type PlayerActionsTarget = { linkId: number; playerId: number; pseudo: string; i
 
 const { friends, received, sent, loaded, load, accept, cheer, remove } = useFriends();
 const { block } = useSafety();
+const { player, companion, today, load: loadPlayer } = usePlayer();
 const { ensureLoaded } = useCatalog();
 const loading = ref(false);
 const loadError = ref("");
@@ -82,6 +83,15 @@ async function closeQr(): Promise<void> {
 }
 
 const rankedFriends = computed(() => sortFriendsBySteps(friends.value));
+// Jour des pas des amis, donné par le serveur : null si aucun ami ne partage ses pas.
+const friendsDay = computed(() => friends.value.find((friendship) => friendship.player.today !== null)?.player.today?.date ?? null);
+const podium = computed(() => {
+	// App restée ouverte après minuit : on ne compare jamais les pas de la veille à ceux du jour.
+	const sameDay = friendsDay.value === null || today.value?.date === friendsDay.value;
+	const me = player.value && today.value && sameDay ? { friendshipId: null, pseudo: player.value.pseudo, steps: today.value.steps, companion: companion.value } : null;
+
+	return stepsPodium(friends.value, me);
+});
 const showSearch = computed(() => friends.value.length >= FRIEND_SEARCH_FROM);
 const shownFriends = computed(() => (showSearch.value ? filterFriends(rankedFriends.value, search.value) : rankedFriends.value));
 // Par identifiant : la fiche suit les rechargements de la liste, et se ferme si l'ami n'y est plus.
@@ -90,6 +100,21 @@ const profileFriendship = computed(() => friends.value.find((friendship) => frie
 watch(profileFriendship, (friendship) => {
 	if (friendship === null) {
 		profileId.value = null;
+	}
+});
+
+async function reload(): Promise<void> {
+	await load();
+
+	if (today.value && friendsDay.value !== null && today.value.date < friendsDay.value) {
+		await loadPlayer().catch(() => undefined);
+	}
+}
+
+// Le joueur vient de passer au lendemain : les pas et les coups de patte de la liste datent encore de la veille.
+watch(() => today.value?.date, (day, previous) => {
+	if (day && previous && previous < day && friendsDay.value !== day) {
+		load().catch(() => undefined);
 	}
 });
 
@@ -102,7 +127,7 @@ async function refresh(): Promise<void> {
 	loadError.value = "";
 
 	try {
-		await Promise.all([ensureLoaded().catch(() => undefined), load()]);
+		await Promise.all([ensureLoaded().catch(() => undefined), reload()]);
 	} catch (error) {
 		loadError.value = readableMessage(error);
 	} finally {
@@ -198,6 +223,41 @@ async function cheerFromProfile(): Promise<void> {
 	}
 }
 
+function cheerButtonLabel(friendship: Friendship): string {
+	if (friendship.cheer.sent) {
+		return `Coup de patte déjà envoyé à ${friendship.player.pseudo} aujourd'hui`;
+	}
+
+	return `Envoyer un coup de patte à ${friendship.player.pseudo}`;
+}
+
+// Le coup de patte part directement de la liste. Si un palier de série est atteint, la fiche s'ouvre pour le fêter.
+async function cheerFromList(friendship: Friendship): Promise<void> {
+	if (busy.value !== null || friendship.cheer.sent) {
+		return;
+	}
+
+	busy.value = `cheer-${friendship.id}`;
+	clearMessages();
+
+	try {
+		const won = await cheer(friendship.id);
+
+		notice.value = `Coup de patte envoyé à ${friendship.player.pseudo}`;
+
+		if (won.length > 0) {
+			cheerError.value = "";
+			unlocked.value = won;
+			profileId.value = friendship.id;
+		}
+	} catch (error) {
+		actionError.value = readableMessage(error);
+		load().catch(() => undefined);
+	} finally {
+		busy.value = null;
+	}
+}
+
 function actionsFromProfile(): void {
 	const friendship = profileFriendship.value;
 
@@ -259,7 +319,7 @@ const { offset: pullOffset, refreshing: pulling } = usePullToRefresh(content, as
 	clearMessages();
 
 	try {
-		await load();
+		await reload();
 	} catch (error) {
 		actionError.value = readableMessage(error);
 	}
@@ -342,6 +402,8 @@ onMounted(refresh);
 				</div>
 			</div>
 
+			<FriendsPodium v-if="loaded && podium" :podium="podium" :busy="busy !== null" @open="openProfile" />
+
 			<div v-if="loaded" class="card list-card">
 				<div class="row-between list-head">
 					<span class="section-title">Mes amis</span>
@@ -388,16 +450,23 @@ onMounted(refresh);
 								<span class="name-row">
 									<span class="name">{{ friendship.player.pseudo }}</span>
 									<StreakFlame v-if="friendship.cheer.streak.days > 0" :streak="cheerFlame(friendship.cheer)" />
-									<PawIcon v-if="friendship.cheer.received && !friendship.cheer.sent" class="cheer-waiting" />
 								</span>
 								<span v-if="friendship.player.companion" class="sub">
 									{{ friendship.player.companion.name }} · Niv. {{ friendship.player.companion.level }}
 								</span>
 							</span>
 							<span v-if="friendship.player.today" class="meta">{{ formatCount(friendship.player.today.steps) }} pas</span>
-							<svg v-else class="meta-masked" viewBox="0 0 24 24" fill="none" stroke-width="1.8" aria-hidden="true">
-								<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>
-							</svg>
+						</button>
+						<button
+							class="cheer-quick"
+							:class="{ waiting: friendship.cheer.received && !friendship.cheer.sent, sent: friendship.cheer.sent }"
+							type="button"
+							:aria-label="cheerButtonLabel(friendship)"
+							:disabled="busy !== null || friendship.cheer.sent"
+							@click="cheerFromList(friendship)"
+						>
+							<svg v-if="friendship.cheer.sent" class="cheer-done" viewBox="0 0 24 24" fill="none" stroke-width="2.4" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+							<PawIcon v-else />
 						</button>
 						<button
 							class="more-btn"
@@ -670,17 +739,51 @@ onMounted(refresh);
 	transform: translateX(-50%);
 }
 
-.name-row .cheer-waiting {
-	width: 16px;
-	height: 16px;
+/* Coup de patte en un geste depuis la liste. */
+.cheer-quick {
+	flex: 0 0 auto;
+	width: 40px;
+	height: 40px;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	border: 1.5px solid var(--coral);
+	border-radius: 50%;
+	background: var(--white);
 	color: var(--coral);
+	cursor: pointer;
 }
 
-.meta-masked {
-	flex: 0 0 auto;
-	width: 16px;
-	height: 16px;
-	stroke: var(--ocean-light);
+.cheer-quick .paw-icon {
+	width: 20px;
+	height: 20px;
+}
+
+/* L'ami a envoyé le sien : le bouton se remplit pour inviter à répondre. */
+.cheer-quick.waiting {
+	background: var(--coral);
+	color: var(--white);
+}
+
+.cheer-quick.sent {
+	border-color: var(--mist);
+	color: var(--ocean-light);
+	cursor: default;
+}
+
+.cheer-quick:disabled:not(.sent) {
+	opacity: 0.5;
+	cursor: default;
+}
+
+.cheer-quick:active:not(:disabled) {
+	transform: scale(0.92);
+}
+
+.cheer-done {
+	width: 18px;
+	height: 18px;
+	stroke: currentColor;
 }
 
 .friend-search {

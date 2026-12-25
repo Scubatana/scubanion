@@ -84,7 +84,7 @@ Le téléphone lit le tag dès qu'il entre dans le champ NFC, en quelques millis
 | Moment | Ce que fait la borne |
 | ------ | -------------------- |
 | Au démarrage, dès qu'elle a l'heure (horloge ou NTP) | écrit un premier jeton |
-| Un téléphone arrive (champ NFC présent) | réveille l'écran (et lancera l'animation de l'anneau, #88), sans rien écrire |
+| Un téléphone arrive (champ NFC présent) | réveille l'écran et remplit l'anneau de LED, sans rien écrire |
 | Le téléphone repart (2 s sans champ) | écrit un nouveau jeton, à la seconde suivante au besoin : celui qui vient d'être lu ne servira plus |
 | 5 minutes sans scan | écrit un nouveau jeton, pour que son heure reste proche de celle de la lecture |
 
@@ -208,7 +208,7 @@ Le firmware (`scubatana.borne`) se connecte au broker `MQTT_HOST:MQTT_PORT` de `
 - **Keep alive de 15 secondes** : le broker publie le testament environ 20 secondes après une coupure franche (borne débranchée, Wi-Fi perdu).
 - **Reconnexion** : une tentative bloque la boucle, donc elle est bornée à 2 secondes pour la connexion et 5 pour la négociation TLS (par défaut, le client TLS de l'ESP32 attendait 30 s et 120 s : une borne au broker injoignable ne détectait plus les téléphones). Ces limites ne couvrent pas la résolution du nom du broker, faite avant : si le DNS ne répond pas (Wi-Fi connecté mais box sans Internet), elle peut encore bloquer jusqu'à 15 s. Tant que le broker ne répond pas, les tentatives s'espacent (5 s, 10, 20, 40, puis toutes les minutes), et il n'y en a aucune pendant qu'un téléphone est posé.
 - **Tag NFC** : le jeton est écrit en I2C (SDA IO27, SCL IO18) dans la mémoire utilisateur du ST25DV (`0x53`), au démarrage dès que la borne a l'heure, à chaque départ d'un téléphone, et toutes les 5 minutes. Si la puce ne répond pas (absente, ou occupée par un téléphone), la borne réessaie chaque seconde. La puce est protégée contre la réécriture en NFC ([Protéger la puce NFC](borne-materiel.md#protéger-la-puce-nfc)).
-- **Téléphone posé** : la borne lit le bit `FIELD_ON` de la puce toutes les 100 ms ([Détecter le téléphone](borne-materiel.md#nfc--un-tag-dynamique-pas-un-lecteur)). Un téléphone posé réveille l'écran et empêche sa mise au repos ; quand il repart, un nouveau jeton est écrit.
+- **Téléphone posé** : la broche GPO de la puce réveille la borne, qui suit ensuite le bit `FIELD_ON` toutes les 100 ms ([Détecter le téléphone](borne-materiel.md#nfc--un-tag-dynamique-pas-un-lecteur)). Un téléphone posé réveille l'écran et empêche sa mise au repos ; quand il repart, un nouveau jeton est écrit.
 - **Écran** : l'accueil montre le logo de l'app qui flotte doucement (±6 px, un aller-retour en 3,6 s), « Pose ton téléphone sur le cercle », et en bas à gauche une pastille verte ou rouge selon la connexion au broker, pour l'équipe. Un affichage reçu reste 8 secondes : fond vert et titre « Bien joué ! » pour `rewarded`, fond orange pour `already_rewarded`, avec le `message` de l'API coupé en lignes. Il est aussi écrit sur le port série.
 - **Repos de l'écran** (sobriété, R5.13) : 2 minutes sans passage (et 2 minutes après l'allumage), le rétroéclairage descend à environ 10 % (PWM `ledc` sur IO21) et le logo s'immobilise ; l'accueil reste lisible. Un téléphone posé ou un affichage reçu rallume l'écran à fond.
 

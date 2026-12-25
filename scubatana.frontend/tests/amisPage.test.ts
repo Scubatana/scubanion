@@ -87,6 +87,85 @@ describe("page Amis", () => {
 		mounted = null;
 	});
 
+	it("shows the day's podium with the player once at least two people walked", async () => {
+		let wrapper = await mountPage();
+
+		expect(wrapper.find(".podium-card").exists()).toBe(false);
+
+		mounted?.unmount();
+		usePlayer().player.value = { id: 7, email: "lea@example.com", pseudo: "Lea", birth_date: "2004-05-12", gender: null, ambition: "fitness", profile_completed: true, stats: { total_steps: 0, quests_done: 0, friends_count: 1 } };
+		usePlayer().today.value = { date: "2026-11-14", steps: 6000, goal: 5000 };
+		wrapper = await mountPage();
+
+		expect(wrapper.findAll(".place-name").map((name) => name.text())).toEqual(["Toi", "Yanis"]);
+
+		await wrapper.get(".rank-2 button.place-btn").trigger("click");
+		await flushPromises();
+
+		expect(wrapper.get("#friend-profile-title").text()).toBe("Yanis");
+	});
+
+	describe("when the app stayed open overnight", () => {
+		const lea = { id: 7, email: "lea@example.com", pseudo: "Lea", birth_date: "2004-05-12", gender: null, ambition: "fitness" as const, profile_completed: true, stats: { total_steps: 0, quests_done: 0, friends_count: 1 } };
+		const zoe = { ...view.friends[0]!, id: 13, player: { ...view.friends[0]!.player, id: 4, pseudo: "Zoe", today: { date: "2026-11-14", steps: 3000, goal: 5000 } } };
+
+		beforeEach(() => {
+			usePlayer().player.value = lea;
+			usePlayer().today.value = { date: "2026-11-13", steps: 9000, goal: 5000 };
+		});
+
+		function answerMe(me: { status: number; data: unknown }): void {
+			httpRequest.mockImplementation(async (_method: string, url: string) => {
+				if (url.endsWith("/me")) {
+					return me;
+				}
+
+				return { status: 200, data: url.endsWith("/companion/catalog") ? { categories: [], species: [], colors: [], accessories: [] } : { ...view, friends: [...view.friends, zoe] } };
+			});
+		}
+
+		it("replaces the player's steps of the day before with those of the day", async () => {
+			answerMe({ status: 200, data: { player: lea, companion: null, today: { date: "2026-11-14", steps: 3500, goal: 5000 }, streak: null } });
+			const wrapper = await mountPage();
+
+			expect(wrapper.get(".rank-1 .place-name").text()).toBe("Yanis");
+			expect(wrapper.get(".rank-2 .place-name").text()).toBe("Toi");
+		});
+
+		it("leaves the player out of the podium rather than counting the day before", async () => {
+			answerMe({ status: 500, data: {} });
+			const wrapper = await mountPage();
+
+			expect(wrapper.findAll(".place-name").map((name) => name.text()).sort()).toEqual(["Yanis", "Zoe"]);
+		});
+
+		it("reloads the friends once the player's steps move on to the next day", async () => {
+			answerMe({ status: 500, data: {} });
+			await mountPage();
+			const friendLoads = () => httpRequest.mock.calls.filter(([, url]) => String(url).endsWith("/me/friends")).length;
+			const before = friendLoads();
+
+			usePlayer().today.value = { date: "2026-11-15", steps: 10, goal: 5000 };
+			await flushPromises();
+
+			expect(friendLoads()).toBe(before + 1);
+		});
+
+		it("lets the player cheer again the next day even when no friend shares their steps", async () => {
+			const hidden = (sent: boolean) => ({ ...view, friends: [{ ...view.friends[0]!, cheer: { sent, received: false, streak: { days: 0, record: 0 } }, player: { ...view.friends[0]!.player, today: null } }] });
+			answer(hidden(true));
+			const wrapper = await mountPage();
+
+			expect(wrapper.get("button.cheer-quick").attributes("aria-label")).toContain("déjà envoyé");
+
+			answer(hidden(false));
+			usePlayer().today.value = { date: "2026-11-14", steps: 0, goal: 5000 };
+			await flushPromises();
+
+			expect(wrapper.get("button.cheer-quick").attributes("aria-label")).toBe("Envoyer un coup de patte à Yanis");
+		});
+	});
+
 	it("opens a friend's profile from the list, and reloads the list to show fresh steps", async () => {
 		const wrapper = await mountPage();
 		const loadsBefore = httpRequest.mock.calls.filter(([, url]) => String(url).endsWith("/me/friends")).length;
@@ -130,13 +209,13 @@ describe("page Amis", () => {
 		expect(wrapper.find("[aria-labelledby=\"add-friend-title\"]").exists()).toBe(true);
 	});
 
-	it("shows a lock instead of steps for a friend who hides them", async () => {
+	it("shows nothing in place of the steps of a friend who hides them", async () => {
 		const hidden = { ...view.friends[0], player: { ...view.friends[0].player, today: null } };
 		answer({ ...view, friends: [hidden] });
 		const wrapper = await mountPage();
 
-		expect(wrapper.find(".meta-masked").exists()).toBe(true);
 		expect(wrapper.find(".meta").exists()).toBe(false);
+		expect(wrapper.find(".goal-bar").exists()).toBe(false);
 	});
 
 	it("offers a search from enough friends, and filters by pseudo", async () => {
@@ -194,9 +273,35 @@ describe("page Amis", () => {
 		const cheerCall = httpRequest.mock.calls.find(([method, url]) => method === "POST" && String(url).endsWith("/me/friends/12/cheer"));
 
 		expect(cheerCall).toBeDefined();
-		expect(wrapper.get("button.cheer-btn").text()).toBe("Coup de patte envoyé");
-		expect(wrapper.get(".cheer-note").text()).toBe("Tu pourras lui en envoyer un autre demain.");
+		expect(wrapper.get("button.cheer-btn").text()).toBe("Envoyé, à demain !");
 		expect(wrapper.find(".toast").exists()).toBe(false);
+	});
+
+	it("sends a cheer straight from the list", async () => {
+		const wrapper = await mountPage();
+		const quick = wrapper.get("button.cheer-quick");
+
+		expect(quick.attributes("aria-label")).toBe("Envoyer un coup de patte à Yanis");
+
+		answer({ ...view, friends: [{ ...view.friends[0], cheer: { sent: true, received: false, streak: { days: 0, record: 0 } } }] });
+		await quick.trigger("click");
+		await flushPromises();
+
+		expect(httpRequest.mock.calls.some(([method, url]) => method === "POST" && String(url).endsWith("/me/friends/12/cheer"))).toBe(true);
+		expect(wrapper.get(".toast").text()).toBe("Coup de patte envoyé à Yanis");
+		expect(wrapper.get("button.cheer-quick").attributes("disabled")).toBeDefined();
+		expect(wrapper.get("button.cheer-quick").classes()).toContain("sent");
+		expect(wrapper.find("[aria-labelledby=\"friend-profile-title\"]").exists()).toBe(false);
+	});
+
+	it("opens the profile to celebrate a milestone reached from the list", async () => {
+		const wrapper = await mountPage();
+
+		answer({ ...view, friends: [{ ...view.friends[0], cheer: { sent: true, received: true, streak: { days: 7, record: 7 } } }], unlocked: ["paw_scarf"] });
+		await wrapper.get("button.cheer-quick").trigger("click");
+		await flushPromises();
+
+		expect(wrapper.get(".milestone").text()).toContain("Foulard de l'amitié");
 	});
 
 	it("reloads the list when the cheer was already sent from another phone", async () => {
@@ -218,15 +323,15 @@ describe("page Amis", () => {
 		await flushPromises();
 
 		expect(wrapper.get(".form-error").text()).toBe("Tu as déjà envoyé un coup de patte à Yanis aujourd'hui.");
-		expect(wrapper.get("button.cheer-btn").text()).toBe("Coup de patte envoyé");
+		expect(wrapper.get("button.cheer-btn").text()).toBe("Envoyé, à demain !");
 		expect(wrapper.get("button.cheer-btn").attributes("disabled")).toBeDefined();
 	});
 
-	it("marks a friend who cheered the player in the list", async () => {
+	it("fills the cheer button of a friend who cheered the player, to invite an answer", async () => {
 		answer({ ...view, friends: [{ ...view.friends[0], cheer: { sent: false, received: true, streak: { days: 0, record: 0 } } }] });
 		const wrapper = await mountPage();
 
-		expect(wrapper.find(".cheer-waiting").exists()).toBe(true);
+		expect(wrapper.get("button.cheer-quick").classes()).toContain("waiting");
 	});
 
 	it("shows the flame of the cheer streak next to the friend, lit once both cheered today", async () => {
@@ -242,7 +347,7 @@ describe("page Amis", () => {
 		const wrapper = await mountPage();
 
 		expect(wrapper.get(".name-row .streak").classes()).not.toContain("active");
-		expect(wrapper.find(".cheer-waiting").exists()).toBe(true);
+		expect(wrapper.get("button.cheer-quick").classes()).toContain("waiting");
 	});
 
 	it("shows no flame without a cheer streak, even when the friend shares their steps streak", async () => {

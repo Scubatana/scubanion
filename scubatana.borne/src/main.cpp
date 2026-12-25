@@ -12,8 +12,12 @@
 #include "messages.h"
 #include "ndef.h"
 #include "presence.h"
+#include "ring.h"
+#include "ring_leds.h"
 #include "rtc.h"
 #include "screen.h"
+#include "st25dv.h"
+#include "st25dv_bus.h"
 #include "tag_field.h"
 #include "tag_lock.h"
 #include "token.h"
@@ -35,7 +39,7 @@
 
 namespace {
 
-constexpr const char* FIRMWARE_VERSION = "0.5.0";
+constexpr const char* FIRMWARE_VERSION = "0.7.0";
 
 constexpr time_t EARLIEST_VALID_TIME = 1767225600;
 
@@ -49,11 +53,9 @@ constexpr int I2C_SDA_PIN = 27;
 
 constexpr int I2C_SCL_PIN = 18;
 
-// Mémoire utilisateur du ST25DV, adressée sur deux octets.
-constexpr uint8_t TAG_USER_MEMORY = 0x53;
-
-// La puce programme 4 octets en 5 ms environ : un jeton d'environ 70 octets demande moins de 100 ms.
-constexpr unsigned long TAG_WRITE_TIMEOUT_MS = 250;
+// Broche GPO du module NFC, entrée seule de la carte, avec une résistance de tirage de 10 kΩ vers le 3,3 V
+// (voir docs/borne-materiel.md). La puce la tire à 0 un instant quand un champ NFC apparaît ou disparaît.
+constexpr int GPO_PIN = 35;
 
 // Horloge DS3231, sur la même chaîne I2C que la puce NFC.
 constexpr uint8_t RTC_ADDRESS = 0x68;
@@ -112,12 +114,33 @@ bool tagProtectionAttempted = false;
 
 unsigned long lastTagProtectionAt = 0;
 
-// Téléphone posé sur la borne : champ NFC lu toutes les 100 ms (voir src/tag_field.cpp).
+// Téléphone posé sur la borne. Une impulsion sur GPO fait lire le champ NFC aussitôt (voir src/tag_field.cpp),
+// puis toutes les 100 ms tant qu'un téléphone est là : son départ n'est compté qu'après 2 s sans champ.
 constexpr unsigned long FIELD_POLL_MS = 100;
+
+// Juste après une impulsion, la puce peut refuser l'I2C le temps que le téléphone la lise : on insiste
+// à FIELD_POLL_MS pendant cette fenêtre.
+constexpr unsigned long FIELD_CHECK_WINDOW_MS = 1000;
+
+// Sans téléphone, une lecture par seconde suffit comme filet de sécurité : impulsion manquée, ou borne
+// dont la broche GPO n'est pas câblée.
+constexpr unsigned long FIELD_IDLE_POLL_MS = 1000;
 
 presence::Detector phone;
 
+// Anneau de LED : respiration au repos, remplissage sous le téléphone, vert ou orange selon la réponse.
+ring::Animator ringAnimator;
+
 unsigned long lastFieldPollAt = 0;
+
+volatile bool gpoPulsed = false;
+
+unsigned long lastPulseAt = 0;
+
+void IRAM_ATTR onGpoPulse()
+{
+	gpoPulsed = true;
+}
 
 // Dernier passage (téléphone posé ou affichage reçu) : l'écran se met au repos 2 minutes après.
 unsigned long lastActivityAt = 0;
@@ -255,29 +278,7 @@ bool writeTag(const std::vector<uint8_t>& tag)
 		return false;
 	}
 
-	Wire.beginTransmission(TAG_USER_MEMORY);
-	Wire.write(0x00);
-	Wire.write(0x00);
-	Wire.write(tag.data(), tag.size());
-
-	if (Wire.endTransmission() != 0) {
-		return false;
-	}
-
-	// Pendant qu'elle programme sa mémoire, la puce ne répond pas : on attend qu'elle réponde à nouveau.
-	const unsigned long startedAt = millis();
-
-	while (millis() - startedAt < TAG_WRITE_TIMEOUT_MS) {
-		Wire.beginTransmission(TAG_USER_MEMORY);
-
-		if (Wire.endTransmission() == 0) {
-			return true;
-		}
-
-		delay(5);
-	}
-
-	return false;
+	return st25dvBus::write(st25dv::USER_MEMORY, 0x0000, tag.data(), tag.size());
 }
 
 void writeToken()
@@ -315,31 +316,39 @@ void receiveDisplay(String& topic, String& payload)
 	hasPendingDisplay = true;
 }
 
-// Téléphone arrivé : on réveille l'écran (l'anneau de LED suivra, #88). Reparti : nouveau jeton dans le tag.
+// Téléphone arrivé : on réveille l'écran et l'anneau se remplit. Reparti : nouveau jeton dans le tag.
 void watchPhone()
 {
-	if (millis() - lastFieldPollAt < FIELD_POLL_MS) {
+	if (gpoPulsed) {
+		gpoPulsed = false;
+		lastPulseAt = millis();
+	}
+
+	const bool watching = phone.present() || millis() - lastPulseAt < FIELD_CHECK_WINDOW_MS;
+
+	if (millis() - lastFieldPollAt < (watching ? FIELD_POLL_MS : FIELD_IDLE_POLL_MS)) {
 		return;
 	}
 
 	lastFieldPollAt = millis();
 	bool fieldOn = false;
 
-	// Une puce qui ne répond pas (occupée pendant que le téléphone la lit) ne change rien.
-	if (!tagField::read(fieldOn)) {
-		return;
-	}
+	// Une puce qui ne répond pas un instant (occupée pendant que le téléphone la lit) ne change rien ;
+	// une puce qui ne répond plus du tout finit par compter comme un départ.
+	const presence::Event event = tagField::read(fieldOn) ? phone.update(fieldOn, millis()) : phone.noAnswer(millis());
 
-	switch (phone.update(fieldOn, millis())) {
+	switch (event) {
 	case presence::Event::Arrived:
 		Serial.println("Téléphone posé");
 		lastActivityAt = millis();
 		screen::wake();
+		ringAnimator.phoneArrived(millis());
 		break;
 	case presence::Event::Left:
 		Serial.println("Téléphone reparti : nouveau jeton");
 		lastActivityAt = millis();
 		newTokenWanted = true;
+		ringAnimator.phoneLeft();
 		break;
 	case presence::Event::None:
 		break;
@@ -354,6 +363,7 @@ void updateScreen()
 		screen::showDisplay(pendingDisplay);
 		showingDisplay = true;
 		displayShownAt = millis();
+		ringAnimator.showResult(ring::resultFor(pendingDisplay.status), displayShownAt, DISPLAY_DURATION_MS);
 		lastActivityAt = displayShownAt;
 		return;
 	}
@@ -379,6 +389,13 @@ void updateScreen()
 	}
 
 	screen::animate();
+}
+
+// L'anneau suit l'écran : il baisse quand l'écran se met au repos.
+void updateRing()
+{
+	ringAnimator.setResting(screen::isResting());
+	ringLeds::show(ringAnimator.frame(millis()));
 }
 
 void publishOnline()
@@ -449,8 +466,13 @@ void setup()
 	Serial.printf("Borne %s, firmware %s\n", BORNE_CODE, FIRMWARE_VERSION);
 
 	screen::begin();
+	ringLeds::begin();
 	Wire.begin(I2C_SDA_PIN, I2C_SCL_PIN);
 	restoreClock();
+
+	// IO35 n'a pas de résistance de tirage interne : c'est celle de 10 kΩ qui la tient à 1 au repos.
+	pinMode(GPO_PIN, INPUT);
+	attachInterrupt(digitalPinToInterrupt(GPO_PIN), onGpoPulse, FALLING);
 
 	WiFi.mode(WIFI_STA);
 	WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
@@ -486,6 +508,7 @@ void loop()
 	watchPhone();
 	keepMqttConnected();
 	updateScreen();
+	updateRing();
 
 	if (!clockIsSet()) {
 		waitForClock();
