@@ -4,6 +4,7 @@ namespace Tests\Feature\Me;
 
 use App\Models\Activity;
 use App\Models\Companion;
+use App\Models\Encounter;
 use App\Models\User;
 use App\Models\Quest;
 use App\Models\QuestReward;
@@ -78,6 +79,18 @@ class CompanionProgressTest extends TestCase
 		UserReward::create(['user_id' => $user->id, 'user_quest_id' => $userQuest->id, 'quest_reward_id' => $waiting->id, 'xp' => 500, 'earned_at' => now()]);
 
 		$this->getJson('/api/me')->assertJsonPath('companion.level', 2)->assertJsonPath('companion.xp', 300 + 800 - 1000);
+	}
+
+	public function test_the_bonus_of_each_encounter_adds_to_the_xp_on_either_side(): void
+	{
+		$before = User::factory()->create();
+		$user = $this->playerSince('2026-10-01 09:00:00');
+		$after = User::factory()->create();
+		Encounter::factory()->create(['user_id' => $before->id, 'other_user_id' => $user->id, 'reward_xp' => 50]);
+		Encounter::factory()->create(['user_id' => $user->id, 'other_user_id' => $after->id, 'reward_xp' => 30]);
+		Encounter::factory()->create(['user_id' => $before->id, 'other_user_id' => $after->id, 'reward_xp' => 50]);
+
+		$this->getJson('/api/me')->assertJsonPath('companion.xp', 50 + 30);
 	}
 
 	public function test_mood_follows_the_best_of_today_and_yesterday(): void

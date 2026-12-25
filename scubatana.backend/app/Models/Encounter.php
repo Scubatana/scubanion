@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use InvalidArgumentException;
 
-#[Fillable(['user_id', 'other_user_id', 'met_at', 'zone', 'validated_at'])]
+#[Fillable(['user_id', 'other_user_id', 'met_at', 'zone', 'reward_xp', 'validated_at'])]
 class Encounter extends Model
 {
 	use HasFactory;
@@ -36,6 +36,7 @@ class Encounter extends Model
 			'user_id' => 'integer',
 			'other_user_id' => 'integer',
 			'met_at' => 'datetime',
+			'reward_xp' => 'integer',
 			'validated_at' => 'datetime',
 		];
 	}

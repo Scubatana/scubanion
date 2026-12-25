@@ -2,7 +2,7 @@
 
 - **Projet** : Scubanion · **Équipe** : Scubatana · Projet BUT3-IoT (IUT)
 - **Membres** : BANDIERAS Thomas · DALMASSO Evan · KARROUCHI Hamza · LESUEUR Shaleena
-- **Version** : 0.15 du 15/12/2026
+- **Version** : 0.16 du 25/12/2026
 - **Sources** : cours R5.07, programme de R5.04, consignes de R5.01, notes de l'équipe, README et maquettes du dépôt
 
 Ce document résume le projet et les règles à respecter. C'est notre référence commune et notre liste de suivi : on coche au fil de l'avancement, et chaque décision met le document à jour (par PR, comme le code). Les éléments marqués *proposition* sont à valider en équipe.
@@ -23,7 +23,7 @@ Comment ça marche :
 
 1. Le **podomètre du téléphone** compte les pas du joueur, sans matériel supplémentaire : ils font gagner de l'XP à son compagnon.
 2. Des **quêtes géolocalisées** l'envoient vers des lieux réels : parcs, points d'intérêt.
-3. Quand deux joueurs **se rencontrent physiquement** (l'un scanne le QR code de l'autre, ou ils passent à la même borne peu de temps l'un après l'autre), la rencontre est validée et fait avancer leurs quêtes de rencontre.
+3. Quand deux joueurs **se rencontrent physiquement** (l'un scanne le QR code de l'autre, ou ils passent à la même borne peu de temps l'un après l'autre), la rencontre est validée, rapporte un bonus d'XP à chacun et fait avancer leurs quêtes de rencontre.
 4. Des **bornes IoT** (lecteur NFC + écran), installées dans des lieux publics ou chez des partenaires, débloquent skins, récompenses, événements, jeux et énigmes. Exemple de collab : une borne dans un musée niçois qui débloque un accessoire exclusif au lieu.
 
 ## 2. Charte de projet
@@ -208,7 +208,7 @@ flowchart LR
 - [x] **APP-05** · Must : Quêtes : quiz, photos de sortie, nouveaux lieux, rencontres, défi de la semaine. Une action par type de tâche (`answer`, `photo`, `checkin`, `meet`) et des quêtes hebdomadaires (`weekly`) ; photos de sortie (#104) et rencontres (#105).
 - [x] **APP-06** · Must : Consentements explicites (localisation, activité) et suppression du compte (RGPD, § 6.5). Le Bluetooth n'est plus utilisé.
 - [x] **APP-07** · Should : Amis : liste, invitation par code, activité des amis.
-- [ ] **APP-08** · Should : Rencontres : deux joueurs qui se croisent gagnent un bonus. Rencontre validée par QR code ou par passage à la même borne (#105), sans BLE ; elle fait avancer les quêtes de rencontre. Reste à décider si cela suffit comme « bonus ».
+- [x] **APP-08** · Should : Rencontres : deux joueurs qui se croisent gagnent un bonus. Rencontre validée par QR code ou par passage à la même borne (#105), sans BLE ; elle rapporte 50 XP à chacun, une fois par jour et par paire, et fait avancer les quêtes de rencontre.
 - [x] **APP-09** · Should : Carte : lieux, bornes et quêtes à proximité, recherche.
 - [ ] **APP-10** · Could : Équipes : marcher ensemble fait grandir les deux compagnons plus vite.
 - [ ] **APP-11** · Could : Chat entre amis et en équipe.
@@ -503,6 +503,7 @@ En place : Nuxt 4 + Capacitor (Android, plugin BLE), Laravel 13, MariaDB 11.4, n
 | Version | Date       | Changements                                                                                                               |
 | ------- | ---------- | ------------------------------------------------------------------------------------------------------------------------- |
 | 0.1     | 24/09/2026 | Première version : résumé du projet, règles des matières, exigences, décisions, planning, risques, état du dépôt |
+| 0.16    | 25/12/2026 | APP-08 coché : une rencontre validée rapporte 50 XP à chacun des deux joueurs, une fois par jour et par paire |
 | 0.15    | 15/12/2026 | Suivi synchronisé avec `develop` : APP-05 et BOR-09 cochés (17 *Must* sur 18 ; reste BOR-02, à valider sur la borne). Bluetooth retiré : case RGPD du consentement cochée, mentions du BLE harmonisées (§ 1, § 4, § 6.3, APP-06, APP-08). D7 actée (SonarCloud, #103). D8 rouverte : miroir GitHub → GitLab supprimé le 07/12 (#102), risque correspondant marqué survenu au § 10 |
 | 0.14    | 14/12/2026 | Modèle économique aligné sur la soutenance de management et d'économie : Nice comme marché pilote (cible, O3, exemple de collab, BOR-07), rétention visée à 10 % (K6), trajectoire de 25 à 70 lieux (K7), chiffrage au § 6.4. Version de l'en-tête remise à jour. Charte (v4.0), Business Model Canvas (v3), marketing mix (v1.2), expérience utilisateur (v2.2) et personas B2B alignés de même |
 | 0.13    | 17/11/2026 | Relevé des indicateurs du 17/11 (K1 à 83 %, une PR pour chacune des 3 *Must* restantes ; miroir GitLab pas encore synchronisé ; K4 hors cible pour Evan). Case RGPD du consentement retirable précisée : localisation et activité en place, Bluetooth à retirer de l'APK avant de la cocher. État de l'app et de la borne mis à jour au § 4 avec les PR en relecture |

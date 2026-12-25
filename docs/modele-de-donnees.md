@@ -102,6 +102,8 @@ Les types, les textes, les conditions, les lieux et les bornes sont des **donné
 
 Pour respecter la minimisation du RGPD, aucune coordonnée brute n'est gardée : `zone` contient un geohash de précision 6 (`Geo::geohash()`), soit une case d'environ 1,2 km sur 0,6 km : le milieu des deux positions pour un QR, le lieu de la borne pour un passage. Cette zone est effacée au bout de 30 jours par la commande quotidienne `rencontres:oublier-zones` ; la ligne reste, car les tâches `meet` comptent les rencontres. `validated_at` est renseigné une fois la rencontre recoupée côté serveur.
 
+`reward_xp` garde l'XP donnée à chacun des deux joueurs (0 pour les rencontres d'avant le bonus).
+
 ## Pour plus tard
 
 Photos, import automatique des arrêts de bus et des zones (GTFS, OpenStreetMap), interface admin pour créer les quêtes, rôle admin en base, table des sponsors, consentements. Restent aussi à modéliser : partenaires, équipes et messages.

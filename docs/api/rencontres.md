@@ -1,6 +1,6 @@
 # Rencontres
 
-Une rencontre, c'est deux joueurs qui se sont vus en vrai. Elle fait avancer les tâches `meet` des quêtes, chez les deux joueurs. Les règles complètes sont dans [les règles du jeu](../regles-du-jeu.md#rencontres). Côté app, deux routes ; la rencontre à la borne, elle, se fait toute seule sur `POST /me/passages` ([bornes.md](bornes.md)).
+Une rencontre, c'est deux joueurs qui se sont vus en vrai. Elle donne 50 XP au compagnon de chacun et fait avancer les tâches `meet` de leurs quêtes. Les règles complètes sont dans [les règles du jeu](../regles-du-jeu.md#rencontres). Côté app, deux routes ; la rencontre à la borne, elle, se fait toute seule sur `POST /me/passages` ([bornes.md](bornes.md)).
 
 ## `GET /me/encounters/qr`
 
@@ -33,8 +33,10 @@ Une capture du QR peut s'envoyer par message : le serveur recoupe donc les posit
 Réponse **201** pour une nouvelle rencontre, **200** si les deux joueurs se sont déjà rencontrés ce jour-là (elle ne compte qu'une fois) :
 
 ```json
-{ "player": { "pseudo": "Lea" }, "met_at": "2026-12-08T15:00:00+01:00", "new": true }
+{ "player": { "pseudo": "Lea" }, "met_at": "2026-12-08T15:00:00+01:00", "new": true, "reward_xp": 50, "companion": { "level": 2, "xp": 70, "...": "..." } }
 ```
+
+`reward_xp` est l'XP que cette rencontre vient de donner à chaque joueur : 0 si elle était déjà comptée. `companion` est le compagnon à jour du joueur qui a scanné, au même format que dans `GET /me` (`null` s'il n'en a pas) ; celui de l'autre joueur est aussi à jour côté serveur.
 
 Erreurs :
 - **409** : profil non rempli ;
