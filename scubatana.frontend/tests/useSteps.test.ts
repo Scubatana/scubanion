@@ -79,6 +79,20 @@ describe("useSteps", () => {
 		await useSession().open("jeton-1", true);
 	});
 
+	// En premier : les écouteurs de l'app ne sont posés qu'une fois, un test précédent les aurait déjà posés.
+	it.each(["without a step sensor", "without the consent"])("moves on to the next day when the player comes back %s", async (reason) => {
+		mocks.available = reason !== "without a step sensor";
+		mocks.storage.set("consents.7", JSON.stringify({ steps: reason !== "without the consent", location: true }));
+		await useSteps().start(true);
+		const day = localDay(new Date());
+		mocks.httpRequest.mockResolvedValue({ status: 200, data: { player: lea, companion: null, today: { date: day, steps: 0, goal: 5000 }, streak: null } });
+
+		mocks.appListeners.resume?.();
+		await vi.waitFor(() => expect(usePlayer().today.value?.date).toBe(day));
+
+		expect(useSteps().status.value).not.toBe("tracking");
+	});
+
 	it("says so when the phone has no step sensor or the permission is refused", async () => {
 		mocks.available = false;
 		await useSteps().start(true);

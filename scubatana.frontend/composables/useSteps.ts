@@ -176,6 +176,13 @@ export function useSteps() {
 			return;
 		}
 
+		// Avant le consentement et le capteur : le retour dans l'app met aussi à jour le jour d'un joueur dont on ne compte pas les pas.
+		if (!appListenersReady) {
+			appListenersReady = true;
+			await App.addListener("pause", () => void sync());
+			await App.addListener("resume", () => void onResume());
+		}
+
 		const allowed = await useConsents().ensureLoaded();
 
 		if (!allowed.steps) {
@@ -186,12 +193,6 @@ export function useSteps() {
 		if (!(await stepSensorAvailable())) {
 			status.value = "unavailable";
 			return;
-		}
-
-		if (!appListenersReady) {
-			appListenersReady = true;
-			await App.addListener("pause", () => void sync());
-			await App.addListener("resume", () => void onResume());
 		}
 
 		if (!(await stepPermissionGranted(askPermission))) {

@@ -150,6 +150,20 @@ describe("page Amis", () => {
 
 			expect(friendLoads()).toBe(before + 1);
 		});
+
+		it("lets the player cheer again the next day even when no friend shares their steps", async () => {
+			const hidden = (sent: boolean) => ({ ...view, friends: [{ ...view.friends[0]!, cheer: { sent, received: false, streak: { days: 0, record: 0 } }, player: { ...view.friends[0]!.player, today: null } }] });
+			answer(hidden(true));
+			const wrapper = await mountPage();
+
+			expect(wrapper.get("button.cheer-quick").attributes("aria-label")).toContain("déjà envoyé");
+
+			answer(hidden(false));
+			usePlayer().today.value = { date: "2026-11-14", steps: 0, goal: 5000 };
+			await flushPromises();
+
+			expect(wrapper.get("button.cheer-quick").attributes("aria-label")).toBe("Envoyer un coup de patte à Yanis");
+		});
 	});
 
 	it("opens a friend's profile from the list, and reloads the list to show fresh steps", async () => {

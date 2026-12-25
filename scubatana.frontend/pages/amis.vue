@@ -111,9 +111,9 @@ async function reload(): Promise<void> {
 	}
 }
 
-// Les pas du joueur viennent de passer au lendemain : ceux des amis datent encore de la veille.
-watch(() => today.value?.date, (day) => {
-	if (day && friendsDay.value !== null && friendsDay.value < day) {
+// Le joueur vient de passer au lendemain : les pas et les coups de patte de la liste datent encore de la veille.
+watch(() => today.value?.date, (day, previous) => {
+	if (day && previous && previous < day && friendsDay.value !== day) {
 		load().catch(() => undefined);
 	}
 });
