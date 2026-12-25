@@ -105,6 +105,53 @@ describe("page Amis", () => {
 		expect(wrapper.get("#friend-profile-title").text()).toBe("Yanis");
 	});
 
+	describe("when the app stayed open overnight", () => {
+		const lea = { id: 7, email: "lea@example.com", pseudo: "Lea", birth_date: "2004-05-12", gender: null, ambition: "fitness" as const, profile_completed: true, stats: { total_steps: 0, quests_done: 0, friends_count: 1 } };
+		const zoe = { ...view.friends[0]!, id: 13, player: { ...view.friends[0]!.player, id: 4, pseudo: "Zoe", today: { date: "2026-11-14", steps: 3000, goal: 5000 } } };
+
+		beforeEach(() => {
+			usePlayer().player.value = lea;
+			usePlayer().today.value = { date: "2026-11-13", steps: 9000, goal: 5000 };
+		});
+
+		function answerMe(me: { status: number; data: unknown }): void {
+			httpRequest.mockImplementation(async (_method: string, url: string) => {
+				if (url.endsWith("/me")) {
+					return me;
+				}
+
+				return { status: 200, data: url.endsWith("/companion/catalog") ? { categories: [], species: [], colors: [], accessories: [] } : { ...view, friends: [...view.friends, zoe] } };
+			});
+		}
+
+		it("replaces the player's steps of the day before with those of the day", async () => {
+			answerMe({ status: 200, data: { player: lea, companion: null, today: { date: "2026-11-14", steps: 3500, goal: 5000 }, streak: null } });
+			const wrapper = await mountPage();
+
+			expect(wrapper.get(".rank-1 .place-name").text()).toBe("Yanis");
+			expect(wrapper.get(".rank-2 .place-name").text()).toBe("Toi");
+		});
+
+		it("leaves the player out of the podium rather than counting the day before", async () => {
+			answerMe({ status: 500, data: {} });
+			const wrapper = await mountPage();
+
+			expect(wrapper.findAll(".place-name").map((name) => name.text()).sort()).toEqual(["Yanis", "Zoe"]);
+		});
+
+		it("reloads the friends once the player's steps move on to the next day", async () => {
+			answerMe({ status: 500, data: {} });
+			await mountPage();
+			const friendLoads = () => httpRequest.mock.calls.filter(([, url]) => String(url).endsWith("/me/friends")).length;
+			const before = friendLoads();
+
+			usePlayer().today.value = { date: "2026-11-15", steps: 10, goal: 5000 };
+			await flushPromises();
+
+			expect(friendLoads()).toBe(before + 1);
+		});
+	});
+
 	it("opens a friend's profile from the list, and reloads the list to show fresh steps", async () => {
 		const wrapper = await mountPage();
 		const loadsBefore = httpRequest.mock.calls.filter(([, url]) => String(url).endsWith("/me/friends")).length;

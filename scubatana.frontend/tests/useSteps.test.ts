@@ -1,5 +1,6 @@
 import { mockNuxtImport } from "@nuxt/test-utils/runtime";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { localDay } from "~/utils/stepLedger";
 
 const { navigateTo } = vi.hoisted(() => ({ navigateTo: vi.fn() }));
 
@@ -107,6 +108,24 @@ describe("useSteps", () => {
 		await settle();
 
 		expect(useSteps().status.value).toBe("tracking");
+	});
+
+	it("drops the steps of the day before when the player comes back the next day without walking", async () => {
+		await useSteps().start(true);
+		const day = localDay(new Date());
+		usePlayer().today.value = { date: "2026-10-13", steps: 9000, goal: 5000 };
+		mocks.httpRequest.mockResolvedValue({ status: 200, data: { player: lea, companion: null, today: { date: day, steps: 0, goal: 5000 }, streak: { days: 0, active: false } } });
+
+		mocks.appListeners.resume();
+		await vi.waitFor(() => expect(usePlayer().today.value?.date).toBe(day));
+
+		expect(useSteps().displayedSteps.value).toBe(0);
+
+		mocks.httpRequest.mockClear();
+		mocks.appListeners.resume();
+		await settle();
+
+		expect(mocks.httpRequest).not.toHaveBeenCalled();
 	});
 
 	it("shows steps the moment they are walked and sends the total with the identifier of the phone", async () => {

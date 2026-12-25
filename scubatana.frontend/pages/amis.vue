@@ -8,7 +8,7 @@ type PlayerActionsTarget = { linkId: number; playerId: number; pseudo: string; i
 
 const { friends, received, sent, loaded, load, accept, cheer, remove } = useFriends();
 const { block } = useSafety();
-const { player, companion, today } = usePlayer();
+const { player, companion, today, load: loadPlayer } = usePlayer();
 const { ensureLoaded } = useCatalog();
 const loading = ref(false);
 const loadError = ref("");
@@ -83,8 +83,12 @@ async function closeQr(): Promise<void> {
 }
 
 const rankedFriends = computed(() => sortFriendsBySteps(friends.value));
+// Jour des pas des amis, donné par le serveur : null si aucun ami ne partage ses pas.
+const friendsDay = computed(() => friends.value.find((friendship) => friendship.player.today !== null)?.player.today?.date ?? null);
 const podium = computed(() => {
-	const me = player.value && today.value ? { friendshipId: null, pseudo: player.value.pseudo, steps: today.value.steps, companion: companion.value } : null;
+	// App restée ouverte après minuit : on ne compare jamais les pas de la veille à ceux du jour.
+	const sameDay = friendsDay.value === null || today.value?.date === friendsDay.value;
+	const me = player.value && today.value && sameDay ? { friendshipId: null, pseudo: player.value.pseudo, steps: today.value.steps, companion: companion.value } : null;
 
 	return stepsPodium(friends.value, me);
 });
@@ -99,6 +103,21 @@ watch(profileFriendship, (friendship) => {
 	}
 });
 
+async function reload(): Promise<void> {
+	await load();
+
+	if (today.value && friendsDay.value !== null && today.value.date < friendsDay.value) {
+		await loadPlayer().catch(() => undefined);
+	}
+}
+
+// Les pas du joueur viennent de passer au lendemain : ceux des amis datent encore de la veille.
+watch(() => today.value?.date, (day) => {
+	if (day && friendsDay.value !== null && friendsDay.value < day) {
+		load().catch(() => undefined);
+	}
+});
+
 async function refresh(): Promise<void> {
 	if (loading.value) {
 		return;
@@ -108,7 +127,7 @@ async function refresh(): Promise<void> {
 	loadError.value = "";
 
 	try {
-		await Promise.all([ensureLoaded().catch(() => undefined), load()]);
+		await Promise.all([ensureLoaded().catch(() => undefined), reload()]);
 	} catch (error) {
 		loadError.value = readableMessage(error);
 	} finally {
@@ -300,7 +319,7 @@ const { offset: pullOffset, refreshing: pulling } = usePullToRefresh(content, as
 	clearMessages();
 
 	try {
-		await load();
+		await reload();
 	} catch (error) {
 		actionError.value = readableMessage(error);
 	}
