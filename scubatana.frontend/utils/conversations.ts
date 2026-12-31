@@ -96,3 +96,15 @@ export function formatConversationTime(sentAt: string, now: Date = new Date()): 
 
 	return new Intl.DateTimeFormat("fr-FR", days < 7 ? { weekday: "short" } : { day: "2-digit", month: "2-digit", year: "2-digit" }).format(date);
 }
+
+// Nom de la ligne pour un lecteur d'écran : il remplace son contenu, il en reprend donc l'essentiel.
+export function conversationRowLabel(conversation: Conversation): string {
+	const { unread, player, last } = conversation;
+	const waiting = unread === 0 ? "" : unread === 1 ? ", 1 message non lu" : `, ${unread} messages non lus`;
+
+	return `${player.pseudo}${waiting}. ${conversationPreview(last)}`;
+}
+
+export function unreadBadge(unread: number): string {
+	return unread > 99 ? "99+" : String(unread);
+}
