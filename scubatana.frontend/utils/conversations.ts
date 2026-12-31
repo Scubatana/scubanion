@@ -62,6 +62,10 @@ export function messageLength(text: string): number {
 	return [...text.trim()].length;
 }
 
+export function messageTime(sentAt: string): string {
+	return new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", minute: "2-digit" }).format(new Date(sentAt));
+}
+
 export function conversationPreview(last: ConversationItem | null): string {
 	if (last === null) {
 		return "Dis-lui bonjour !";
@@ -82,12 +86,10 @@ export function formatConversationTime(sentAt: string, now: Date = new Date()): 
 		return "";
 	}
 
-	const midnight = (day: Date) => new Date(day.getFullYear(), day.getMonth(), day.getDate()).getTime();
-	// Arrondi : le jour d'un changement d'heure dure 23 ou 25 heures.
-	const days = Math.round((midnight(now) - midnight(date)) / 86_400_000);
+	const days = daysBetween(date, now);
 
 	if (days <= 0) {
-		return new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", minute: "2-digit" }).format(date);
+		return messageTime(sentAt);
 	}
 
 	if (days === 1) {
@@ -95,6 +97,25 @@ export function formatConversationTime(sentAt: string, now: Date = new Date()): 
 	}
 
 	return new Intl.DateTimeFormat("fr-FR", days < 7 ? { weekday: "short" } : { day: "2-digit", month: "2-digit", year: "2-digit" }).format(date);
+}
+
+// Le jour écrit au-dessus des messages de cette journée.
+export function formatThreadDay(sentAt: string, now: Date = new Date()): string {
+	const date = new Date(sentAt);
+	const days = daysBetween(date, now);
+
+	if (days <= 1) {
+		return days === 1 ? "Hier" : "Aujourd'hui";
+	}
+
+	return new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long", ...(date.getFullYear() === now.getFullYear() ? {} : { year: "numeric" }) }).format(date);
+}
+
+function daysBetween(date: Date, now: Date): number {
+	const midnight = (day: Date) => new Date(day.getFullYear(), day.getMonth(), day.getDate()).getTime();
+
+	// Arrondi : le jour d'un changement d'heure dure 23 ou 25 heures.
+	return Math.round((midnight(now) - midnight(date)) / 86_400_000);
 }
 
 // Nom de la ligne pour un lecteur d'écran : il remplace son contenu, il en reprend donc l'essentiel.

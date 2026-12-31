@@ -1,7 +1,7 @@
 import { mockNuxtImport } from "@nuxt/test-utils/runtime";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { THREAD_REFRESH_MS } from "~/composables/useConversations";
-import { conversationPreview, formatConversationTime, itemKey, lastReceivedId, mergeItems, messageLength, type CheerItem, type ConversationsView, type MessageItem } from "~/utils/conversations";
+import { conversationPreview, formatConversationTime, formatThreadDay, itemKey, lastReceivedId, mergeItems, messageLength, type CheerItem, type ConversationsView, type MessageItem } from "~/utils/conversations";
 
 const { httpRequest, navigateTo, storage } = vi.hoisted(() => ({
 	httpRequest: vi.fn(),
@@ -78,6 +78,17 @@ describe("conversations utils", () => {
 		expect(formatConversationTime(new Date(2026, 11, 28, 12, 0).toISOString(), now)).toBe("lun.");
 		expect(formatConversationTime(new Date(2026, 11, 24, 12, 0).toISOString(), now)).toBe("24/12/26");
 		expect(formatConversationTime("pas une date", now)).toBe("");
+	});
+});
+
+describe("formatThreadDay", () => {
+	it("names today and yesterday, then the full day, with the year when it changes", () => {
+		const now = new Date(2027, 0, 5, 9, 0);
+
+		expect(formatThreadDay(new Date(2027, 0, 5, 0, 1).toISOString(), now)).toBe("Aujourd'hui");
+		expect(formatThreadDay(new Date(2027, 0, 4, 23, 59).toISOString(), now)).toBe("Hier");
+		expect(formatThreadDay(new Date(2027, 0, 2, 12, 0).toISOString(), now)).toBe("samedi 2 janvier");
+		expect(formatThreadDay(new Date(2026, 11, 31, 12, 0).toISOString(), now)).toBe("jeudi 31 décembre 2026");
 	});
 });
 
