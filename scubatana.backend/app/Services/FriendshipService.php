@@ -126,7 +126,8 @@ class FriendshipService
 		return Friendship::involving($player)->accepted()->count();
 	}
 
-	private function friendCard(User $friend): array
+	// Ce qu'on montre toujours d'un ami, quels que soient ses réglages de partage.
+	public function identity(User $friend): array
 	{
 		$companion = $friend->companion;
 
@@ -140,6 +141,13 @@ class FriendshipService
 				'accessories' => $companion->accessories ?? [],
 				'level' => $companion->level,
 			],
+		];
+	}
+
+	private function friendCard(User $friend): array
+	{
+		return [
+			...$this->identity($friend),
 			'today' => $friend->share_steps ? $this->steps->today($friend) : null,
 			'streak' => $friend->share_streak ? $this->steps->streak($friend) : null,
 		];
