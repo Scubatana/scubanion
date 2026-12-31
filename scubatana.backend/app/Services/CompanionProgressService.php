@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Companion;
+use App\Models\Encounter;
 use App\Models\Passage;
 use App\Models\User;
 use Carbon\CarbonImmutable;
@@ -52,7 +53,9 @@ class CompanionProgressService
 	public function rewardXp(User $user): int
 	{
 		return (int) $user->rewards()->whereNotNull('claimed_at')->sum('xp')
-			+ (int) Passage::where('user_id', $user->id)->sum('reward_xp');
+			+ (int) Passage::where('user_id', $user->id)->sum('reward_xp')
+			+ (int) Encounter::where('user_id', $user->id)->sum('user_reward_xp')
+			+ (int) Encounter::where('other_user_id', $user->id)->sum('other_reward_xp');
 	}
 
 	public function levelFor(int $totalXp): array

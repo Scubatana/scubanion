@@ -11,6 +11,7 @@ use App\Support\Geo;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use Throwable;
 
 class EncounterService
 {
@@ -24,6 +25,7 @@ class EncounterService
 		private FriendQrService $qr,
 		private PositionService $positions,
 		private QuestEngine $quests,
+		private CompanionProgressService $progress,
 	) {}
 
 	public function issueQr(User $player): array
@@ -60,10 +62,16 @@ class EncounterService
 
 		[$encounter, $new] = $this->record($scanner, $other, now()->toImmutable(), $this->zone(($mine->latitude + $theirs->latitude) / 2, ($mine->longitude + $theirs->longitude) / 2));
 
+		if ($new) {
+			$this->refresh($scanner);
+			$this->refresh($other);
+		}
+
 		return [
 			'player' => ['pseudo' => $other->pseudo],
 			'met_at' => $encounter->met_at->toIso8601String(),
 			'new' => $new,
+			'reward_xp' => $new ? $encounter->rewardFor($scanner) : 0,
 		];
 	}
 
@@ -88,12 +96,23 @@ class EncounterService
 			->pluck('user')
 			->unique('id');
 
+		$met = false;
+
 		foreach ($others as $other) {
 			if ($other->isBannedFromLocationTasks() || Block::between($player, $other)->exists()) {
 				continue;
 			}
 
-			$this->record($player, $other, $scannedAt, $zone);
+			[, $new] = $this->record($player, $other, $scannedAt, $zone);
+
+			if ($new) {
+				$this->refresh($other);
+				$met = true;
+			}
+		}
+
+		if ($met) {
+			$this->refresh($player);
 		}
 	}
 
@@ -106,7 +125,7 @@ class EncounterService
 
 	private function record(User $player, User $other, CarbonImmutable $metAt, ?string $zone): array
 	{
-		$result = DB::transaction(function () use ($player, $other, $metAt, $zone): array {
+		return DB::transaction(function () use ($player, $other, $metAt, $zone): array {
 			User::whereKey([$player->id, $other->id])->orderBy('id')->lockForUpdate()->get();
 
 			$day = $metAt->setTimezone(config('app.timezone'));
@@ -121,16 +140,28 @@ class EncounterService
 				'other_user_id' => $other->id,
 				'met_at' => $metAt,
 				'zone' => $zone,
+				'user_reward_xp' => $this->bonus($player, $day),
+				'other_reward_xp' => $this->bonus($other, $day),
 				'validated_at' => now(),
 			]), true];
 		});
+	}
 
-		if ($result[1]) {
+	private function bonus(User $player, CarbonImmutable $day): int
+	{
+		$rewarded = Encounter::rewarding($player)->whereBetween('met_at', [$day->startOfDay(), $day->endOfDay()])->count();
+
+		return $rewarded < config('encounters.daily_rewards') ? config('encounters.reward_xp') : 0;
+	}
+
+	private function refresh(User $player): void
+	{
+		try {
+			$this->progress->refresh($player);
 			$this->quests->refreshPlayer($player);
-			$this->quests->refreshPlayer($other);
+		} catch (Throwable $error) {
+			report($error);
 		}
-
-		return $result;
 	}
 
 	private function recentPosition(User $player): ?UserPosition
