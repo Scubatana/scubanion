@@ -134,6 +134,20 @@ class BorneEncounterTest extends TestCase
 		Exceptions::assertReported(RuntimeException::class);
 	}
 
+	public function test_meeting_several_players_at_once_recalculates_each_player_only_once(): void
+	{
+		$mia = User::factory()->create(['pseudo' => 'Mia']);
+		$this->pass($this->noe, '2026-12-08 14:52:00')->assertOk();
+		$this->pass($mia, '2026-12-08 14:55:00')->assertOk();
+		$this->pass($this->lea)->assertOk();
+		Encounter::query()->delete();
+		$this->mock(QuestEngine::class)->shouldReceive('refreshPlayer')->times(3);
+
+		app(EncounterService::class)->meetAtTerminal(Passage::where('user_id', $this->lea->id)->sole());
+
+		$this->assertSame(2, Encounter::involving($this->lea)->count());
+	}
+
 	public function test_a_failing_encounter_never_fails_the_passage(): void
 	{
 		Exceptions::fake();

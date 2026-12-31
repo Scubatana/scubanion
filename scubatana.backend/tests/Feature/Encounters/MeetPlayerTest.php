@@ -228,9 +228,41 @@ class MeetPlayerTest extends TestCase
 
 		$this->meet($this->noeQr(), self::HERE)->assertCreated();
 
-		$this->assertSame(50, Encounter::sole()->reward_xp);
+		$this->assertSame(50, Encounter::sole()->rewardFor($this->lea));
+		$this->assertSame(50, Encounter::sole()->rewardFor($this->noe));
 		$this->assertSame(50, $this->lea->companion()->sole()->xp);
 		$this->assertSame(50, $this->noe->companion()->sole()->xp);
+	}
+
+	public function test_a_player_over_the_daily_limit_gets_no_bonus_but_the_other_player_does(): void
+	{
+		config(['encounters.daily_rewards' => 1]);
+		$mia = User::factory()->create(['pseudo' => 'Mia']);
+		Companion::factory()->for($mia)->create();
+		Encounter::factory()->create(['user_id' => $this->lea->id, 'other_user_id' => $mia->id, 'user_reward_xp' => 50, 'other_reward_xp' => 0]);
+		$this->locate($this->noe, 43.6954, 7.2807);
+
+		$this->meet($this->noeQr(), self::HERE)->assertCreated()->assertJsonPath('new', true)->assertJsonPath('reward_xp', 0);
+
+		$encounter = Encounter::between($this->lea, $this->noe)->sole();
+		$this->assertTrue($encounter->isValidated());
+		$this->assertSame(0, $encounter->rewardFor($this->lea));
+		$this->assertSame(50, $encounter->rewardFor($this->noe));
+		$this->assertSame(50, $this->noe->companion()->sole()->xp);
+	}
+
+	public function test_the_daily_limit_starts_again_the_next_day(): void
+	{
+		config(['encounters.daily_rewards' => 1]);
+		$this->locate($this->noe, 43.6954, 7.2807);
+		$this->meet($this->noeQr(), self::HERE)->assertCreated()->assertJsonPath('reward_xp', 50);
+
+		$this->travelTo('2026-12-09 15:00:00');
+		UserPosition::query()->delete();
+		$this->locate($this->noe, 43.6954, 7.2807);
+
+		$this->meet($this->noeQr(), self::HERE)->assertCreated()->assertJsonPath('reward_xp', 50);
+		$this->assertSame(100, $this->lea->companion()->sole()->xp);
 	}
 
 	public function test_meeting_again_the_same_day_gives_no_other_bonus(): void

@@ -99,14 +99,15 @@ Une rencontre, c'est deux joueurs qui se sont vus en vrai. Elle rapporte 50 XP �
 
 Règles communes :
 - une seule rencontre par paire et par jour, donc un seul bonus : se scanner plusieurs fois ne rapporte rien de plus ;
-- à une borne, le bonus s'ajoute à l'XP du passage : 100 XP pour le passage, plus 50 XP par joueur rencontré ;
+- chaque joueur touche le bonus pour ses 5 premières rencontres du jour (`ENCOUNTER_DAILY_REWARDS`). Les suivantes sont enregistrées et font avancer les tâches `meet`, sans XP. Le compte est propre à chacun : rencontrer un joueur qui a atteint sa limite rapporte quand même le bonus ;
+- à une borne, le bonus s'ajoute à l'XP du passage : 100 XP pour le passage, plus 50 XP par joueur rencontré, dans la limite du jour ;
 - l'XP donnée est gardée dans la rencontre : changer le bonus plus tard ne modifie pas les rencontres passées, et celles d'avant le bonus valent 0 XP ;
 - un joueur bloqué pour triche ne rencontre personne, et rien ne le lui dit ;
 - deux joueurs dont l'un a bloqué l'autre ne se rencontrent pas, et rien ne le leur dit ;
 - le QR de rencontre est distinct du QR d'ami : l'un ne rend pas amis, l'autre ne prouve pas une rencontre ;
 - seule une zone approximative est gardée (geohash de 6 caractères, environ 1,2 km sur 0,6 km), effacée au bout de 30 jours. La rencontre elle-même reste, car elle compte pour les tâches `meet` et pour l'XP.
 
-**Limite connue.** Supprimer un compte efface ses rencontres (RGPD) : l'XP qu'elles avaient donnée à l'autre joueur disparaît aussi, soit 50 XP par rencontre.
+**Limite connue.** Supprimer un compte efface ses rencontres (RGPD) : l'XP qu'elles avaient donnée à l'autre joueur disparaît aussi, soit jusqu'à 50 XP par rencontre.
 
 ## Événements
 

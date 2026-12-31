@@ -102,7 +102,7 @@ Les types, les textes, les conditions, les lieux et les bornes sont des **donné
 
 Pour respecter la minimisation du RGPD, aucune coordonnée brute n'est gardée : `zone` contient un geohash de précision 6 (`Geo::geohash()`), soit une case d'environ 1,2 km sur 0,6 km : le milieu des deux positions pour un QR, le lieu de la borne pour un passage. Cette zone est effacée au bout de 30 jours par la commande quotidienne `rencontres:oublier-zones` ; la ligne reste, car les tâches `meet` comptent les rencontres. `validated_at` est renseigné une fois la rencontre recoupée côté serveur.
 
-`reward_xp` garde l'XP donnée à chacun des deux joueurs (0 pour les rencontres d'avant le bonus).
+`user_reward_xp` et `other_reward_xp` gardent l'XP donnée au joueur de `user_id` et à celui de `other_user_id` : 0 pour les rencontres d'avant le bonus, ou pour un joueur qui avait déjà atteint sa limite du jour.
 
 ## Pour plus tard
 
