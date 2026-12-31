@@ -31,7 +31,7 @@ Ce qui est déjà en place est décrit ailleurs : le contrat de l'API des amis d
 | Raid de borne                                                 | 6  | BOR-05            | Should              | À faire                                           |
 | Notifications                                                 | 7  | APP-12            | Should              | À faire                                           |
 | Fil d'activité réduit, classement facultatif                | 3  | APP-07            | Could               | À faire                                           |
-| Messages entre amis                                          | 8  | APP-11            | Could               | À faire                                           |
+| Messages entre amis                                          | 8  | APP-11            | Could               | Fait (API et écran, [api/messages.md](api/messages.md)). La discussion de squad attend le § 4, la notification attend le § 7 |
 | Parrainage                                                    | 9  | nouvelle exigence | Could               | À faire après le reste                           |
 
 ## 1. Sécurité
@@ -84,7 +84,7 @@ Un bouton « Coup de patte » sur la fiche de chaque ami : le compagnon envoie u
 - L'ami reçoit une notification (§ 7).
 - Il peut répondre d'un coup de patte le même jour, ce qui fait avancer leur série (§ 3.6).
 - But : un lien de tous les jours, sans avoir besoin d'écrire.
-- Avec les messages (§ 8), les coups de patte s'afficheront aussi dans la conversation entre les deux amis, à leur place dans l'ordre chronologique (« Lina t'a envoyé un coup de patte »). La table `cheers` garde déjà l'historique ; seule l'API ne renvoie pour l'instant que ceux du jour.
+- Les coups de patte s'affichent aussi dans la conversation entre les deux amis (§ 8), à leur place dans l'ordre chronologique (« Lina t'a envoyé un coup de patte »).
 
 ### 3.3 Fiche du compagnon d'un ami
 
@@ -318,13 +318,15 @@ Technique : les rappels du compagnon peuvent être des notifications locales, pr
 
 ## 8. Messages entre amis
 
+**État** : fait entre amis, API et écran. Le contrat de l'API est dans [api/messages.md](api/messages.md).
+
 Deux amis peuvent s'écrire en **texte libre**, emojis compris. Priorité Could : le coup de patte et les invitations de squad couvrent déjà une partie du besoin.
 
 - **Entre amis seulement.** Le serveur refuse l'envoi si l'invitation n'est pas acceptée ou si l'un des deux a bloqué l'autre. Un joueur ne lit que ses propres conversations.
 - **Un seul fil par ami.** La conversation montre aussi leurs coups de patte (§ 3.2), mêlés aux messages dans l'ordre où ils ont été envoyés.
-- **Non-lus.** La liste des conversations indique le nombre de messages non lus. Les coups de patte n'y comptent pas, et l'expéditeur ne sait pas si son message a été lu, pour ne pas mettre de pression.
+- **Non-lus.** La liste des conversations indique le nombre de messages non lus, et un point apparaît sur l'onglet Chat. Les coups de patte n'y comptent pas, et l'expéditeur ne sait pas si son message a été lu, pour ne pas mettre de pression.
 - **Conservation.** Les messages sont gardés tant que l'amitié existe. Retirer un ami, le bloquer ou supprimer son compte efface la conversation pour les deux, définitivement, même s'ils redeviennent amis.
-- **Pas encore prévu** : discussion de squad, notification à l'arrivée d'un message (§ 7).
+- **Pas encore fait** : discussion de squad, notification à l'arrivée d'un message (§ 7).
 
 **Garde-fous.** Les joueurs peuvent être mineurs (15 ans minimum) :
 
@@ -361,7 +363,7 @@ Proposition, à affiner au moment du développement. Chaque table est supprimée
 | `achievements`, `user_achievements` | Catalogue des succès (condition, seuil, accessoire éventuel) ; succès débloqués et date |
 | `raids`, `raid_participants`    | Borne, jour, palier, skin ; joueurs passés                                   |
 | `notifications`                   | Ce qui a été envoyé, pour respecter les plafonds                           |
-| `messages`                        | Messages entre amis : l'amitié, l'expéditeur, le texte, la date de lecture  |
+| `messages`                        | Fait. Messages entre amis : l'amitié, l'expéditeur, le texte, la date de lecture  |
 | `referrals`                       | Parrain, filleul, date de validation                                          |
 
 Les jetons des QR codes n'ont pas besoin de table : ils sont signés par le serveur et portent leur date d'expiration. Les défis du jour sont des quêtes `daily` : ils utilisent les tables des quêtes. La table `accessories` gagne une colonne `tradable`.

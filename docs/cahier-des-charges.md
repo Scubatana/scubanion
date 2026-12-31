@@ -211,7 +211,7 @@ flowchart LR
 - [ ] **APP-08** · Should : Rencontres : deux joueurs qui se croisent gagnent un bonus. Rencontre validée par QR code ou par passage à la même borne (#105), sans BLE ; elle fait avancer les quêtes de rencontre. Reste à décider si cela suffit comme « bonus ».
 - [x] **APP-09** · Should : Carte : lieux, bornes et quêtes à proximité, recherche.
 - [ ] **APP-10** · Could : Équipes : marcher ensemble fait grandir les deux compagnons plus vite.
-- [ ] **APP-11** · Could : Chat entre amis et en équipe.
+- [ ] **APP-11** · Could : Chat entre amis et en équipe. Entre amis : fait (messages en texte libre, [api/messages.md](api/messages.md)). En équipe : attend APP-10.
 - [ ] **APP-12** · Could : Notifications (« passe au parc avant 20 h pour une quête bonus »).
 
 ### 5.2 Pas (podomètre du téléphone)
