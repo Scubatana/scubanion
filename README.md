@@ -7,13 +7,13 @@ Projet scolaire (équipe de 4, IUT). Un animal virtuel connecté (type Tamagotch
 - Les pas sont lus par le podomètre du téléphone (capteur de pas Android), sans matériel supplémentaire. Le seul objet connecté est la borne NFC.
 - Le nombre de pas fait gagner de l'XP à l'animal.
 - Des quêtes géolocalisées invitent à se rendre à des points d'intérêt réels.
-- Quand deux utilisateurs se croisent physiquement (détection Bluetooth entre téléphones, recoupée par géolocalisation côté serveur), un bonus est déclenché.
+- Quand deux utilisateurs se croisent physiquement (QR code scanné avec vérification de la position par le serveur, ou passage à la même borne), un bonus est déclenché.
 
 ## Architecture
 
 | Dossier | Rôle | Stack |
 |---|---|---|
-| `scubatana.frontend` | App mobile Android (podomètre du téléphone, détection de proximité BLE) | Nuxt 4 / Vue 3 / TypeScript, empaqueté avec Capacitor |
+| `scubatana.frontend` | App mobile Android (podomètre du téléphone, lecture NFC, rencontres par QR code) | Nuxt 4 / Vue 3 / TypeScript, empaqueté avec Capacitor |
 | `scubatana.backend` | API | PHP 8.4 / Laravel |
 | `scubatana.borne` | Firmware de la borne IoT (jeton NFC, MQTT, écran, LED) | ESP32 / C++, framework Arduino, PlatformIO |
 | `scubatana.mariadb` | Base de données | MariaDB |

@@ -72,14 +72,13 @@ Envoie un coup de patte à un ami ([fonctionnalites-sociales.md](../fonctionnali
 - Paliers de la série de coups de patte (§ 3.6) : à 7, 30 et 100 jours, `paw_scarf`, `paw_bucket_hat` puis `starfish_glasses` sont débloqués pour les deux amis, au coup de patte qui complète l'échange du jour. L'ami qui avait envoyé le sien en premier les reçoit aussi, sans `unlocked` dans sa réponse : il les voit dans `unlocked_accessories` de son compagnon. Un accessoire déjà débloqué n'est jamais redonné.
 
 - Un coup de patte par jour et par ami, heure de Paris : la contrainte unique de la table `cheers` le garantit, même si deux requêtes arrivent en même temps. Les deux amis peuvent s'en envoyer un chacun le même jour.
-- Chaque coup de patte reçu dans la journée ajoute 5 points à l'humeur du compagnon de l'ami, 15 au plus par jour, sans dépasser 100 ([regles-du-jeu.md](../regles-du-jeu.md)).
 - **409** si un coup de patte a déjà été envoyé à cet ami aujourd'hui, ou si le lien n'est qu'une invitation. **404** si le joueur n'est pas concerné.
 - Limite : 30 par minute et par joueur, puis **429**.
-- Pas encore de notification à l'ami : elle viendra avec les notifications (§ 7). L'ami le voit dans l'app, sur sa liste et sur la fiche.
+- Pas encore de notification à l'ami : elle viendra avec les notifications (§ 7). L'ami le voit dans l'app, sur sa liste, sur la fiche et dans leur conversation ([messages.md](messages.md)).
 
 ## `DELETE /me/friends/{id}`
 
-Supprime le lien, quel que soit son état : refuser une invitation reçue, annuler une invitation envoyée, ou retirer un ami. **404** si le joueur n'est pas concerné.
+Supprime le lien, quel que soit son état : refuser une invitation reçue, annuler une invitation envoyée, ou retirer un ami. Retirer un ami efface aussi leur conversation, pour les deux ([messages.md](messages.md)). **404** si le joueur n'est pas concerné.
 
 ## Ajout par QR code
 

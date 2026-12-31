@@ -105,6 +105,56 @@ export function sortFriendsBySteps(friends: Friendship[]): Friendship[] {
 	});
 }
 
+export interface PodiumEntry {
+	// Lien d'amitié, pour ouvrir la fiche ; null pour le joueur lui-même.
+	friendshipId: number | null;
+	pseudo: string;
+	steps: number;
+	companion: FriendCompanion | null;
+}
+
+export interface StepsPodium {
+	top: PodiumEntry[];
+	// Place du joueur quand il n'est pas sur le podium, et pas qu'il lui manque pour y monter.
+	myRank: number | null;
+	stepsToPodium: number;
+}
+
+export const PODIUM_SIZE = 3;
+
+// Classement des pas du jour entre le joueur et ses amis. Les pas masqués et les journées à 0 pas n'y entrent pas.
+export function stepsPodium(friends: Friendship[], me: PodiumEntry | null): StepsPodium | null {
+	const entries: PodiumEntry[] = friends
+		.filter((friendship) => (friendship.player.today?.steps ?? 0) > 0)
+		.map((friendship) => ({
+			friendshipId: friendship.id,
+			pseudo: friendship.player.pseudo,
+			steps: friendship.player.today?.steps ?? 0,
+			companion: friendship.player.companion,
+		}));
+
+	if (me !== null && me.steps > 0) {
+		entries.push(me);
+	}
+
+	if (entries.length < 2) {
+		return null;
+	}
+
+	// À égalité, le joueur passe devant : c'est lui qu'on encourage.
+	entries.sort((first, second) => second.steps - first.steps || Number(first.friendshipId !== null) - Number(second.friendshipId !== null) || first.pseudo.localeCompare(second.pseudo, "fr"));
+
+	const top = entries.slice(0, PODIUM_SIZE);
+	const myIndex = me === null ? -1 : entries.findIndex((entry) => entry.friendshipId === null);
+	const outside = myIndex >= PODIUM_SIZE;
+
+	return {
+		top,
+		myRank: outside ? myIndex + 1 : null,
+		stepsToPodium: outside ? (top[PODIUM_SIZE - 1]?.steps ?? 0) - entries[myIndex]!.steps : 0,
+	};
+}
+
 export function formatFriendSince(since: string): string {
 	const [year, month, day] = since.slice(0, 10).split("-").map(Number);
 

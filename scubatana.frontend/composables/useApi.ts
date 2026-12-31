@@ -27,6 +27,7 @@ export function useApi() {
 			usePhotos().reset();
 			useConsents().reset();
 			useFriends().reset();
+			useConversations().reset();
 			useMap().reset();
 			usePlayer().reset();
 			await session.clear();

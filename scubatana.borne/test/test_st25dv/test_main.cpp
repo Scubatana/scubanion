@@ -68,6 +68,26 @@ void test_the_field_bit_says_whether_a_phone_powers_the_chip()
 	TEST_ASSERT_FALSE(st25dv::fieldOn(0x00));
 }
 
+// MEM_SIZE des trois tailles de ST25DV : 512 blocs de 4 octets pour le 16K (celui de la borne),
+// 128 pour le 04K, 2 048 pour le 64K.
+void test_the_last_area_end_covers_the_whole_memory()
+{
+	TEST_ASSERT_EQUAL_HEX8(0x3F, st25dv::lastAreaEnd({ 0xFF, 0x01, 0x03 }));
+	TEST_ASSERT_EQUAL_HEX8(0x0F, st25dv::lastAreaEnd({ 0x7F, 0x00, 0x03 }));
+	TEST_ASSERT_EQUAL_HEX8(0xFF, st25dv::lastAreaEnd({ 0xFF, 0x07, 0x03 }));
+}
+
+// Réglage d'usine 0x88, lu sur la puce de la borne le 15/12/2026.
+void test_gpo_signals_field_changes_only_with_both_bits()
+{
+	TEST_ASSERT_TRUE(st25dv::fieldChangeSignalled(0x88));
+	TEST_ASSERT_TRUE(st25dv::fieldChangeSignalled(0xFF));
+	TEST_ASSERT_FALSE(st25dv::fieldChangeSignalled(0x08));
+	TEST_ASSERT_FALSE(st25dv::fieldChangeSignalled(0x80));
+	TEST_ASSERT_EQUAL_HEX8(0x88, st25dv::withFieldChangeSignalled(0x00));
+	TEST_ASSERT_EQUAL_HEX8(0xC9, st25dv::withFieldChangeSignalled(0x41));
+}
+
 int main()
 {
 	UNITY_BEGIN();
@@ -79,6 +99,8 @@ int main()
 	RUN_TEST(test_protecting_area_1_keeps_the_other_bits);
 	RUN_TEST(test_lock_and_session_bits);
 	RUN_TEST(test_the_field_bit_says_whether_a_phone_powers_the_chip);
+	RUN_TEST(test_the_last_area_end_covers_the_whole_memory);
+	RUN_TEST(test_gpo_signals_field_changes_only_with_both_bits);
 
 	return UNITY_END();
 }

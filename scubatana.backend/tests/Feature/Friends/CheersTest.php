@@ -132,32 +132,14 @@ class CheersTest extends TestCase
 		$this->assertSame(0, Cheer::count());
 	}
 
-	public function test_received_cheers_lift_the_companion_mood_up_to_a_daily_cap(): void
+	public function test_a_received_cheer_does_not_change_the_companion_mood(): void
 	{
 		Companion::factory()->for($this->yanis)->create();
 		Activity::factory()->for($this->yanis)->create(['day' => '2026-10-13', 'steps' => 2500, 'goal' => 5000]);
-		$friends = User::factory()->count(4)->create(['created_at' => '2026-09-01 09:00:00']);
+
+		$this->cheer($this->lea)->assertOk();
 
 		$this->as($this->yanis)->getJson('/api/me')->assertJsonPath('companion.mood', 50);
-
-		$this->cheer($this->lea)->assertOk();
-		$this->as($this->yanis)->getJson('/api/me')->assertJsonPath('companion.mood', 50 + CheerService::MOOD_BONUS);
-
-		foreach ($friends as $friend) {
-			Cheer::create(['user_id' => $friend->id, 'friend_id' => $this->yanis->id, 'day' => '2026-10-13']);
-		}
-
-		$this->as($this->yanis)->getJson('/api/me')->assertJsonPath('companion.mood', 50 + CheerService::MOOD_BONUS_MAX);
-	}
-
-	public function test_the_mood_bonus_never_goes_past_100(): void
-	{
-		Companion::factory()->for($this->yanis)->create();
-		Activity::factory()->for($this->yanis)->create(['day' => '2026-10-13', 'steps' => 5000, 'goal' => 5000]);
-
-		$this->cheer($this->lea)->assertOk();
-
-		$this->as($this->yanis)->getJson('/api/me')->assertJsonPath('companion.mood', 100);
 	}
 
 	public function test_cheers_are_deleted_with_the_account(): void

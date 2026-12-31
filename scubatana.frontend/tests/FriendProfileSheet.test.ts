@@ -64,14 +64,23 @@ describe("FriendProfileSheet", () => {
 		expect(text).not.toContain("ne pas tout partager");
 	});
 
-	it("says what is hidden when the friend does not share steps and streak", async () => {
+	it("shows only the level when the friend shares neither steps nor streak", async () => {
 		const wrapper = await mount(friendship({ today: null, streak: null }));
 		const text = wrapper.text();
 
-		expect(text).toContain("Pas masqués");
-		expect(text).toContain("Objectifs masqués");
-		expect(text).toContain("Yanis a choisi de ne pas tout partager.");
+		expect(wrapper.findAll(".stat-tile")).toHaveLength(1);
+		expect(wrapper.get(".stat-grid").attributes("style")).toContain("repeat(1, 1fr)");
+		expect(text).not.toContain("masqués");
+		expect(text).not.toContain("ne pas tout partager");
 		expect(wrapper.find(".wave-bar").exists()).toBe(false);
+	});
+
+	it("keeps the tiles the friend shares", async () => {
+		const wrapper = await mount(friendship({ streak: null }));
+
+		expect(wrapper.findAll(".stat-tile")).toHaveLength(2);
+		expect(wrapper.text()).toContain(`pas sur ${formatCount(5000)}`);
+		expect(wrapper.text()).not.toContain("jours d'objectif");
 	});
 
 	it("handles a friend who has no companion yet", async () => {
@@ -112,22 +121,21 @@ describe("FriendProfileSheet", () => {
 
 		const sent = await mount(friendship({}, { sent: true, received: false, streak: { days: 0, record: 0 } }));
 
-		expect(sent.get("button.cheer-btn").text()).toBe("Coup de patte envoyé");
+		expect(sent.get("button.cheer-btn").text()).toBe("Envoyé, à demain !");
 		expect(sent.get("button.cheer-btn").attributes("disabled")).toBeDefined();
-		expect(sent.text()).toContain("Tu pourras lui en envoyer un autre demain.");
 	});
 
 	it("tells the player a friend cheered them and offers to answer", async () => {
 		const wrapper = await mount(friendship({}, { sent: false, received: true, streak: { days: 0, record: 0 } }));
 
-		expect(wrapper.text()).toContain("Yanis t'a envoyé un coup de patte aujourd'hui.");
-		expect(wrapper.get("button.cheer-btn").text()).toBe("Répondre d'un coup de patte");
+		expect(wrapper.get(".cheer-received").text()).toBe("Yanis t'a envoyé un coup de patte");
+		expect(wrapper.get("button.cheer-btn .cheer-label").text()).toBe("Répondre d'un coup de patte");
 	});
 
 	it("shows the sending state and the server's refusal", async () => {
 		const wrapper = await mount(friendship(), { cheering: true, cheerError: "Tu as déjà envoyé un coup de patte à Yanis aujourd'hui." });
 
-		expect(wrapper.get("button.cheer-btn").text()).toBe("Envoi…");
+		expect(wrapper.get("button.cheer-btn .cheer-label").text()).toBe("Envoi…");
 		expect(wrapper.get("button.cheer-btn").attributes("disabled")).toBeDefined();
 		expect(wrapper.text()).toContain("Tu as déjà envoyé un coup de patte à Yanis aujourd'hui.");
 	});
@@ -135,7 +143,7 @@ describe("FriendProfileSheet", () => {
 	it("shows the cheer streak and the record when it is higher", async () => {
 		const wrapper = await mount(friendship({}, { sent: false, received: false, streak: { days: 4, record: 9 } }));
 
-		expect(wrapper.get(".cheer-streak-info").text()).toContain("Série de coups de patte : 4 jours");
+		expect(wrapper.get(".cheer-streak-info").text()).toContain("Série : 4 jours");
 		expect(wrapper.get(".cheer-record").text()).toBe("Record : 9 jours");
 		expect(wrapper.get(".cheer-streak-info .streak").attributes("aria-label")).toBe("Série de coups de patte de 4 jours");
 	});
@@ -143,20 +151,16 @@ describe("FriendProfileSheet", () => {
 	it("hides the record while the streak is the record", async () => {
 		const wrapper = await mount(friendship({}, { sent: false, received: false, streak: { days: 1, record: 1 } }));
 
-		expect(wrapper.get(".cheer-streak-info").text()).toContain("Série de coups de patte : 1 jour");
+		expect(wrapper.get(".cheer-streak-info").text()).toContain("Série : 1 jour");
 		expect(wrapper.find(".cheer-record").exists()).toBe(false);
 	});
 
-	it("keeps only the record once a streak has stopped, without blaming anyone", async () => {
-		const wrapper = await mount(friendship({}, { sent: false, received: false, streak: { days: 0, record: 9 } }));
+	it("shows no streak line without a streak in progress", async () => {
+		const stopped = await mount(friendship({}, { sent: false, received: false, streak: { days: 0, record: 9 } }));
+		const never = await mount(friendship());
 
-		expect(wrapper.get(".cheer-streak-info").text()).toBe("Record de série : 9 jours. Un échange aujourd'hui en relance une.");
-	});
-
-	it("explains how to start a streak", async () => {
-		const wrapper = await mount(friendship());
-
-		expect(wrapper.get(".cheer-streak-info").text()).toBe("Échangez un coup de patte le même jour pour lancer une série.");
+		expect(stopped.find(".cheer-streak-info").exists()).toBe(false);
+		expect(never.find(".cheer-streak-info").exists()).toBe(false);
 	});
 
 	it("celebrates a milestone with the accessories both friends just won", async () => {

@@ -11,7 +11,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use InvalidArgumentException;
 
-#[Fillable(['user_id', 'reported_id', 'reported_pseudo', 'reason', 'comment', 'status'])]
+#[Fillable(['user_id', 'reported_id', 'reported_pseudo', 'reason', 'comment', 'message_body', 'status'])]
 class Report extends Model
 {
 	protected $attributes = [

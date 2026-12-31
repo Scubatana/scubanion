@@ -18,9 +18,9 @@ flowchart LR
   DEV["Poste d'un membre"] -->|"PR vers develop"| GHA["GitHub Actions<br/>Tests API (SQLite, MariaDB), borne, app"]
   GHA -->|"PR develop → master"| REL["Release GitHub<br/>tag vX.Y.Z"]
   REL -->|"miroir"| GL["GitLab IUT<br/>.gitlab-ci.yml"]
-  GL --> T["1. test<br/>PHPUnit + pcov, Vitest + LCOV"]
+  GL --> T["1. test<br/>PHPUnit + pcov, Vitest + LCOV<br/>firmware (pio test) + JUnit"]
   T --> Q["2. quality<br/>SonarQube"]
-  Q --> B["3. build<br/>dépendances, site Nuxt, APK signé"]
+  Q --> B["3. build<br/>dépendances, site Nuxt, APK signé<br/>firmware ESP32"]
   B --> V["4. verify<br/>API démarrée : /up et 401 sur /api/me<br/>site statique servi"]
   V --> R["5. release<br/>release GitLab (site + APK)<br/>images DockerHub vX.Y.Z"]
   R --> D["6. deploy<br/>SSH vers le VPS"]
@@ -35,6 +35,11 @@ flowchart LR
 
 Le stage `quality` ne tourne que si `SONAR_TOKEN` et `SONAR_HOST_URL` sont définis dans les variables masquées du projet GitLab ; `release:images` demande `DOCKERHUB_TOKEN` et `deploy` demande `DEPLOY_SSH_KEY`.
 
+**Firmware de la borne** : deux jobs partent de l'image `python:3.12-slim` et installent PlatformIO.
+- `test:borne` lance `pio test -e native`, c'est-à-dire les tests du firmware compilés pour le runner, avec le `g++` installé dans le job. Le rapport JUnit s'affiche dans l'onglet *Tests* du pipeline.
+- `build:borne` compile le firmware pour l'ESP32 (`pio run -e borne`). Sans `include/borne_config.h`, ignoré par git, il prend la configuration d'exemple. Le binaire n'a donc ni secret ni Wi-Fi : il prouve que le firmware compile, mais il ne se flashe pas sur une borne et ne va pas dans la release. Chaque borne est flashée depuis un poste avec sa propre configuration ([borne-materiel.md](borne-materiel.md)).
+- Les paquets de PlatformIO (compilateur de l'ESP32, core Arduino, bibliothèques) sont mis en cache par job, et ne sont téléchargés à nouveau que si `platformio.ini` change.
+
 ## 3. Qualité logicielle et conteneurisation
 
 - **Images multi-stage et légères** :
@@ -42,7 +47,7 @@ Le stage `quality` ne tourne que si `SONAR_TOKEN` et `SONAR_HOST_URL` sont défi
   - `scubatana.nginx/Dockerfile` : `nginx:1.27-alpine` servant les fichiers statiques depuis le contexte backend, avec un second vhost sur le port interne `9091`, non publié, réservé au scrape de `/metrics`.
   - Seule `mariadb:11.4` conserve l'image officielle (absence de variante Alpine officielle).
 - **Aucun secret ni IP en dur** : communications entre services par noms DNS Docker (`mariadb`, `backend`, `mosquitto`, `nginx`, `prometheus`, `grafana`) ; séparation des réseaux (`donnees` en `internal: true`, `iot`, `web`) ; mot de passe Grafana obligatoire dans `.env`, sans valeur par défaut.
-- **Analyse statique et couverture** : `sonar-project.properties` analyse le PHP de l'API et le TypeScript/Vue de l'app, avec `clover.xml` (PHPUnit, pilote pcov installé dans le job) et `lcov.info` (Vitest, chemins écrits depuis la racine du dépôt). Le firmware C++ n'est pas analysé par SonarQube, qui exigerait une base de compilation et le compilateur de l'ESP32 dans le job : sa logique est testée par `pio test -e native` dans GitHub Actions.
+- **Analyse statique et couverture** : `sonar-project.properties` analyse le PHP de l'API et le TypeScript/Vue de l'app, avec `clover.xml` (PHPUnit, pilote pcov installé dans le job) et `lcov.info` (Vitest, chemins écrits depuis la racine du dépôt). Le firmware C++ n'est pas analysé par SonarQube, qui exigerait une base de compilation et le compilateur de l'ESP32 dans le job : sa logique est testée par `pio test -e native`, dans GitHub Actions et dans le job `test:borne`.
 
 ## 4. Déploiement, supervision et passage à l'échelle
 

@@ -135,7 +135,8 @@ function collect(quest: PlayerQuest): void {
 	void run(`quest-${quest.id}`, async () => `Tu as gagné ${rewardLabel(await claim(quest.id), accessories.value)} !`);
 }
 
-watch(() => today.value?.steps, () => {
+// La date aussi : les quêtes du jour changent à minuit, même sans un pas de plus.
+watch([() => today.value?.steps, () => today.value?.date], () => {
 	void load().catch(() => undefined);
 });
 

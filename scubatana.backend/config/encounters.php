@@ -2,6 +2,10 @@
 
 return [
 
+	'reward_xp' => (int) env('ENCOUNTER_REWARD_XP', 50),
+
+	'daily_rewards' => (int) env('ENCOUNTER_DAILY_REWARDS', 5),
+
 	'max_distance_m' => (int) env('ENCOUNTER_MAX_DISTANCE_M', 100),
 
 	'max_accuracy_m' => (int) env('ENCOUNTER_MAX_ACCURACY_M', 50),

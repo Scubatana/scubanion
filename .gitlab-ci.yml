@@ -36,6 +36,23 @@ variables:
   before_script:
     - cd scubatana.frontend
 
+.borne:
+  image: python:3.12-slim
+  variables:
+    # Paquets de PlatformIO (compilateur de l'ESP32, core Arduino, bibliothèques) rangés dans le projet,
+    # seul endroit que GitLab sait mettre en cache. Ils ne sont téléchargés qu'au changement de platformio.ini.
+    PLATFORMIO_CORE_DIR: "${CI_PROJECT_DIR}/.platformio"
+  cache:
+    key:
+      files:
+        - scubatana.borne/platformio.ini
+      prefix: "${CI_JOB_NAME}"
+    paths:
+      - .platformio
+  before_script:
+    - pip install --quiet --root-user-action=ignore "platformio~=6.1"
+    - cd scubatana.borne
+
 test:backend:
   extends: .backend
   stage: test
@@ -86,6 +103,20 @@ test:frontend:
     expire_in: 1 day
     paths:
       - scubatana.frontend/coverage/lcov.info
+
+test:borne:
+  extends: .borne
+  stage: test
+  script:
+    # Les tests du firmware tournent sur le runner (environnement native) : il faut un compilateur C++.
+    - apt-get update -qq
+    - apt-get install -y -qq --no-install-recommends g++ > /dev/null
+    - pio test -e native --junit-output-path report.xml
+  artifacts:
+    when: always
+    expire_in: 1 week
+    reports:
+      junit: scubatana.borne/report.xml
 
 sonarqube:
   stage: quality
@@ -165,6 +196,19 @@ build:android:
     expire_in: 1 week
     paths:
       - $APK_FILE
+
+# Vérifie que le firmware compile pour l'ESP32. Sans include/borne_config.h (ignoré par git), il prend la
+# configuration d'exemple : le binaire n'a ni secret ni Wi-Fi, il ne se flashe pas sur une borne et ne va pas
+# dans la release. Chaque borne est flashée depuis un poste avec sa propre configuration (docs/borne-materiel.md).
+build:borne:
+  extends: .borne
+  stage: build
+  script:
+    - pio run -e borne
+  artifacts:
+    expire_in: 1 day
+    paths:
+      - scubatana.borne/.pio/build/borne/firmware.bin
 
 verify:backend:
   extends: .backend

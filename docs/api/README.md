@@ -30,6 +30,7 @@ Un fichier par domaine dans ce dossier :
 - [Quêtes](quetes.md) : position du joueur, liste des quêtes, validation des tâches, récupération des récompenses.
 - [Carte](carte.md) : lieux et bornes dans un rectangle géographique, types de lieux.
 - [Amis](amis.md) : code d'ami, demandes reçues et envoyées, activité des amis.
+- [Messages](messages.md) : conversations entre amis, envoi, messages non lus.
 - [Bornes](bornes.md) : validation d'un passage par jeton NFC signé, historique des passages.
 - [Événements](evenements.md) : événements limités dans le temps (bonus d'XP, accessoire de saison) et leur création.
 - [Sécurité entre joueurs](securite.md) : bloquer, débloquer et signaler un joueur.

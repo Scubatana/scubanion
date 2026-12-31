@@ -50,11 +50,16 @@ Avec `D2`, c'est le **téléphone qui lit la borne**. La borne doit donc se comp
 
 Le module retenu est l'**Adafruit ST25DV16K** (réf. 4701), en STEMMA QT / Qwiic : il se branche sans soudure.
 
-**Détecter le téléphone.** La broche GPO du module envoie une impulsion quand un téléphone entre dans le champ NFC et quand il en sort (interruption `FIELD_CHANGE_EN` du registre `GPO`). L'ESP32 lit alors le registre `IT_STS_Dyn` : `FIELD_RISING`, il lance l'animation ; `FIELD_FALLING`, il écrit le jeton suivant. La GPO est branchée sur IO35, le troisième fil du port Input pin, jusque-là inutilisé (voir le [brochage](#brochage-de-la-carte)). C'est une sortie à drain ouvert et IO35 n'a pas de résistance de tirage interne : il faut une résistance de 10 kΩ entre la GPO et le 3,3 V, si le module n'en porte pas déjà une.
+**Détecter le téléphone.** La broche GPO du module descend brièvement à 0 quand un téléphone entre dans le champ NFC et quand il en sort (bits `GPO_EN` et `FIELD_CHANGE_EN` du registre `GPO1`, `0x88`, la valeur d'usine). Elle est branchée sur IO35, le troisième fil du port Input pin (voir le [brochage](#brochage-de-la-carte)). C'est une sortie à drain ouvert et IO35 n'a pas de résistance de tirage interne : la résistance de 10 kΩ entre la GPO et le 3,3 V est obligatoire.
 
-Sans ce fil, l'ESP32 peut interroger le bit `FIELD_ON` du registre `EH_CTRL_Dyn` toutes les 100 ms environ. Ça marche aussi, mais occupe le bus I2C en permanence et peut rater un téléphone qui ne fait que passer : le jeton lu resterait alors dans le tag jusqu'au rafraîchissement suivant.
+La GPO sert de réveil, l'état du champ se lit toujours dans le bit `FIELD_ON` du registre `EH_CTRL_Dyn` (`src/main.cpp`, `src/tag_field.cpp`, `lib/presence`) :
 
-**C'est la version en place pour l'instant** (`src/tag_field.cpp`, `lib/presence`), en attendant de souder la GPO. Mesuré sur la carte (29/11/2026) : `EH_CTRL_Dyn` passe de `0x08` à `0x0C` quand un téléphone est posé. Pendant qu'il lit, la puce refuse souvent l'I2C (lecture ignorée), et le téléphone coupe parfois son champ une seconde environ : la borne ne le considère reparti qu'après **2 secondes** sans champ (`LEAVE_DELAY_MS`). Le registre `IT_STS_Dyn` marque bien aussi l'arrivée (`0x10`) et le départ (`0x08`), ce qui confirme les événements que la GPO signalera.
+- au repos, l'ESP32 ne lit `FIELD_ON` qu'une fois par seconde, par sécurité si une impulsion était manquée ;
+- une impulsion sur IO35 (interruption sur front descendant) le fait passer à une lecture toutes les 100 ms pendant au moins une seconde, et tant que le téléphone est là ;
+- le téléphone est considéré reparti après **2 secondes** sans champ (`LEAVE_DELAY_MS`), puis la borne écrit le jeton suivant ;
+- si la puce ne répond plus du tout en I2C pendant **10 secondes** alors qu'un téléphone était posé (`SILENCE_DELAY_MS`), la visite est terminée quand même, pour ne pas rester bloqué sur un ancien jeton.
+
+Mesuré sur la carte (29/11/2026) : `EH_CTRL_Dyn` passe de `0x08` à `0x0C` quand un téléphone est posé. Pendant qu'il lit, la puce refuse souvent l'I2C (lecture ignorée), et le téléphone coupe parfois son champ une seconde environ, d'où le délai de 2 secondes. Le 15/12/2026, montage sur breadboard : IO35 reste à 1 au repos (200 lectures sur 200) et la GPO a donné 23 impulsions en quelques passages de téléphone, plusieurs par passage puisque le champ clignote. Firmware 0.6.0 : 5 passages, 5 fois « Téléphone posé » puis « Téléphone reparti » et un nouveau jeton.
 
 ### Horloge : DS3231 Adafruit
 
@@ -85,6 +90,17 @@ Le module retenu est l'**Adafruit DS3231 Precision RTC** (réf. 5188), et non un
 Un anneau de 24 LED WS2812 entoure la zone de scan : il montre où poser le téléphone et se remplit pendant le scan. Un modèle générique suffit : la WS2812 est un composant standard, sans adresse ni pile, et une panne de l'anneau n'empêche pas la borne de valider les passages.
 
 L'anneau est piloté directement par une broche de l'ESP32. Il est alimenté en 5 V **à travers une diode 1N4001** : la tension de l'anneau descend à environ 4,3 V, ce qui lui permet de comprendre le signal en 3,3 V de l'ESP32.
+
+Ce qu'il affiche (`lib/ring` pour les couleurs, testé en natif ; `src/ring_leds.cpp` pour l'envoi, bibliothèque Adafruit NeoPixel, ordre GRB) :
+
+| Moment | Anneau |
+| ------ | ------ |
+| Accueil | bleu doux qui « respire », un cycle en 4 s, sans s'éteindre |
+| Écran au repos (2 minutes sans passage) | veilleuse bleue fixe, nettement plus faible |
+| Téléphone posé | se remplit LED par LED en 1,5 s, puis reste plein tant que le téléphone est là |
+| Réponse du serveur | tout vert (`rewarded`) ou tout orange (`already_rewarded`) pendant les 8 s de l'affichage, puis fondu d'une seconde vers l'accueil |
+
+Chaque image passe par un plafond de courant : le firmware estime le courant de l'anneau (environ 20 mA par couleur allumée à fond, plus 1 mA par LED) et assombrit l'image si elle dépasse 350 mA. Les couleurs choisies restent dessous anneau plein, le plafond ne sert que de garde-fou.
 
 ### Alimentation
 
@@ -120,6 +136,8 @@ Total : 33,48 €, plus les frais de port (à partir de 7,19 €).
 **Pour une deuxième borne**, reprendre une fois les lignes 1 à 4, 6 et 10 à 12. Les lignes 7 à 9 et 13 sont des lots qui suffisent pour deux bornes (seul l'adaptateur QWORK mâle sert).
 
 **Déjà disponible** : fer à souder, étain et multimètre au FabLab.
+
+**À prévoir en plus** : une **résistance de 10 kΩ** pour la broche GPO (obligatoire, voir [Montage](#montage)), à prendre au FabLab ou dans un lot de résistances. Pour la [variante sur breadboard](#variante-sur-breadboard), une breadboard demi-taille.
 
 Rien d'autre à acheter : le port Input pin a 4 broches, et le second câble 4 broches fourni s'y branche.
 
@@ -171,9 +189,9 @@ flowchart LR
   SPI -->|IO23 : DI| LED
   P1 -->|câble USB-C fourni| USBC
   P2 --> QW
-  QW -->|VCC| D -->|5 V| LED
-  QW -->|GND| LED
-  QW -->|GND : masse commune| NFC
+  QW -->|"borne +"| D -->|5 V| LED
+  QW -->|"borne −"| LED
+  QW -->|"borne − : masse commune"| NFC
 ```
 
 Fil par fil :
@@ -184,17 +202,21 @@ Fil par fil :
 | Port SPI, IO18 | SCL de la chaîne I2C (fil jaune) | |
 | Port Input pin, 3,3 V | 3,3 V de la chaîne I2C (fil rouge) | |
 | Port Input pin, GND | GND de la chaîne I2C (fil noir) | |
-| Port Input pin, IO35 | Broche GPO du module NFC | plus une résistance de 10 kΩ entre GPO et 3,3 V si le module n'en a pas |
+| Port Input pin, IO35 | Broche GPO du module NFC | plus une **résistance de 10 kΩ entre GPO et Vin** du module (3,3 V), obligatoire : voir plus bas |
 | Module NFC | Horloge | câble STEMMA QT 50 mm |
 | Port SPI, IO23 | Anneau, pastille DI (ou DIN, IN) | |
-| QWORK, borne VCC | Diode, patte **sans** anneau gris | la patte se serre directement dans le bornier |
+| QWORK, borne + | Diode, patte **sans** anneau gris | la patte se serre directement dans le bornier |
 | Diode, patte **avec** anneau gris | Anneau, pastille 5V | soudure |
-| QWORK, borne GND | Anneau, pastille GND | soudure côté anneau |
-| QWORK, borne GND | Broche GND du module NFC (fil Dupont mâle/femelle) | **masse commune** : le module est relié au GND de la carte par la chaîne I2C. Sans elle, l'anneau ne comprend pas le signal |
+| QWORK, borne − | Anneau, pastille GND | soudure côté anneau |
+| QWORK, borne − | Broche GND du module NFC (fil Dupont mâle/femelle) | **masse commune** : le module est relié au GND de la carte par la chaîne I2C. Sans elle, l'anneau ne comprend pas le signal |
 
-**Variante pour la masse commune, sans souder de broche GND sur le module NFC** : la prendre sur la broche GND du port Serial de la carte. Toutes les GND de la carte sont reliées, c'est la même masse. Il faut alors un **troisième câble MX1.25 4 broches vers Dupont femelles**, à acheter : les deux câbles 4 broches fournis sont déjà sur les ports SPI et Input pin, et le câble 2 broches ne rentre pas dans une prise 4 broches. Seule la broche GND de ce câble sert, avec un fil Dupont mâle/mâle vers la borne GND du QWORK. La broche GPO du module NFC reste à souder dans les deux cas. Choix à faire au montage, une fois tous les composants en main.
+**La résistance de GPO est obligatoire.** GPO est une sortie à drain ouvert : la puce ne fait que la tirer à 0. Le guide Adafruit du module demande une résistance de tirage externe de plus de 4,7 kΩ, et IO35 n'en a pas en interne. Sans elle, IO35 lit 0 en permanence (mesuré le 15/12/2026 avec le fil IO35 débranché). La souder entre les pastilles GPO et Vin du module, qui reçoit déjà le 3,3 V par le câble STEMMA QT.
 
-La pastille DO (ou DOUT, OUT) de l'anneau ne sert pas : elle chaîne un autre anneau. Les bornes D-, D+ et blindage du QWORK ne servent pas non plus.
+**Variante pour la masse commune, sans souder de broche GND sur le module NFC** : la prendre sur la broche GND du port Serial de la carte. Toutes les GND de la carte sont reliées, c'est la même masse. Il faut alors un **troisième câble MX1.25 4 broches vers Dupont femelles**, à acheter : les deux câbles 4 broches fournis sont déjà sur les ports SPI et Input pin, et le câble 2 broches ne rentre pas dans une prise 4 broches. Seule la broche GND de ce câble sert, avec un fil Dupont mâle/mâle vers la borne − du QWORK. La broche GPO du module NFC reste à souder dans les deux cas. Choix à faire au montage, une fois tous les composants en main.
+
+**Bornier QWORK** : 5 bornes à vis, marquées `S`, `+`, `D−`, `D+`, `−` sur l'adaptateur. `+` est le 5 V, `−` la masse ; `S` (blindage), `D−` et `D+` ne servent pas. Le bornier vert se déboîte pour visser tranquillement, et ne se remet que dans un sens. Une broche Dupont mâle se serre directement sous une vis : pas besoin de dénuder.
+
+La pastille DO (ou DOUT, OUT) de l'anneau ne sert pas : elle chaîne un autre anneau.
 
 Les couleurs des câbles STEMMA QT suivent la convention Qwiic : noir GND, rouge 3,3 V, bleu SDA, jaune SCL. Celles des câbles fournis avec la carte (rouge, noir, jaune, vert) ne suivent pas forcément une convention : **vérifier chaque fil avec le brochage avant de brancher**.
 
@@ -205,16 +227,35 @@ Les couleurs des câbles STEMMA QT suivent la convention Qwiic : noir GND, rouge
 | 3 fils sur les pastilles de l'anneau (5V, GND, DI) | Facile |
 | Fil du 5 V sur la patte de la diode | Facile |
 | Broches mâles sur les pastilles GPO et GND du module NFC (barrette au pas de 2,54 mm), pour y brancher les prises femelles. Chaque broche sur sa pastille, **sans pont d'étain entre les deux** : à vérifier au multimètre, en mode continuité, qu'elles ne sont pas reliées. GPO seule avec la variante du port Serial | Facile |
-| Résistance de 10 kΩ entre GPO et 3,3 V, si besoin | Facile |
+| Résistance de 10 kΩ entre les pastilles GPO et Vin du module, couchée sous le module : une patte dans le trou Vin, l'autre soudée avec la broche GPO | Facile |
 
 Rien n'est soudé sur la carte ESP32.
+
+### Variante sur breadboard
+
+Montage en place sur la carte de test depuis le 15/12/2026. Le module NFC reste collé contre le bois, relié à une breadboard demi-taille par trois fils Dupont mâle/femelle : la résistance, la diode et la masse commune s'y enfichent au lieu de se souder. Il ne reste à souder que trois broches sur le module (Vin, GPO, GND) et les trois fils de l'anneau.
+
+| Quoi | Où |
+| ---- | -- |
+| Fil de Vin du module | une colonne de la breadboard (jamais un rail) |
+| Fil de GPO du module | une autre colonne |
+| Résistance de 10 kΩ | entre ces deux colonnes |
+| Fil IO35 (port Input pin) | la colonne de GPO |
+| Fil GND du module | rail − |
+| Diode | patte sans anneau dans le rail +, patte à l'anneau gris dans une colonne libre |
+| Fil 5V de l'anneau | la colonne de la diode |
+| Fil GND de l'anneau | rail − |
+| QWORK, bornes + et − | rails + et −, avec un fil mâle/mâle serré sous chaque vis |
+| Fil DI de l'anneau | directement dans la prise IO23 du câble SPI |
+
+Le rail + porte le **5 V** : le fil de Vin (3,3 V) ne doit jamais y aller. Sur une breadboard dont les rails − du haut et du bas ne sont pas reliés, ajouter un fil entre les deux. Une breadboard tient moins bien qu'une soudure : un bout d'adhésif sur les fils les empêche de sortir si on cogne la borne.
 
 ## Alimentation et installation
 
 | Élément | Consommation estimée |
 | ------- | -------------------- |
 | Carte (ESP32 avec Wi-Fi, écran) | 0,3 à 0,5 A |
-| Anneau, luminosité bridée dans le code | 0,2 à 0,4 A |
+| Anneau, luminosité bridée dans le code (plafond de 350 mA estimés) | 0,03 A en veilleuse, 0,35 A au plus |
 | Modules NFC et horloge | quelques mA |
 
 Le tout reste sous 1 A, pour 2,4 A disponibles.
@@ -242,11 +283,13 @@ Le téléphone n'a besoin que de lire. Le firmware règle donc la puce en I2C, a
 | - | ------- | -------- | ----- |
 | 1 | Ouvrir une session de sécurité I2C avec le mot de passe d'usine (8 octets à zéro) | `I2C_PWD` (`0x0900`) | autorise l'écriture des registres système |
 | 2 | Remplacer le mot de passe I2C | `I2C_PWD` | le nouveau est **dérivé du secret de la borne** (HMAC-SHA256 du texte `nfc-i2c`, 8 premiers octets), comme le mot de passe MQTT : rien de plus à enregistrer |
-| 3 | Interdire l'écriture NFC de la zone 1, la lecture restant libre | `RFA1SS` (`0x0004`) = `0x0C` : `RW_PROTECTION_A1` = `11`, sans mot de passe NFC | le téléphone ne peut plus que lire ; l'ESP32 écrit toujours le jeton en I2C. La zone 1 couvre toute la mémoire (`ENDA1` d'usine = `0x3F`) |
-| 4 | Verrouiller la configuration côté NFC | `LOCK_CFG` (`0x000F`) = `1` | plus aucun registre système n'est modifiable en NFC, même avec un mot de passe NFC |
-| 5 | Refermer la session en présentant un faux mot de passe | `I2C_PWD` | la configuration n'est plus modifiable en I2C sans le mot de passe de la borne |
+| 3 | Étendre la zone 1 à toute la mémoire | `ENDA1` (`0x0005`), calculé depuis `MEM_SIZE` (`0x0014`) : `0x3F` pour 2 Ko | sinon la fin de la mémoire resterait dans des zones non protégées. Les fins de zones doivent rester croissantes : `ENDA3` et `ENDA2` sont remontées d'abord si besoin. `ENDA1` n'est jamais réduite |
+| 4 | Interdire l'écriture NFC de la zone 1, la lecture restant libre | `RFA1SS` (`0x0004`) = `0x0C` : `RW_PROTECTION_A1` = `11`, sans mot de passe NFC | le téléphone ne peut plus que lire ; l'ESP32 écrit toujours le jeton en I2C |
+| 5 | Activer l'impulsion GPO à chaque changement de champ | `GPO1` (`0x0000`), bits `0x88` | réglage d'usine, remis s'il a été changé ; pris en compte à la coupure de courant suivante |
+| 6 | Verrouiller la configuration côté NFC | `LOCK_CFG` (`0x000F`) = `1` | plus aucun registre système n'est modifiable en NFC, même avec un mot de passe NFC |
+| 7 | Refermer la session en présentant un faux mot de passe | `I2C_PWD` | la configuration n'est plus modifiable en I2C sans le mot de passe de la borne |
 
-À chaque démarrage, le firmware présente le mot de passe de la borne (ou celui d'usine la première fois), relit `RFA1SS` et `LOCK_CFG`, et ne réécrit que ce qui manque. Si la puce ne répond pas (absente, ou un téléphone dessus), il réessaie toutes les 30 secondes. Adresses et format des commandes (mot de passe, code `0x09` pour l'ouvrir, `0x07` pour le changer, mot de passe à nouveau) repris du pilote de ST, `stm32duino/ST25DV`.
+À chaque démarrage, le firmware présente le mot de passe de la borne (ou celui d'usine la première fois), relit `ENDA1`, `RFA1SS`, `GPO1` et `LOCK_CFG`, et ne réécrit que ce qui manque. Sur la puce de test (15/12/2026), tout était déjà bon (`ENDA1` = `ENDA2` = `ENDA3` = `0x3F`, `GPO1` = `0x88`) : aucune écriture. Si la puce ne répond pas (absente, ou un téléphone dessus), il réessaie toutes les 30 secondes. Adresses et format des commandes (mot de passe, code `0x09` pour l'ouvrir, `0x07` pour le changer, mot de passe à nouveau) repris du pilote de ST, `stm32duino/ST25DV`.
 
 Le mot de passe I2C dépend du secret : si on change le secret d'une borne déjà protégée, la protection reste en place, mais le firmware ne peut plus la modifier (il le signale dans le journal).
 
@@ -259,8 +302,8 @@ L'en-tête du tag annonce aussi l'écriture comme interdite (`E1 43 40 01`, voir
 - [x] **Brochage de la carte** : relevé sur la sérigraphie, voir [Brochage de la carte](#brochage-de-la-carte).
 - [x] **Câbles fournis** : MX1.25 vers prises Dupont femelles, deux de 4 broches et un de 2 broches. Le câble 4209 convient, et il n'y a pas de câble 3 broches à commander.
 - [x] **USB** : la carte apparaît sous Windows comme `USB\VID_1A86&PID_7523` (CH340). Sans pilote, elle reste en erreur dans le Gestionnaire de périphériques : installer le pilote CH340 de WCH, puis elle apparaît comme port COM.
-- [ ] **Module NFC** : repérer la pastille GPO, et chercher sur le module une résistance de tirage vers le 3,3 V. S'il n'y en a pas, prévoir la résistance de 10 kΩ.
+- [x] **Module NFC** : pastille GPO sur la rangée du bas, sans résistance de tirage (guide Adafruit) : la résistance de 10 kΩ est à ajouter.
 - [ ] **Anneau** : compter 24 LED, repérer les pastilles 5V, GND et DI.
 - [ ] **Chargeur** : logo CE.
-- [ ] **Bornier QWORK** : au multimètre, environ 5 V entre VCC et GND, chargeur branché, puis environ 4,3 V après la diode. C'est cette mesure qui identifie les bornes si les marquages sont illisibles.
+- [ ] **Bornier QWORK** : au multimètre, environ 5 V entre les bornes `+` et `−`, chargeur branché, puis environ 4,3 V après la diode. C'est cette mesure qui identifie les bornes si les marquages sont illisibles.
 - [ ] **Pile CR1220** en place dans l'horloge.
