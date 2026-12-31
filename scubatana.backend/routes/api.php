@@ -4,6 +4,7 @@ use App\Http\Controllers\AccountController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BlockController;
 use App\Http\Controllers\CompanionController;
+use App\Http\Controllers\ConversationController;
 use App\Http\Controllers\EncounterController;
 use App\Http\Controllers\EventController;
 use App\Http\Controllers\FriendController;
@@ -49,6 +50,10 @@ Route::middleware('auth:sanctum')->group(function () {
 	Route::post('/me/friends/{friendship}/accept', [FriendController::class, 'accept']);
 	Route::post('/me/friends/{friendship}/cheer', [FriendController::class, 'cheer'])->middleware('throttle:30,1');
 	Route::delete('/me/friends/{friendship}', [FriendController::class, 'destroy']);
+	Route::get('/me/conversations', [ConversationController::class, 'index'])->middleware('throttle:conversations');
+	Route::get('/me/conversations/{friendship}', [ConversationController::class, 'show'])->middleware('throttle:conversations');
+	Route::post('/me/conversations/{friendship}/messages', [ConversationController::class, 'store'])->middleware('throttle:message-send');
+	Route::post('/me/conversations/{friendship}/read', [ConversationController::class, 'read'])->middleware('throttle:conversations');
 	Route::get('/me/blocks', [BlockController::class, 'index']);
 	Route::post('/me/blocks', [BlockController::class, 'store'])->middleware('throttle:30,1');
 	Route::delete('/me/blocks/{block}', [BlockController::class, 'destroy']);
