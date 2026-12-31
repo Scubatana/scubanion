@@ -32,7 +32,7 @@ let catchingUp: Promise<void> | null = null;
 export function useSteps() {
 	const status = useState<StepStatus>("steps-status", () => "idle");
 	const unsyncedToday = useState<number>("steps-unsynced-today", () => 0);
-	const { player, companion, today, streak } = usePlayer();
+	const { player, companion, today, streak, load: loadPlayer } = usePlayer();
 
 	const displayedSteps = computed(() => (today.value?.steps ?? 0) + unsyncedToday.value);
 
@@ -145,7 +145,19 @@ export function useSteps() {
 		await catchingUp;
 	}
 
+	// Sans nouveau pas à envoyer, rien d'autre ne remplace les pas de la veille quand l'app est restée ouverte la nuit.
+	async function refreshDay(): Promise<void> {
+		if (player.value !== null && today.value !== null && today.value.date !== localDay(new Date())) {
+			await loadPlayer().catch(() => undefined);
+		}
+	}
+
 	async function onResume(): Promise<void> {
+		await resumeCounting();
+		await refreshDay();
+	}
+
+	async function resumeCounting(): Promise<void> {
 		const allowed = await useConsents().ensureLoaded();
 
 		if (!allowed.steps) {
@@ -164,6 +176,13 @@ export function useSteps() {
 			return;
 		}
 
+		// Avant le consentement et le capteur : le retour dans l'app met aussi à jour le jour d'un joueur dont on ne compte pas les pas.
+		if (!appListenersReady) {
+			appListenersReady = true;
+			await App.addListener("pause", () => void sync());
+			await App.addListener("resume", () => void onResume());
+		}
+
 		const allowed = await useConsents().ensureLoaded();
 
 		if (!allowed.steps) {
@@ -174,12 +193,6 @@ export function useSteps() {
 		if (!(await stepSensorAvailable())) {
 			status.value = "unavailable";
 			return;
-		}
-
-		if (!appListenersReady) {
-			appListenersReady = true;
-			await App.addListener("pause", () => void sync());
-			await App.addListener("resume", () => void onResume());
 		}
 
 		if (!(await stepPermissionGranted(askPermission))) {
