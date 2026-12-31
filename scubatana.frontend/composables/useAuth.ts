@@ -63,6 +63,7 @@ export function useAuth() {
 		usePhotos().reset();
 		useConsents().reset();
 		useFriends().reset();
+		useConversations().reset();
 		useMap().reset();
 	}
 
@@ -78,6 +79,7 @@ export function useAuth() {
 		await forgetPendingEmail();
 		player.reset();
 		useFriends().reset();
+		useConversations().reset();
 		useMap().reset();
 	}
 
