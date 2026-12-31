@@ -92,6 +92,14 @@ describe("useSafety", () => {
 		expect(httpRequest.mock.calls[1][3]).toEqual({ player_id: 3, reason: "pseudo" });
 	});
 
+	it("joins the reported message when there is one", async () => {
+		httpRequest.mockResolvedValue({ status: 201, data: { message: "Merci" } });
+
+		await useSafety().report(3, "behavior", "", 48);
+
+		expect(httpRequest.mock.calls[0][3]).toEqual({ player_id: 3, reason: "behavior", message_id: 48 });
+	});
+
 	it("resets the blocked list on logout", async () => {
 		const safety = useSafety();
 		httpRequest.mockResolvedValueOnce({ status: 200, data: sampleView });

@@ -32,6 +32,18 @@ function friendsLink(wrapper: Awaited<ReturnType<typeof mountSuspended>>) {
 	return wrapper.get("a[href=\"/amis\"]");
 }
 
+const noFriends = { code: "K7Q2MZ4P", friends: [], received: [], sent: [] };
+
+function serve(friends: unknown, unread = 0): void {
+	const conversations = [{ id: 12, unread, player: { id: 3, pseudo: "Yanis", companion: null }, last: null }];
+
+	httpRequest.mockImplementation(async (_method: string, url: string) => ({ status: 200, data: url.endsWith("/me/conversations") ? { unread, conversations } : friends }));
+}
+
+function loads(path: string): number {
+	return httpRequest.mock.calls.filter(([, url]) => String(url).endsWith(path)).length;
+}
+
 describe("BottomNav", () => {
 	beforeEach(async () => {
 		httpRequest.mockReset();
@@ -44,10 +56,7 @@ describe("BottomNav", () => {
 	});
 
 	it("shows a dot on Amis when invitations are waiting, and says how many", async () => {
-		httpRequest.mockResolvedValue({
-			status: 200,
-			data: { code: "K7Q2MZ4P", friends: [], received: [{ id: 13, sent_at: "2026-11-14T10:00:00+01:00", player: { id: 9, pseudo: "Sofia" } }], sent: [] }
-		});
+		serve({ ...noFriends, received: [{ id: 13, sent_at: "2026-11-14T10:00:00+01:00", player: { id: 9, pseudo: "Sofia" } }] });
 		const wrapper = await mountSuspended(BottomNav);
 		await flushPromises();
 
@@ -56,7 +65,7 @@ describe("BottomNav", () => {
 	});
 
 	it("shows no dot without invitations", async () => {
-		httpRequest.mockResolvedValue({ status: 200, data: { code: "K7Q2MZ4P", friends: [], received: [], sent: [] } });
+		serve(noFriends);
 		const wrapper = await mountSuspended(BottomNav);
 		await flushPromises();
 
@@ -64,29 +73,43 @@ describe("BottomNav", () => {
 		expect(friendsLink(wrapper).attributes("aria-label")).toBeUndefined();
 	});
 
-	it("reloads the invitations at most once a minute when changing page", async () => {
+	it("shows a dot on Chat when messages are unread, and says how many", async () => {
+		serve(noFriends, 2);
+		const wrapper = await mountSuspended(BottomNav);
+		await flushPromises();
+		const chat = wrapper.get("a[href=\"/chat\"]");
+
+		expect(chat.find(".dot").exists()).toBe(true);
+		expect(chat.attributes("aria-label")).toBe("Chat, 2 messages non lus");
+		expect(friendsLink(wrapper).find(".dot").exists()).toBe(false);
+	});
+
+	it("reloads the invitations and unread messages at most once a minute when changing page", async () => {
 		const now = vi.spyOn(Date, "now").mockReturnValue(Date.parse("2026-11-14T10:00:00Z"));
-		httpRequest.mockResolvedValue({ status: 200, data: { code: "K7Q2MZ4P", friends: [], received: [], sent: [] } });
+		serve(noFriends);
 
 		try {
 			await useFriends().load();
+			await useConversations().load();
 			now.mockReturnValue(Date.parse("2026-11-14T10:00:30Z"));
 			(await mountSuspended(BottomNav)).unmount();
 			await flushPromises();
 
-			expect(httpRequest).toHaveBeenCalledTimes(1);
+			expect(loads("/me/friends")).toBe(1);
+			expect(loads("/me/conversations")).toBe(1);
 
 			now.mockReturnValue(Date.parse("2026-11-14T10:01:01Z"));
 			await mountSuspended(BottomNav);
 			await flushPromises();
 
-			expect(httpRequest).toHaveBeenCalledTimes(2);
+			expect(loads("/me/friends")).toBe(2);
+			expect(loads("/me/conversations")).toBe(2);
 		} finally {
 			now.mockRestore();
 		}
 	});
 
-	it("does not try to load the invitations while offline", async () => {
+	it("does not try to load anything while offline", async () => {
 		const online = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
 
 		try {

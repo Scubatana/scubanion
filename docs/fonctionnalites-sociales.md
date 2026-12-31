@@ -31,19 +31,19 @@ Ce qui est déjà en place est décrit ailleurs : le contrat de l'API des amis d
 | Raid de borne                                                 | 6  | BOR-05            | Should              | À faire                                           |
 | Notifications                                                 | 7  | APP-12            | Should              | À faire                                           |
 | Fil d'activité réduit, classement facultatif                | 3  | APP-07            | Could               | À faire                                           |
-| Messages prédéfinis et emotes                               | 8  | APP-11            | Could               | À faire                                           |
+| Messages entre amis                                          | 8  | APP-11            | Could               | Fait (API et écran, [api/messages.md](api/messages.md)). La discussion de squad attend le § 4, la notification attend le § 7 |
 | Parrainage                                                    | 9  | nouvelle exigence | Could               | À faire après le reste                           |
 
 ## 1. Sécurité
 
 Ces règles sont livrées **avant ou avec** la première fonctionnalité sociale, pas après.
 
-- **Pseudos seulement.** Ni vrai nom, ni photo, ni contact libre entre joueurs.
+- **Pseudos seulement.** L'app n'affiche ni vrai nom, ni photo. On n'écrit qu'à ses amis acceptés, jamais à un inconnu (§ 8).
 - **Bloquer** un joueur : l'amitié est supprimée, les invitations, coups de patte et messages de l'un vers l'autre sont refusés par le serveur (pas seulement masqués dans l'app), et ils ne peuvent plus se retrouver dans une même squad. Le joueur bloqué n'est pas prévenu.
-- **Signaler** un joueur (pseudo déplacé, comportement gênant) : le signalement est enregistré avec son motif, et l'équipe l'examine. Pas de sanction automatique.
+- **Signaler** un joueur (pseudo déplacé, comportement gênant) : le signalement est enregistré avec son motif, et l'équipe l'examine. Pas de sanction automatique. Un **message** reçu peut aussi être signalé : son texte est copié dans le signalement (§ 8).
 - **Quitter une squad** à tout moment, sans confirmation des autres.
 - **Exclure d'une squad** : le chef de squad (celui qui l'a créée, puis le membre arrivé le plus tôt s'il part) peut exclure un membre, qui ne peut plus la rejoindre.
-- **Supprimer son compte** efface tout ce qui le concerne, données dérivées comprises : amitiés, invitations, squads, rencontres, coups de patte, messages, participations aux raids. Les tables actuelles sont déjà supprimées en cascade ; chaque nouvelle table doit suivre la même règle. **Exception : les signalements**, faits par lui ou contre lui, sont conservés pour la modération. Ils ne sont plus reliés au compte, mais gardent le motif, le commentaire et le pseudo du joueur signalé au moment du signalement.
+- **Supprimer son compte** efface tout ce qui le concerne, données dérivées comprises : amitiés, invitations, squads, rencontres, coups de patte, messages, participations aux raids. Les tables actuelles sont déjà supprimées en cascade ; chaque nouvelle table doit suivre la même règle. **Exception : les signalements**, faits par lui ou contre lui, sont conservés pour la modération. Ils ne sont plus reliés au compte, mais gardent le motif, le commentaire, le pseudo du joueur signalé au moment du signalement et, s'il y en a un, le texte du message signalé.
 - **Durée de conservation.** Les rencontres et les squads gardent leur zone approximative 30 jours au plus, puis seulement des compteurs (« 12 sorties ensemble »). Une zone gardée longtemps finirait par révéler des habitudes : mêmes personnes, même endroit, chaque semaine.
 - **Limites de fréquence** sur toutes les actions sociales, comme les 20 invitations par minute déjà en place.
 
@@ -84,7 +84,7 @@ Un bouton « Coup de patte » sur la fiche de chaque ami : le compagnon envoie u
 - L'ami reçoit une notification (§ 7).
 - Il peut répondre d'un coup de patte le même jour, ce qui fait avancer leur série (§ 3.6).
 - But : un lien de tous les jours, sans avoir besoin d'écrire.
-- Avec les messages (§ 8), les coups de patte s'afficheront aussi dans la conversation entre les deux amis, à leur place dans l'ordre chronologique (« Lina t'a envoyé un coup de patte »). La table `cheers` garde déjà l'historique ; seule l'API ne renvoie pour l'instant que ceux du jour.
+- Les coups de patte s'affichent aussi dans la conversation entre les deux amis (§ 8), à leur place dans l'ordre chronologique (« Lina t'a envoyé un coup de patte »).
 
 ### 3.3 Fiche du compagnon d'un ami
 
@@ -316,16 +316,28 @@ Règles :
 
 Technique : les rappels du compagnon peuvent être des notifications locales, programmées par l'app sans serveur. Les notifications sociales demandent des notifications push (Firebase Cloud Messaging), donc un projet Firebase et un envoi depuis l'API : compter 1 à 2 jours.
 
-## 8. Messages prédéfinis et emotes
+## 8. Messages entre amis
 
-Pas de chat libre : seulement des **messages prédéfinis** et des **emotes**, entre amis et dans une squad.
+**État** : fait entre amis, API et écran. Le contrat de l'API est dans [api/messages.md](api/messages.md).
 
-- Messages : « On marche ce soir ? », « Je suis en route », « Rendez-vous à la borne », « Bravo ! ».
-- Emotes : 6 à 10 animations du compagnon (saute de joie, applaudit, dort…).
-- Les textes sont des données en base, ajoutés sans livrer l'app.
-- La conversation entre deux amis montre aussi leurs coups de patte (§ 3.2), mêlés aux messages dans l'ordre où ils ont été envoyés.
+Deux amis peuvent s'écrire en **texte libre**, emojis compris. Priorité Could : le coup de patte et les invitations de squad couvrent déjà une partie du besoin.
 
-Un chat libre demanderait une modération qu'une équipe de quatre ne peut pas assurer, avec des joueurs qui peuvent être mineurs. Priorité Could : le coup de patte et les invitations de squad couvrent déjà une partie du besoin.
+- **Entre amis seulement.** Le serveur refuse l'envoi si l'invitation n'est pas acceptée ou si l'un des deux a bloqué l'autre. Un joueur ne lit que ses propres conversations.
+- **Un seul fil par ami.** La conversation montre aussi leurs coups de patte (§ 3.2), mêlés aux messages dans l'ordre où ils ont été envoyés.
+- **Non-lus.** La liste des conversations indique le nombre de messages non lus, et un point apparaît sur l'onglet Chat. Les coups de patte n'y comptent pas, et l'expéditeur ne sait pas si son message a été lu, pour ne pas mettre de pression.
+- **Conservation.** Les messages sont gardés tant que l'amitié existe. Retirer un ami, le bloquer ou supprimer son compte efface la conversation pour les deux, définitivement, même s'ils redeviennent amis.
+- **Pas encore fait** : discussion de squad, notification à l'arrivée d'un message (§ 7).
+
+**Garde-fous.** Les joueurs peuvent être mineurs (15 ans minimum) :
+
+- 500 caractères au plus par message, et 20 messages par minute et par joueur ;
+- texte brut : pas de photo ni de fichier, et les liens ne sont pas cliquables ;
+- un message reçu peut être signalé. Son texte est copié dans le signalement, pour que l'équipe puisse l'examiner même si la conversation est effacée ensuite ;
+- pas de filtre automatique de mots : il se contourne facilement et bloque des mots normaux.
+
+**Pourquoi du texte libre.** Une première version de ce document l'écartait au profit de messages prédéfinis, faute de pouvoir modérer. Le choix a changé : des phrases toutes faites ne suffisent pas pour convenir d'un lieu et d'une heure, alors que le but est de se retrouver dehors. Le risque est réduit, pas supprimé : on n'écrit qu'à des amis acceptés, on peut bloquer et signaler.
+
+**Limites connues.** Aucun message n'est relu avant d'être envoyé, et l'équipe doit consulter les signalements elle-même, sans interface dédiée. Si l'auteur d'un message supprime l'amitié avant que l'autre le signale, le message est déjà effacé et son texte ne peut plus être joint à un signalement.
 
 ## 9. Parrainage
 
@@ -351,7 +363,7 @@ Proposition, à affiner au moment du développement. Chaque table est supprimée
 | `achievements`, `user_achievements` | Catalogue des succès (condition, seuil, accessoire éventuel) ; succès débloqués et date |
 | `raids`, `raid_participants`    | Borne, jour, palier, skin ; joueurs passés                                   |
 | `notifications`                   | Ce qui a été envoyé, pour respecter les plafonds                           |
-| `message_templates`, `messages` | Textes et emotes ; messages envoyés                                          |
+| `messages`                        | Fait. Messages entre amis : l'amitié, l'expéditeur, le texte, la date de lecture  |
 | `referrals`                       | Parrain, filleul, date de validation                                          |
 
 Les jetons des QR codes n'ont pas besoin de table : ils sont signés par le serveur et portent leur date d'expiration. Les défis du jour sont des quêtes `daily` : ils utilisent les tables des quêtes. La table `accessories` gagne une colonne `tradable`.
@@ -367,7 +379,6 @@ Un échange déjà fait n'est pas annulé quand un compte est supprimé : les ac
 | QR code fixe                                      | Remplacé par un QR qui change chaque minute | Le scan rend amis ou fait entrer dans une squad sans validation : une photo du QR partagée en ligne le permettrait à n'importe qui                                                                                                 |
 | Groupes permanents                                | Remplacés par des squads temporaires        | Plus simple, comme dans un jeu en ligne ; le défi de la semaine devient personnel                                                                                                                                                   |
 | Défi sur les pas cumulés, défi qui fait perdre | Écartés                                    | Pas besoin d'être ensemble ; pression et culpabilité sur le moins actif                                                                                                                                                            |
-| Chat libre                                        | Écarté                                     | Modération impossible à assurer                                                                                                                                                                                                    |
 | Album des compagnons croisés                     | Reporté                                     | Demande de détecter les rencontres entre inconnus, donc le Bluetooth                                                                                                                                                                |
 
 ## Ordre de réalisation proposé
@@ -377,4 +388,4 @@ Un échange déjà fait n'est pas annulé quand un compte est supprimé : les ac
 3. Squads : invitation, QR, fenêtres de marche ensemble, bonus et moment partagé.
 4. Défis du jour, quêtes à plusieurs, défi de la semaine, collection et succès.
 5. Raid de borne, une fois le passage en borne en place.
-6. Si le temps le permet : cadeaux, échanges d'objets, fil d'activité, messages prédéfinis et emotes, classement, parrainage.
+6. Si le temps le permet : cadeaux, échanges d'objets, fil d'activité, messages entre amis, classement, parrainage.

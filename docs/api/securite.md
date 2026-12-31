@@ -6,8 +6,8 @@ Ce que l'app propose pour se protéger des autres joueurs (APP-07, [fonctionnali
 
 Bloquer un joueur coupe tout lien avec lui :
 
-- l'amitié ou les invitations en attente entre les deux joueurs sont supprimées, dans les deux sens ;
-- tant que le blocage existe, aucun des deux ne peut inviter l'autre. Le serveur refuse l'invitation avec le message d'un code inconnu (« Aucun joueur n'a ce code. »), pour que le joueur bloqué ne sache pas qu'il l'est ([amis.md](amis.md)) ;
+- l'amitié ou les invitations en attente entre les deux joueurs sont supprimées, dans les deux sens, et leur conversation avec ;
+- tant que le blocage existe, aucun des deux ne peut inviter l'autre ni lui écrire. Le serveur refuse l'invitation avec le message d'un code inconnu (« Aucun joueur n'a ce code. »), pour que le joueur bloqué ne sache pas qu'il l'est ([amis.md](amis.md)) ;
 - le joueur bloqué n'est pas prévenu, et ne voit le blocage nulle part.
 
 Seul celui qui a bloqué voit le blocage et peut le lever. Un blocage est supprimé avec le compte de l'un ou l'autre joueur.
@@ -65,6 +65,9 @@ Signale un joueur. Comme pour le blocage, l'app envoie le `player.id` d'un ami o
 | `player_id` | obligatoire. Identifiant d'un joueur existant, autre que soi. |
 | `reason` | obligatoire. `pseudo` (pseudo déplacé), `behavior` (comportement gênant) ou `other` (autre). |
 | `comment` | facultatif. 500 caractères au plus. Les espaces autour sont retirés ; un commentaire vide n'est pas gardé. |
+| `message_id` | facultatif. Le message signalé, reçu du joueur `player_id` ([messages.md](messages.md)). |
+
+Le serveur copie lui-même le texte du message dans le signalement (`message_body`) : l'équipe peut encore le lire quand la conversation a été effacée, par exemple par un blocage.
 
 Réponse **201** :
 
@@ -72,7 +75,7 @@ Réponse **201** :
 { "message": "Merci, ton signalement a été envoyé. L'équipe va l'examiner." }
 ```
 
-- **422** sur `player_id` : champ absent, joueur inconnu, ou soi-même. Sur `reason` : absent ou inconnu. Sur `comment` : trop long.
+- **422** sur `player_id` : champ absent, joueur inconnu, ou soi-même. Sur `reason` : absent ou inconnu. Sur `comment` : trop long. Sur `message_id` : message effacé, ou qui n'a pas été reçu de ce joueur.
 - Limite : 5 signalements par heure et par joueur, puis **429**.
 
 ### Examen par l'équipe
