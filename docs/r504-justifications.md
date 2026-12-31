@@ -35,7 +35,7 @@ La borne tourne sur un ESP32 (choix du matériel dans [borne-materiel.md](borne-
 
 On a choisi le framework Arduino, compilé avec PlatformIO. ESP-IDF, le framework officiel d'Espressif, donne plus de contrôle (tâches FreeRTOS, réglages fins du Wi-Fi), mais on n'en avait pas besoin : la borne fait peu de choses à la fois. Et comme le core Arduino de l'ESP32 est construit sur ESP-IDF, on garde quand même les fonctions de l'ESP32 qui nous servent : NTP, le PWM `ledc` pour baisser l'écran, le client TLS. Surtout, les bibliothèques de nos composants existent déjà en Arduino : l'écran ST7789 (Adafruit), le texte avec accents (U8g2), l'anneau de LED (Adafruit NeoPixel) et le client MQTT (256dpi/MQTT).
 
-PlatformIO plutôt que l'IDE Arduino, pour deux raisons. D'abord, les versions sont figées dans `platformio.ini` (plateforme `espressif32 @ 6.9.0` et bibliothèques), donc tout le monde compile exactement la même chose, la CI aussi. Ensuite, on peut y déclarer un deuxième environnement, `native`, qui compile une partie du firmware pour le PC afin de la tester (voir plus bas).
+PlatformIO plutôt que l'IDE Arduino, pour deux raisons. D'abord, les dépendances sont déclarées dans `platformio.ini`, donc tout le monde et la CI les installent de la même façon. La plateforme y est figée (`espressif32 @ 6.9.0`) ; les bibliothèques sont bornées à leur version majeure (`^`), si bien qu'une version mineure plus récente peut être prise à une nouvelle installation. Ensuite, on peut y déclarer un deuxième environnement, `native`, qui compile une partie du firmware pour le PC afin de la tester (voir plus bas).
 
 ### Une boucle qui ne bloque jamais
 
@@ -43,7 +43,7 @@ Un téléphone lit le tag en quelques millisecondes, et le joueur ne le laisse p
 
 L'arrivée du téléphone est signalée par la broche GPO de la puce, branchée sur une interruption (front descendant sur IO35). La fonction d'interruption ne fait que lever un drapeau (`volatile bool`, fonction placée en RAM avec `IRAM_ATTR`), et c'est la boucle qui va ensuite lire la puce en I2C, parce qu'on ne fait pas d'I2C dans une interruption. Au repos, la borne ne lit la puce qu'une fois par seconde, au cas où une impulsion serait ratée ; après une impulsion, elle la lit toutes les 100 ms.
 
-Le seul endroit où la boucle peut vraiment attendre, c'est la connexion au broker. On a donc limité ces attentes à 2 s pour la connexion et 5 s pour la négociation TLS (au lieu de 30 s et 120 s par défaut), on espace les tentatives (5 s, 10, 20, 40, puis une par minute) et on n'en lance aucune pendant qu'un téléphone est posé. On l'a appris en testant : avec les valeurs par défaut, une borne qui n'arrivait pas à joindre le broker ne voyait plus du tout les téléphones.
+Le seul endroit où la boucle peut vraiment attendre, c'est la connexion au broker. On a donc limité ces attentes à 2 s pour la connexion et 5 s pour la négociation TLS (au lieu de 30 s et 120 s par défaut), on espace les tentatives (10 s, 20, 40, puis une par minute) et on n'en lance aucune pendant qu'un téléphone est posé. On l'a appris en testant : avec les valeurs par défaut, une borne qui n'arrivait pas à joindre le broker ne voyait plus du tout les téléphones.
 
 Les durées se comparent toujours par soustraction (`millis() - debut >= duree`). Comme ça, le calcul reste juste quand `millis()` repasse à zéro au bout de 49 jours, et c'est testé pour la détection du téléphone et pour l'anneau.
 
