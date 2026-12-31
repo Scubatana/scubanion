@@ -165,6 +165,10 @@ build:frontend:
 
 build:android:
   stage: build
+  # Le runner de l'IUT manque de mémoire pour Gradle : l'APK se construit sur un runner du projet (tag macmini,
+  # réservé aux branches et tags protégés). S'il est éteint, le job attend.
+  tags:
+    - macmini
   image: ghcr.io/cirruslabs/android-sdk:36
   variables:
     NUXT_PUBLIC_API_URL: https://scuba.picsou06.fr

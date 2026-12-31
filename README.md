@@ -95,7 +95,7 @@ Le code et le secret de la borne sont donnés par `php artisan bornes:creer`. Le
 
 ### CI/CD (GitLab)
 
-Le pipeline est décrit dans `.gitlab-ci.yml` et ne tourne que sur la branche par défaut (`master`) du dépôt GitLab `de402549/scubanion`. Les jobs portent l'étiquette `picsou06` : ils s'exécutent sur le runner Docker du VPS, pas sur celui de l'IUT.
+Le pipeline est décrit dans `.gitlab-ci.yml` et ne tourne que sur la branche par défaut (`master`) du dépôt GitLab `de402549/scubanion`. Les jobs portent l'étiquette `dind` (runner de l'IUT), sauf `build:android` : étiquette `macmini`, runner propre au projet, car le runner de l'IUT manque de mémoire pour Gradle. Si ce runner est éteint, le job attend.
 
 | Étape | Jobs | Rôle |
 |---|---|---|
