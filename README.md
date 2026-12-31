@@ -95,7 +95,7 @@ Le code et le secret de la borne sont donnés par `php artisan bornes:creer`. Le
 
 ### CI/CD (GitLab)
 
-Le pipeline est décrit dans `.gitlab-ci.yml` et ne tourne que sur la branche par défaut (`master`) du dépôt GitLab `de402549/scubanion`. Les jobs portent l'étiquette `dind` (runner de l'IUT), sauf `build:android` : étiquette `macmini`, runner propre au projet, car sur le runner de l'IUT Gradle s'arrête en cours de build (probablement faute de mémoire). Si ce runner est éteint, le job attend.
+Le pipeline est décrit dans `.gitlab-ci.yml` et ne tourne que sur la branche par défaut (`master`) du dépôt GitLab `de402549/scubanion`. Les jobs portent l'étiquette `dind` (runner de l'IUT), sauf `build:android` et `release:images` : étiquette `macmini`, runner propre au projet (machine virtuelle allumée à la demande), car sur le runner de l'IUT Gradle s'arrête en cours de build (probablement faute de mémoire) et Docker manque pour les images. Si ce runner est éteint, ces jobs attendent.
 
 | Étape | Jobs | Rôle |
 |---|---|---|
@@ -110,7 +110,7 @@ Le job `build:android` signe l'APK avec la clé de dev du dépôt : il attend le
 
 Le job `deploy` n'existe que si la variable `DEPLOY_SSH_KEY` est définie. Il attend trois variables CI/CD protégées, de type « Variable » : `DEPLOY_SSH_KEY`, `DEPLOY_KNOWN_HOSTS` et `DEPLOY_HOST`.
 
-Le job `release:images` n'existe que si la variable `DOCKERHUB_TOKEN` est définie. Il attend `DOCKERHUB_USERNAME` et `DOCKERHUB_TOKEN` (jeton d'accès DockerHub, masqué), et `DOCKERHUB_NAMESPACE` si les images vont dans une organisation plutôt que sur le compte. Il construit les images avec Docker-in-Docker : le runner doit l'autoriser (`privileged = true`).
+Le job `release:images` n'existe que si la variable `DOCKERHUB_TOKEN` est définie. Il attend `DOCKERHUB_USERNAME` et `DOCKERHUB_TOKEN` (jeton d'accès DockerHub, masqué), et `DOCKERHUB_NAMESPACE` si les images vont dans une organisation plutôt que sur le compte. Il construit les images avec Docker-in-Docker : le runner doit autoriser le service `docker:28-dind` en mode privilégié.
 
 ### Pull requests (GitHub)
 

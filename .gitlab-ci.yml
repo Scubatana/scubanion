@@ -283,6 +283,9 @@ release:
 
 release:images:
   stage: release
+  # Docker-in-Docker, refusé par le runner de l'IUT : runner du projet (tag macmini).
+  tags:
+    - macmini
   image: docker:28
   services:
     - name: docker:28-dind
