@@ -74,11 +74,11 @@ Envoie un coup de patte à un ami ([fonctionnalites-sociales.md](../fonctionnali
 - Un coup de patte par jour et par ami, heure de Paris : la contrainte unique de la table `cheers` le garantit, même si deux requêtes arrivent en même temps. Les deux amis peuvent s'en envoyer un chacun le même jour.
 - **409** si un coup de patte a déjà été envoyé à cet ami aujourd'hui, ou si le lien n'est qu'une invitation. **404** si le joueur n'est pas concerné.
 - Limite : 30 par minute et par joueur, puis **429**.
-- Pas encore de notification à l'ami : elle viendra avec les notifications (§ 7). L'ami le voit dans l'app, sur sa liste et sur la fiche.
+- Pas encore de notification à l'ami : elle viendra avec les notifications (§ 7). L'ami le voit dans l'app, sur sa liste, sur la fiche et dans leur conversation ([messages.md](messages.md)).
 
 ## `DELETE /me/friends/{id}`
 
-Supprime le lien, quel que soit son état : refuser une invitation reçue, annuler une invitation envoyée, ou retirer un ami. **404** si le joueur n'est pas concerné.
+Supprime le lien, quel que soit son état : refuser une invitation reçue, annuler une invitation envoyée, ou retirer un ami. Retirer un ami efface aussi leur conversation, pour les deux ([messages.md](messages.md)). **404** si le joueur n'est pas concerné.
 
 ## Ajout par QR code
 

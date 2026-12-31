@@ -5,6 +5,8 @@ import { REPORT_COMMENT_MAX, REPORT_REASONS, type ReportReason } from "~/utils/s
 const props = defineProps<{
 	playerId: number;
 	pseudo: string;
+	// Le message signalé, quand le signalement part d'une conversation.
+	message?: { id: number; body: string };
 }>();
 
 const emit = defineEmits<{
@@ -28,7 +30,7 @@ async function submit(): Promise<void> {
 	error.value = "";
 
 	try {
-		const message = await report(props.playerId, reason.value, comment.value);
+		const message = await report(props.playerId, reason.value, comment.value, props.message?.id ?? null);
 
 		if (alsoBlock.value) {
 			await block(props.playerId);
@@ -57,6 +59,7 @@ useSheet(close);
 			<form class="card stack-tight sheet" role="dialog" aria-modal="true" aria-labelledby="report-title" novalidate @submit.prevent="submit">
 				<span id="report-title" class="section-title">Signaler {{ pseudo }}</span>
 				<p class="gallery-note">L'équipe examinera ton signalement. {{ pseudo }} ne saura pas que tu l'as signalé.</p>
+				<blockquote v-if="message" class="reported-message">{{ message.body }}</blockquote>
 
 				<div class="field">
 					<label>Motif</label>
@@ -104,6 +107,19 @@ useSheet(close);
 </template>
 
 <style scoped>
+.reported-message {
+	max-height: 96px;
+	margin: 0;
+	padding: 10px 12px;
+	overflow-y: auto;
+	border-left: 3px solid var(--ocean-light);
+	border-radius: var(--radius-sm);
+	background: var(--paper);
+	font-size: 14px;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+
 .reason-list {
 	flex-wrap: wrap;
 }
