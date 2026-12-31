@@ -9,6 +9,7 @@ export function useConversations() {
 	const conversations = useState<Conversation[]>("conversations-list", () => []);
 	const loaded = useState<boolean>("conversations-loaded", () => false);
 	const generation = useState<number>("conversations-generation", () => 0);
+	const checkedAt = useState<number>("conversations-checked-at", () => 0);
 	const edits = useState<number>("conversations-edits", () => 0);
 	const unread = computed(() => conversations.value.reduce((total, conversation) => total + conversation.unread, 0));
 
@@ -46,8 +47,15 @@ export function useConversations() {
 		}
 
 		generation.value++;
+		checkedAt.value = Date.now();
 		conversations.value = view.conversations;
 		loaded.value = true;
+	}
+
+	async function loadIfStale(maxAgeMs: number): Promise<void> {
+		if (Date.now() - checkedAt.value >= maxAgeMs) {
+			await load();
+		}
 	}
 
 	async function open(id: number): Promise<void> {
@@ -201,9 +209,10 @@ export function useConversations() {
 	function reset(): void {
 		close();
 		generation.value++;
+		checkedAt.value = 0;
 		conversations.value = [];
 		loaded.value = false;
 	}
 
-	return { conversations, unread, loaded, openId, items, before, threadLoaded, gone, load, open, close, refresh, loadOlder, send, reset };
+	return { conversations, unread, loaded, openId, items, before, threadLoaded, gone, load, loadIfStale, open, close, refresh, loadOlder, send, reset };
 }

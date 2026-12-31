@@ -54,6 +54,10 @@ const scarf = { id: "paw_scarf", label: "Foulard de l'amitié", category: "neck"
 
 function answer(friends: FriendsView & { unlocked?: string[] }): void {
 	httpRequest.mockImplementation(async (_method: string, url: string) => {
+		if (url.endsWith("/me/conversations")) {
+			return { status: 200, data: { unread: 0, conversations: [] } };
+		}
+
 		if (url.endsWith("/companion/catalog")) {
 			return { status: 200, data: { categories: [], species: [], colors: [], accessories: [scarf] } };
 		}
@@ -116,6 +120,10 @@ describe("page Amis", () => {
 
 		function answerMe(me: { status: number; data: unknown }): void {
 			httpRequest.mockImplementation(async (_method: string, url: string) => {
+				if (url.endsWith("/me/conversations")) {
+					return { status: 200, data: { unread: 0, conversations: [] } };
+				}
+
 				if (url.endsWith("/me")) {
 					return me;
 				}
