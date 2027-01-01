@@ -132,7 +132,7 @@ export function pendingEntries(ledger: StepLedger, today: string): StepEntry[] {
 	const oldest = oldestKeptDay(today);
 
 	return Object.keys(ledger.days)
-		.sort()
+		.sort((first, second) => Number(first > second) - Number(first < second))
 		.filter((day) => day >= oldest && ledger.days[day] > (ledger.synced[day] ?? 0))
 		.map((day) => ({ day, steps: ledger.days[day] }));
 }
