@@ -175,6 +175,22 @@ describe("useAuth", () => {
 		expect(httpRequest.mock.calls[0][3].days[0].steps).toBe(240);
 	});
 
+	it("stops counting for good even when counting starts again during the logout", async () => {
+		await useSession().open("jeton-1", true);
+		usePlayer().player.value = { ...newPlayer, profile_completed: true };
+		httpRequest.mockImplementation(async (_method: string, url: string) => {
+			if (url.endsWith("/auth/logout")) {
+				await useSteps().start(true);
+			}
+
+			return { status: 204, data: null };
+		});
+
+		await useAuth().logout();
+
+		expect(useSteps().status.value).toBe("idle");
+	});
+
 	it("clears the session on logout even when the server is unreachable", async () => {
 		await useSession().open("jeton-1", true);
 		httpRequest.mockRejectedValue(new TypeError("Failed to fetch"));
