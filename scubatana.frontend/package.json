@@ -26,8 +26,8 @@
     "leaflet": "^1.9.4",
     "nuxt": "4.7.1",
     "qrcode": "^1.5.4",
-    "vue": "^3.5.28",
-    "vue-router": "^5.5.3"
+    "vue": "^3.5.48",
+    "vue-router": "^5.7.7"
   },
   "devDependencies": {
     "@capacitor/cli": "^8.6.3",
@@ -38,8 +38,8 @@
     "@vitest/coverage-v8": "^5.1.2",
     "@vue/test-utils": "^2.6.0",
     "happy-dom": "^21.0.4",
-    "oxc-parser": "^0.160.0",
-    "typescript": "^7.0.2",
+    "oxc-parser": "^0.165.1",
+    "typescript": "^7.1.2",
     "vitest": "^5.1.2"
   }
 }
