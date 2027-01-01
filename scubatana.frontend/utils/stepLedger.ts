@@ -121,7 +121,11 @@ export function applyRecorded(ledger: StepLedger, buckets: RecordedBucket[]): St
 		days[day] = Math.max(days[day] ?? 0, steps);
 	}
 
-	return { ...ledger, days };
+	// Ces pas sont aussi dans le prochain relevé du capteur : il sert alors de nouveau point de départ.
+	const readingDay = ledger.lastReadingDay;
+	const caughtUp = readingDay !== null && (days[readingDay] ?? 0) > (ledger.days[readingDay] ?? 0);
+
+	return { ...ledger, days, lastSensorCount: caughtUp ? null : ledger.lastSensorCount };
 }
 
 export function unsyncedSteps(ledger: StepLedger, day: string): number {
