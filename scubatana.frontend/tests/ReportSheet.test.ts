@@ -93,6 +93,9 @@ describe("ReportSheet", () => {
 		choose("Autre");
 		await send();
 		expect(document.querySelector(".form-error")?.textContent).toBe("Ton signalement est envoyé, mais le blocage a échoué. Réessaie.");
+		expect(document.querySelector("button[type=submit]")?.textContent?.trim()).toBe("Réessayer le blocage");
+		expect(document.querySelector<HTMLTextAreaElement>("textarea")?.disabled).toBe(true);
+		expect([...document.querySelectorAll<HTMLButtonElement>("[role=radio]")].every((option) => option.disabled)).toBe(true);
 
 		await send();
 
