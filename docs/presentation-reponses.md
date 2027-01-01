@@ -198,8 +198,8 @@ Ce qu'a changé la relecture (détail dans [bmc-reponses-relecture.md](bmc-repon
 
 | Membre | Référent du lot | Étape du pipeline |
 | ------ | --------------- | ----------------- |
-| BANDIERAS Thomas | CI/CD et infrastructure | Tests et SonarQube |
-| DALMASSO Evan | App mobile, appui infra | Déploiement |
+| BANDIERAS Thomas | Développeur application | Tests de l'application |
+| DALMASSO Evan | CI/CD et infrastructure, app mobile | SonarQube et déploiement |
 | KARROUCHI Hamza | Serveur et données | Build et images DockerHub |
 | LESUEUR Shaleena | Borne IoT | Monitoring et passage à l'échelle |
 
