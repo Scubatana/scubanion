@@ -12,6 +12,13 @@ Scubanion est un compagnon virtuel, façon Tamagotchi, qui évolue grâce à la 
 
 ## Présentation
 
+<p align="center">
+  <img src="docs/images/app-accueil.png" alt="Écran Accueil" width="200">
+  <img src="docs/images/app-carte.png" alt="Écran Carte" width="200">
+  <img src="docs/images/app-quetes.png" alt="Écran Quêtes" width="200">
+  <img src="docs/images/app-compagnon.png" alt="Écran Compagnon" width="200">
+</p>
+
 ### Fonctionnement
 
 - **Marcher** : le podomètre du téléphone compte les pas, qui donnent de l'XP au compagnon.
