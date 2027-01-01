@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { readableMessage } from "~/utils/apiError";
+import type { PanelInsets } from "~/composables/useSnapPanel";
 import { formatDistance, nearbyEntries, searchEntries, type BoundingBox, type Coordinates, type MapFilter, type NearbyMapEntry } from "~/utils/map";
+import type { PanelSnap } from "~/utils/snapPanel";
 
 const { center, playerLocation, placeTypes, loaded, fromCache, entriesFor, load, recenterOnPlayer, moveTo } = useMap();
 const { pending: pendingPassages, submitting: submittingPassage, scan: scanPassage } = usePassages();
 
-const mapView = ref<{ flyTo: (point: Coordinates, zoom?: number) => void; zoomBy: (step: number) => void } | null>(null);
+const mapView = ref<{ flyTo: (point: Coordinates, insets?: PanelInsets, zoom?: number) => void; reveal: (point: Coordinates, insets: PanelInsets) => void; zoomBy: (step: number) => void } | null>(null);
 const loading = ref(false);
 const loadError = ref("");
 const locationNotice = ref("");
@@ -31,133 +33,24 @@ const listed = computed<NearbyMapEntry[]>(() => {
 const selectedEntry = computed(() => allEntries.value.find((entry) => entry.key === selectedKey.value) ?? null);
 const offline = computed(() => !online.value || tilesFailed.value);
 
-const SHEET_MIN_HEIGHT = 44;
-const SHEET_BOTTOM_OFFSET = 76;
-const SHEET_TOP_GAP = 10;
 const mapTop = ref<HTMLElement | null>(null);
-const sheetMaxHeight = ref(520);
-const sheetHeight = ref(SHEET_MIN_HEIGHT);
-const sheetDragging = ref(false);
-const sheetExpanded = computed(() => sheetHeight.value > SHEET_MIN_HEIGHT + 20);
-const effectiveSheetHeight = computed(() => (searching.value ? sheetMaxHeight.value : sheetHeight.value));
-const sheetContentVisible = computed(() => sheetExpanded.value || searching.value);
-let dragStartY = 0;
-let dragStartHeight = 0;
-let dragMoved = false;
-
-function updateSheetMaxHeight(): void {
-	const viewportHeight = window.visualViewport?.height ?? window.innerHeight;
-	const topHeight = mapTop.value?.getBoundingClientRect().height ?? 0;
-	sheetMaxHeight.value = viewportHeight - SHEET_BOTTOM_OFFSET - topHeight - SHEET_TOP_GAP;
-
-	if (sheetHeight.value > sheetMaxHeight.value) {
-		sheetHeight.value = sheetMaxHeight.value;
-	}
-}
-
-function openSheet(): void {
-	sheetHeight.value = sheetMaxHeight.value;
-}
-
-function closeSheet(): void {
-	sheetHeight.value = SHEET_MIN_HEIGHT;
-}
-
-const SHEET_PEEK_HEIGHT = 190;
-
-function peekSheet(): void {
-	sheetHeight.value = SHEET_PEEK_HEIGHT;
-}
-
-function dragStart(clientY: number): void {
-	sheetDragging.value = true;
-	dragMoved = false;
-	dragStartY = clientY;
-	dragStartHeight = sheetHeight.value;
-}
-
-function dragMove(clientY: number): void {
-	if (!sheetDragging.value) {
-		return;
+const bottomNav = ref<{ $el: HTMLElement } | null>(null);
+const panel = ref<{ insets: () => PanelInsets } | null>(null);
+const panelSnap = ref<PanelSnap>("collapsed");
+const showCard = computed(() => selectedEntry.value !== null && !searching.value);
+const panelTitle = computed(() => {
+	if (searching.value) {
+		return "Résultats en PACA";
 	}
 
-	const delta = dragStartY - clientY;
-
-	if (Math.abs(delta) > 4) {
-		dragMoved = true;
-	}
-
-	sheetHeight.value = Math.min(sheetMaxHeight.value, Math.max(SHEET_MIN_HEIGHT, dragStartHeight + delta));
-}
-
-function dragEnd(): void {
-	if (!sheetDragging.value) {
-		return;
-	}
-
-	sheetDragging.value = false;
-
-	if (!dragMoved) {
-		if (sheetExpanded.value) {
-			closeSheet();
-		} else {
-			openSheet();
-		}
-
-		return;
-	}
-
-	const SNAP_THRESHOLD = 32;
-
-	if (sheetHeight.value > dragStartHeight + SNAP_THRESHOLD) {
-		openSheet();
-	} else if (sheetHeight.value < dragStartHeight - SNAP_THRESHOLD) {
-		closeSheet();
-	} else if (sheetExpanded.value) {
-		openSheet();
-	} else {
-		closeSheet();
-	}
-}
-
-function onSheetHandleTouchStart(event: TouchEvent): void {
-	dragStart(event.touches[0].clientY);
-}
-
-function onSheetHandleTouchMove(event: TouchEvent): void {
-	if (sheetDragging.value) {
-		event.preventDefault();
-	}
-
-	dragMove(event.touches[0].clientY);
-}
-
-function onSheetHandleMouseDown(event: MouseEvent): void {
-	dragStart(event.clientY);
-
-	function onMouseMove(moveEvent: MouseEvent): void {
-		dragMove(moveEvent.clientY);
-	}
-
-	function onMouseUp(): void {
-		dragEnd();
-		window.removeEventListener("mousemove", onMouseMove);
-		window.removeEventListener("mouseup", onMouseUp);
-	}
-
-	window.addEventListener("mousemove", onMouseMove);
-	window.addEventListener("mouseup", onMouseUp);
-}
-
-onMounted(() => {
-	updateSheetMaxHeight();
-	window.addEventListener("resize", updateSheetMaxHeight);
-	window.visualViewport?.addEventListener("resize", updateSheetMaxHeight);
+	return selectedEntry.value?.name ?? "Sur la carte";
 });
+const panelSubtitle = computed(() => (showCard.value ? selectedEntry.value?.subtitle ?? "" : ""));
 
-onBeforeUnmount(() => {
-	window.removeEventListener("resize", updateSheetMaxHeight);
-	window.visualViewport?.removeEventListener("resize", updateSheetMaxHeight);
+watch(searchQuery, () => {
+	if (searching.value) {
+		panelSnap.value = "open";
+	}
 });
 
 function onMoved(middle: Coordinates, box: BoundingBox): void {
@@ -165,15 +58,35 @@ function onMoved(middle: Coordinates, box: BoundingBox): void {
 	visible.value = box;
 }
 
-function select(entry: NearbyMapEntry): void {
-	selectedKey.value = entry.key;
-	peekSheet();
+async function showEntry(key: string): Promise<PanelInsets | null> {
+	selectedKey.value = key;
 	searchQuery.value = "";
-	mapView.value?.flyTo(entry.coordinates);
+	panelSnap.value = "middle";
+
+	if (document.activeElement instanceof HTMLInputElement) {
+		document.activeElement.blur();
+	}
+
+	await nextTick();
+
+	return panel.value?.insets() ?? null;
 }
 
-function selectKey(key: string): void {
-	selectedKey.value = key;
+async function select(entry: NearbyMapEntry): Promise<void> {
+	mapView.value?.flyTo(entry.coordinates, await showEntry(entry.key) ?? undefined);
+}
+
+async function selectKey(key: string): Promise<void> {
+	const insets = await showEntry(key);
+
+	if (insets !== null && selectedEntry.value !== null) {
+		mapView.value?.reveal(selectedEntry.value.coordinates, insets);
+	}
+}
+
+function closeCard(): void {
+	selectedKey.value = null;
+	panelSnap.value = "collapsed";
 }
 
 async function refresh(): Promise<void> {
@@ -197,7 +110,7 @@ async function locateMe(): Promise<void> {
 	locationNotice.value = "";
 
 	if (await recenterOnPlayer()) {
-		mapView.value?.flyTo(playerLocation.value ?? center.value, 15);
+		mapView.value?.flyTo(playerLocation.value ?? center.value, panel.value?.insets(), 15);
 	} else {
 		locationNotice.value = "Position indisponible.";
 	}
@@ -260,7 +173,7 @@ onBeforeUnmount(() => {
 				<label class="map-search">
 					<span class="sr-only">Rechercher un lieu</span>
 					<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
-					<input v-model="searchQuery" type="search" autocomplete="off" placeholder="Rechercher un lieu en PACA" @focus="openSheet">
+					<input v-model="searchQuery" type="search" autocomplete="off" placeholder="Rechercher un lieu en PACA" @focus="panelSnap = 'open'">
 				</label>
 				<div class="map-chips" role="tablist" aria-label="Filtrer la carte">
 					<button class="map-chip" :class="{ active: activeFilter === 'all' }" type="button" @click="activeFilter = 'all'">Tout</button>
@@ -273,68 +186,53 @@ onBeforeUnmount(() => {
 				</div>
 			</div>
 
-			<div class="map-buttons" :style="{ '--sheet-peek': Math.min(effectiveSheetHeight, SHEET_PEEK_HEIGHT) + 'px' }">
-				<button class="map-round" type="button" aria-label="Zoomer" @click="mapView?.zoomBy(1)">+</button>
-				<button class="map-round" type="button" aria-label="Dézoomer" @click="mapView?.zoomBy(-1)">−</button>
-				<button class="map-round locate" type="button" aria-label="Centrer sur ma position" @click="locateMe">
-					<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>
-				</button>
-			</div>
-
-			<div class="map-sheet" :class="{ dragging: sheetDragging }" :style="{ height: effectiveSheetHeight + 'px' }">
-				<button
-					class="map-sheet-handle"
-					type="button"
-					:aria-label="sheetExpanded ? 'Réduire la liste' : 'Afficher la liste'"
-					@touchstart="onSheetHandleTouchStart"
-					@touchmove="onSheetHandleTouchMove"
-					@touchend="dragEnd"
-					@touchcancel="dragEnd"
-					@mousedown="onSheetHandleMouseDown"
-				><span></span></button>
-
-				<div v-show="sheetContentVisible || (selectedEntry && !searching)">
-					<div v-if="selectedEntry && !searching" class="map-selected">
-						<div class="row-between">
-							<div>
-								<b>{{ selectedEntry.name }}</b>
-								<span class="eyebrow block-eyebrow">{{ selectedEntry.subtitle }}</span>
-							</div>
-							<button class="map-close" type="button" aria-label="Fermer" @click="selectedKey = null">✕</button>
-						</div>
-						<template v-if="selectedEntry.kind === 'terminal'">
-							<span class="status-badge" :class="{ online: selectedEntry.online }">{{ selectedEntry.online ? "Borne en ligne" : "Borne hors ligne" }}</span>
-							<span v-if="pendingPassages.length > 0" class="eyebrow">{{ pendingPassages.length }} passage{{ pendingPassages.length > 1 ? "s" : "" }} en attente de réseau</span>
-							<template v-if="manualPassageEnabled">
-								<button v-if="!showManualPassage" class="btn btn-ghost compact-btn" type="button" @click="showManualPassage = true">Saisir un jeton de borne</button>
-								<form v-else class="stack-tight" novalidate @submit.prevent="submitManualPassage">
-									<input v-model="manualPassageToken" class="big-input" type="text" autocomplete="off" placeholder="Jeton ou URL de la borne" aria-label="Jeton ou URL de la borne">
-									<button class="btn btn-primary compact-btn" type="submit" :disabled="submittingPassage">{{ submittingPassage ? "Envoi…" : "Valider le passage" }}</button>
-								</form>
-							</template>
-						</template>
+			<SnapPanel ref="panel" v-model:snap="panelSnap" :title="panelTitle" :subtitle="panelSubtitle" :fit="showCard" :above="mapTop" :below="bottomNav?.$el ?? null">
+				<template #floating>
+					<div class="map-buttons">
+						<button class="map-round" type="button" aria-label="Zoomer" @click="mapView?.zoomBy(1)">+</button>
+						<button class="map-round" type="button" aria-label="Dézoomer" @click="mapView?.zoomBy(-1)">−</button>
+						<button class="map-round locate" type="button" aria-label="Centrer sur ma position" @click="locateMe">
+							<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>
+						</button>
 					</div>
+				</template>
 
-					<template v-else>
-						<span class="section-title">{{ searching ? "Résultats en PACA" : "Sur la carte" }}</span>
-						<p v-if="listed.length === 0" class="gallery-note">{{ searching ? "Aucun lieu ne porte ce nom." : "Aucun lieu ici : déplace la carte." }}</p>
-						<div class="map-list">
-							<button v-for="entry in listed" :key="entry.key" class="nearby-row" type="button" @click="select(entry)">
-								<span class="nearby-badge" :class="{ square: entry.kind === 'terminal' }" :style="{ backgroundColor: entry.color }"></span>
-								<span class="nearby-copy">
-									<b>{{ entry.name }}</b>
-									<span class="eyebrow">{{ entry.subtitle }}</span>
-								</span>
-								<span class="nearby-distance">{{ formatDistance(entry.distanceMeters) }}</span>
-							</button>
-						</div>
+				<template v-if="showCard" #action>
+					<button class="map-close" type="button" aria-label="Fermer" @click="closeCard">✕</button>
+				</template>
+
+				<div v-if="showCard && selectedEntry" class="map-selected">
+					<template v-if="selectedEntry.kind === 'terminal'">
+						<span class="status-badge" :class="{ online: selectedEntry.online }">{{ selectedEntry.online ? "Borne en ligne" : "Borne hors ligne" }}</span>
+						<span v-if="pendingPassages.length > 0" class="eyebrow">{{ pendingPassages.length }} passage{{ pendingPassages.length > 1 ? "s" : "" }} en attente de réseau</span>
 					</template>
-
-					<p v-if="locationNotice" class="gallery-note">{{ locationNotice }}</p>
-					<p v-if="fromCache" class="gallery-note">Lieux de ta dernière connexion.</p>
+					<template v-if="selectedEntry.kind === 'terminal' && manualPassageEnabled">
+						<button v-if="!showManualPassage" class="btn btn-ghost compact-btn" type="button" @click="showManualPassage = true">Saisir un jeton de borne</button>
+						<form v-else class="stack-tight" novalidate @submit.prevent="submitManualPassage">
+							<input v-model="manualPassageToken" class="big-input" type="text" autocomplete="off" placeholder="Jeton ou URL de la borne" aria-label="Jeton ou URL de la borne">
+							<button class="btn btn-primary compact-btn" type="submit" :disabled="submittingPassage">{{ submittingPassage ? "Envoi…" : "Valider le passage" }}</button>
+						</form>
+					</template>
 				</div>
-			</div>
 
+				<template v-else>
+					<p v-if="listed.length === 0" class="gallery-note">{{ searching ? "Aucun lieu ne porte ce nom." : "Aucun lieu ici : déplace la carte." }}</p>
+					<div class="map-list">
+						<button v-for="entry in listed" :key="entry.key" class="nearby-row" type="button" @click="select(entry)">
+							<span class="nearby-badge" :class="{ square: entry.kind === 'terminal' }" :style="{ backgroundColor: entry.color }"></span>
+							<span class="nearby-copy">
+								<b>{{ entry.name }}</b>
+								<span class="eyebrow">{{ entry.subtitle }}</span>
+							</span>
+							<span class="nearby-distance">{{ formatDistance(entry.distanceMeters) }}</span>
+						</button>
+					</div>
+				</template>
+
+				<p v-if="fromCache" class="gallery-note">Lieux de ta dernière connexion.</p>
+			</SnapPanel>
+
+			<p v-if="locationNotice" class="map-notice" role="status">{{ locationNotice }}</p>
 			<p v-if="loading && !loaded" class="gallery-note map-loading">Chargement…</p>
 			<div v-if="loadError" class="card stack-tight map-error">
 				<p class="form-error">{{ loadError }}</p>
@@ -342,7 +240,7 @@ onBeforeUnmount(() => {
 			</div>
 		</template>
 
-		<BottomNav />
+		<BottomNav ref="bottomNav" />
 	</div>
 </template>
 
@@ -363,7 +261,7 @@ onBeforeUnmount(() => {
 }
 
 .map-page :deep(.leaflet-top) {
-	top: calc(max(env(safe-area-inset-top, 0px), 12px) + 126px);
+	top: 116px;
 }
 
 .map-top {
@@ -375,7 +273,7 @@ onBeforeUnmount(() => {
 	display: flex;
 	flex-direction: column;
 	gap: 10px;
-	padding: calc(max(env(safe-area-inset-top, 0px), 12px) + 8px) 14px 0;
+	padding: 14px 14px 0;
 	pointer-events: none;
 }
 
@@ -464,10 +362,6 @@ onBeforeUnmount(() => {
 }
 
 .map-buttons {
-	position: absolute;
-	right: 14px;
-	bottom: calc(max(220px, var(--sheet-peek) + 90px) + env(safe-area-inset-bottom, 0px));
-	z-index: 500;
 	display: flex;
 	flex-direction: column;
 	gap: 10px;
@@ -497,53 +391,22 @@ onBeforeUnmount(() => {
 	color: var(--coral-dark);
 }
 
-.map-sheet {
-	position: absolute;
-	left: 0;
-	right: 0;
-	bottom: calc(76px + env(safe-area-inset-bottom, 0px));
-	z-index: 600;
-	display: flex;
-	flex-direction: column;
-	gap: 10px;
-	padding: 6px 18px 14px;
-	border-radius: var(--radius-lg) var(--radius-lg) 0 0;
-	background: var(--white);
-	box-shadow: 0 -10px 30px -18px rgba(30, 58, 66, 0.45);
-	overflow: hidden;
-	transition: height 0.3s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.map-sheet.dragging {
-	transition: none;
-}
-
-.map-sheet-handle {
-	display: flex;
-	justify-content: center;
-	align-self: center;
-	width: 100%;
-	max-width: 160px;
-	padding: 18px 30px;
-	margin: -12px 0;
-	border: none;
-	background: none;
-	touch-action: none;
-}
-
-.map-sheet-handle span {
-	display: block;
-	width: 40px;
-	height: 5px;
-	border-radius: 999px;
-	background: var(--mist);
-}
-
 .map-list {
 	display: flex;
 	flex-direction: column;
-	overflow-y: auto;
-	overscroll-behavior: contain;
+}
+
+.map-notice {
+	position: absolute;
+	top: 130px;
+	left: 14px;
+	z-index: 500;
+	padding: 8px 14px;
+	border-radius: 999px;
+	background: var(--white);
+	box-shadow: var(--shadow-soft);
+	font-size: 13px;
+	font-weight: 600;
 }
 
 .map-selected {
@@ -553,16 +416,14 @@ onBeforeUnmount(() => {
 }
 
 .map-close {
-	width: 32px;
-	height: 32px;
+	flex: none;
+	width: 44px;
+	height: 44px;
+	margin: 14px 14px 0 0;
 	border: none;
 	border-radius: 50%;
 	background: var(--mist);
 	color: var(--ink);
-}
-
-.block-eyebrow {
-	display: block;
 }
 
 .status-badge {
