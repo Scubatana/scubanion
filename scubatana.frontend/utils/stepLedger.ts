@@ -1,7 +1,7 @@
 export interface StepLedger {
 	lastSensorCount: number | null;
 	lastReadingDay: string | null;
-	// Pas du jour du dernier relevé avant que l'historique du téléphone ne les complète, jusqu'au relevé suivant.
+	// Total du capteur pour le jour du dernier relevé, tant qu'il est en retard sur l'historique du téléphone.
 	beforeRecorded: number | null;
 	since: number | null;
 	days: Record<string, number>;
@@ -91,7 +91,7 @@ export function applyReading(ledger: StepLedger, sensorCount: number, today: str
 		...ledger,
 		lastSensorCount: sensorCount,
 		lastReadingDay: today,
-		beforeRecorded: null,
+		beforeRecorded: fromSensor < counted ? fromSensor : null,
 		days: keepRecent({ ...ledger.days, [today]: Math.max(counted, fromSensor) }, today),
 		synced: keepRecent(ledger.synced, today)
 	};

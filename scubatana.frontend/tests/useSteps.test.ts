@@ -254,6 +254,23 @@ describe("useSteps", () => {
 		expect(JSON.parse(mocks.storage.get("steps.ledger.7") ?? "{}").days[today]).toBe(3001);
 	});
 
+	it("does not add the steps again when the sensor first repeats an old count", async () => {
+		answerSyncWith(0);
+		const today = localDay(new Date());
+		mocks.storage.set("steps.ledger.7", JSON.stringify({ lastSensorCount: 50000, lastReadingDay: today, since: Date.now() - 60000, days: { [today]: 1000 }, synced: {} }));
+		mocks.recorded = [{ start: Date.now(), steps: 3000 }];
+		const steps = useSteps();
+
+		await steps.start(true);
+
+		for (const count of [50200, 52000, 52001]) {
+			mocks.emit?.(count);
+			await settle();
+		}
+
+		expect(JSON.parse(mocks.storage.get("steps.ledger.7") ?? "{}").days[today]).toBe(3001);
+	});
+
 	it("keeps the steps of the morning when the phone only recorded those walked after a new login", async () => {
 		answerSyncWith(0);
 		const today = localDay(new Date());
