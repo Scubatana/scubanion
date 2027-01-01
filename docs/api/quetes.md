@@ -52,7 +52,7 @@ Une quête est donnée à un joueur (automatiquement selon son ambition ou sa zo
 | -------- | ----------------- |
 | `auto` | rien : le serveur fait avancer la tâche seul (les pas) |
 | `checkin` | rien d'obligatoire : la tâche se valide toute seule avec la position envoyée chaque minute. Un bouton « Je suis sur place » envoie la position tout de suite |
-| `photo` | un bouton « Prendre la photo » ouvre l'appareil photo. La photo reste sur le téléphone, dans l'album « Mes souvenirs » ; l'app n'envoie que la position du moment |
+| `photo` | un bouton « Prendre la photo » ouvre l'appareil photo, jamais la galerie : sans appareil photo sur le téléphone, l'app l'explique et n'envoie rien. La photo reste sur le téléphone, dans l'album « Mes souvenirs » ; l'app n'envoie que la position du moment |
 | `scan` | envoyer le code scanné |
 | `answer` | afficher les questions et envoyer les réponses une par une |
 | `meet` | proposer de valider une rencontre (bouton « Valider une rencontre », voir [rencontres.md](rencontres.md)) : la tâche avance toute seule quand une rencontre avec un autre joueur est validée, par QR ou à une borne |

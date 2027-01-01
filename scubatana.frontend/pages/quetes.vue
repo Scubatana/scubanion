@@ -2,6 +2,7 @@
 import { readableMessage } from "~/utils/apiError";
 import { currentPosition, LOCATION_CONSENT_OFF, type CurrentPosition } from "~/utils/geolocation";
 import { formatCount } from "~/utils/labels";
+import { NO_CAMERA, photoCaptureAvailable } from "~/utils/photoCapture";
 import { jpegThumbnail, photoId, taskPlace } from "~/utils/photos";
 import { actionMessage, currentQuestion, rewardLabel, statusLabel, taskFill } from "~/utils/quests";
 import type { PlayerQuest, QuestTask } from "~/utils/types";
@@ -15,7 +16,7 @@ const loadError = ref("");
 const meeting = ref(false);
 const busy = ref<string | null>(null);
 const errors = ref<Record<string, string>>({});
-const notice = ref("");
+const notice = useNotice();
 const codes = ref<Record<number, string>>({});
 const camera = ref<HTMLInputElement | null>(null);
 const photoTarget = ref<{ quest: PlayerQuest; task: QuestTask } | null>(null);
@@ -82,8 +83,14 @@ function checkIn(quest: PlayerQuest, task: QuestTask): void {
 }
 
 function openCamera(quest: PlayerQuest, task: QuestTask): void {
-	photoTarget.value = { quest, task };
-	camera.value?.click();
+	void run(`task-${task.id}`, async () => {
+		if (!(await photoCaptureAvailable())) {
+			throw new Error(NO_CAMERA);
+		}
+
+		photoTarget.value = { quest, task };
+		camera.value?.click();
+	});
 }
 
 function photoTaken(event: Event): void {
@@ -162,11 +169,11 @@ onMounted(() => {
 		</div>
 		<MeetSheet v-if="meeting" @close="meeting = false" />
 		<div class="content">
-			<div v-if="flushNotice" class="card stack-tight" role="alert">
+			<div v-if="flushNotice" class="card stack-tight pinned-alert" role="alert">
 				<p class="form-error">{{ flushNotice }}</p>
 				<button class="btn btn-ghost compact-btn" type="button" @click="clearFlushError()">Compris</button>
 			</div>
-			<p v-if="notice" class="card quest-notice">{{ notice }}</p>
+			<p v-if="notice" class="toast" role="status">{{ notice }}</p>
 			<div v-for="quest in quests" :key="quest.id" class="card stack-tight">
 				<div class="row-between">
 					<span class="section-title">{{ quest.name }}</span>
@@ -212,7 +219,7 @@ onMounted(() => {
 				<span class="album-link-arrow" aria-hidden="true">›</span>
 			</NuxtLink>
 			<p v-if="!loading && !loadError && quests.length === 0" class="gallery-note note-self-centered">Aucune quête pour le moment.</p>
-			<p v-if="loading && quests.length === 0" class="gallery-note note-self-centered">Chargement…</p>
+			<AppLoader v-if="loading && quests.length === 0" />
 			<div v-if="loadError" class="card stack-tight">
 				<p class="form-error">{{ loadError }}</p>
 				<button class="btn btn-ghost" type="button" :disabled="loading" @click="refresh">Réessayer</button>
