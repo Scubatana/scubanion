@@ -149,9 +149,12 @@ abouti est repris ci-dessus : `D3` dans **A1** (`D2` a été tranchée le 13/10)
 
 | Échéance      | Date                                       | Contenu                                                       |
 | --------------- | ------------------------------------------ | ------------------------------------------------------------- |
-| Rendu           | **samedi 12/12/2026**                | Dépôt GitLab IUT + documentation                            |
-| Soutenance      | **mercredi 13/01/2027**, après-midi | Présentation et démo                                        |
+| Rendu           | **mardi 05/01/2027, 17 h**           | Code et rapport, déposés sur Moodle                         |
+| Support         | **lundi 18/01/2027, 23 h 55**        | Diapositives de la soutenance, déposées sur Moodle          |
+| Soutenance      | **mardi 19/01/2027** (groupe des alternants, à confirmer) | Présentation de 10 min et 10 min de questions, avec démo |
 | Contrôle R5.07 | à confirmer                               | Écrit individuel de 60 min sur le cours, avec un peu de code |
+
+Ces dates viennent de la lettre de commande et de Moodle. Les § 2 et 9 gardent celles que l'équipe s'était fixées avant de les recevoir : gel et rendu interne le 12/12/2026, soutenance le 13/01/2027.
 
 Jalons intermédiaires : § 9.
 
@@ -275,9 +278,15 @@ Modèle de données (v0, à affiner). Les tables déjà créées sont décrites 
 
 - [ ] Le projet est commun à **R5.01** (management d'une équipe de projet), **R5.13** (économie durable et numérique), **R5.04** (programmation avancée) et **R5.07** (automatisation de la chaîne de production).
 - [ ] Les technologies sont libres, mais **chaque choix est motivé** et l'architecture est adaptée (exemple du cours : base de données ou fichier JSON). L'équipe se débrouille seule sur les technos qu'elle a choisies.
-- [ ] Rendu : dépôt GitLab IUT + documentation, le 12/12. Soutenance le 13/01 après-midi.
+- [ ] Rendu et soutenance : dates au § 3.
 
-La lettre de commande et les consignes détaillées de R5.01, R5.13 et R5.04 n'ont pas été communiquées : **à compléter dès réception**.
+La lettre de commande, reçue depuis, ajoute ces points :
+
+- [ ] User story de la solution.
+- [ ] Plan de communication interne.
+- [ ] Pitch elevator de trois minutes (le flyer `scubatana.demo/flyer.html` en est la base).
+- [ ] Couche de service **oneM2M**, citée dans les contraintes de programmation avancée. L'équipe l'a écartée en v1 (D5, [r504-justifications.md](r504-justifications.md)) : à faire valider par l'enseignante.
+- [x] Objectifs de développement durable visés : § 6.4.
 
 ### 6.2 R5.07 - Automatisation de la chaîne de production
 
@@ -354,7 +363,15 @@ Livrables produits à ce jour :
 
 Le Business Model Canvas laisse cinq hypothèses ouvertes (grille tarifaire B2B, taille du marché, coût unitaire de la borne, pertinence de l'indice de besoin de contact sans mesure cardiaque, validité des personas). Elles sont listées en fin de `bmc-reponses-relecture.md` et l'objectif **O3** du § 2.1 est ce qui doit les lever.
 
-Pistes, à confirmer quand les consignes arriveront :
+Objectifs de développement durable (ODD) visés :
+
+| ODD | Ce que fait Scubanion |
+| --- | --- |
+| 3, bonne santé et bien-être | Remettre en mouvement une population sédentaire, et mesurer l'effet plutôt que de l'affirmer |
+| 11, villes et communautés durables | Déplacements à pied, patrimoine de proximité fréquenté, lien social à l'échelle du quartier |
+| 12, consommation et production responsables | Aucun objet vendu à l'utilisateur ; une borne partagée par lieu, réparable et avec des pièces de rechange |
+
+Pistes, à confirmer avec les enseignants :
 
 - Modèle économique : abonnement par borne chez les partenaires, quêtes sponsorisées facturées au passage, parcours vendus aux collectivités, programme bien-être pour les employeurs et mutuelles. Le chiffrage est celui de la soutenance de management et d'économie, repris dans la charte de projet : 25 €/mois pour un commerce, 49 €/mois et 150 € d'installation pour un musée ou une salle de sport, 45 000 € d'amorçage, rentabilité en 2029.
 - Numérique responsable : échanges et consommation d'énergie sobres (téléphone, bornes), matériel réutilisable. Aucune publicité dans l'app, par cohérence avec cet axe.
@@ -413,7 +430,7 @@ flowchart LR
 
 L'app traite des données personnelles : position, activité physique, rencontres entre joueurs, date de naissance.
 
-- [x] Consentement explicite et retirable pour la localisation et l'activité : interrupteurs de la page Paramètres, gardés par joueur (`utils/consents.ts`). Ils sont activés par défaut depuis le 08/12 : l'accord explicite est la fenêtre d'autorisation d'Android, sans laquelle rien n'est capté, et un refus les coupe. Le Bluetooth n'est plus demandé : le plugin `bluetooth-le` et ses permissions ont été retirés de l'APK, et les rencontres se prouvent sans lui (`fonctionnalites-sociales.md` § 11).
+- [ ] Consentement explicite et retirable pour la localisation et l'activité : interrupteurs de la page Paramètres, gardés par joueur (`utils/consents.ts`). Ils sont activés par défaut depuis le 08/12 : l'accord explicite est la fenêtre d'autorisation d'Android, et un refus les coupe. Reste un cas non couvert : Android accorde l'autorisation à l'app, pas au joueur, donc un second compte sur le même téléphone est suivi sans qu'aucune question lui soit posée. Le Bluetooth n'est plus demandé : le plugin `bluetooth-le` et ses permissions ont été retirés de l'APK, et les rencontres se prouvent sans lui (`fonctionnalites-sociales.md` § 11).
 - [x] Minimisation : pas d'historique GPS brut conservé, rencontres enregistrées avec une zone approximative.
 - [x] Durée de conservation définie ; suppression du compte et des données sur demande.
 - [x] Âge minimum fixé : en France, un mineur consent seul à partir de 15 ans.
@@ -503,7 +520,7 @@ En place : Nuxt 4 + Capacitor (Android, plugin BLE), Laravel 13, MariaDB 11.4, n
 | Version | Date       | Changements                                                                                                               |
 | ------- | ---------- | ------------------------------------------------------------------------------------------------------------------------- |
 | 0.1     | 24/09/2026 | Première version : résumé du projet, règles des matières, exigences, décisions, planning, risques, état du dépôt |
-| 0.19    | 01/01/2027 | § 6.5 : consentements activés par défaut, comme dans l'app depuis le 08/12 ; l'accord explicite est la fenêtre d'autorisation d'Android |
+| 0.19    | 01/01/2027 | § 3 : dates de la lettre de commande et de Moodle. § 6.1 : ce que demande la lettre de commande. § 6.4 : objectifs de développement durable. § 6.5 : consentements activés par défaut, comme dans l'app depuis le 08/12 ; case décochée, car un second compte sur le même téléphone n'est pas interrogé |
 | 0.18    | 01/01/2027 | § 7 : rôles mis à jour, Thomas développeur application, Evan référent CI/CD et infra ; responsable de l'action A3 et diapos alignés |
 | 0.17    | 31/12/2026 | APP-08 coché : une rencontre validée rapporte 50 XP à chacun des deux joueurs, une fois par jour et par paire, pour les 5 premières rencontres du jour de chaque joueur |
 | 0.16    | 25/12/2026 | § 6.3 : frameworks de la borne renseignés (Arduino et PlatformIO, partie 3 de [r504-justifications.md](r504-justifications.md)), standards complétés avec le tag NFC Type 5 et NDEF, D5 notée comme tranchée |
