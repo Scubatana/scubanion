@@ -54,8 +54,8 @@ class Report extends Model
 	}
 
 	#[Scope]
-	protected function pending(Builder $query): void
+	protected function pending(Builder $query): Builder
 	{
-		$query->where('status', ReportStatus::Pending);
+		return $query->where('status', ReportStatus::Pending);
 	}
 }
