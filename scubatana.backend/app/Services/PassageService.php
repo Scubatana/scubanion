@@ -40,8 +40,10 @@ class PassageService
 		$terminal = $read['terminal'];
 		$scannedAt = $read['scanned_at'];
 
-		if (Passage::where('token_hash', $tokenHash)->exists()) {
-			throw new ConflictHttpException(self::ALREADY_USED);
+		$existing = $this->existingPassage($player, $tokenHash);
+
+		if ($existing !== null) {
+			return $existing;
 		}
 
 		if ($position !== null) {
@@ -52,8 +54,10 @@ class PassageService
 			$passage = DB::transaction(function () use ($player, $terminal, $scannedAt, $tokenHash, $position): Passage {
 				User::whereKey($player->id)->lockForUpdate()->first();
 
-				if (Passage::where('token_hash', $tokenHash)->exists()) {
-					throw new ConflictHttpException(self::ALREADY_USED);
+				$existing = $this->existingPassage($player, $tokenHash);
+
+				if ($existing !== null) {
+					return $existing;
 				}
 
 				$this->ensurePresent($player, $terminal, $scannedAt, $position);
@@ -79,8 +83,20 @@ class PassageService
 			throw new ConflictHttpException(self::ALREADY_USED);
 		}
 
-		if ($passage->isRewarded()) {
+		if ($passage->wasRecentlyCreated && $passage->isRewarded()) {
 			$this->progress->refresh($player);
+		}
+
+		return $passage;
+	}
+
+	// Le même joueur peut renvoyer son jeton : tag relu, ou réponse perdue en route.
+	private function existingPassage(User $player, string $tokenHash): ?Passage
+	{
+		$passage = Passage::where('token_hash', $tokenHash)->first();
+
+		if ($passage !== null && $passage->user_id !== $player->id) {
+			throw new ConflictHttpException(self::ALREADY_USED);
 		}
 
 		return $passage;
