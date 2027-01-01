@@ -258,8 +258,9 @@ onBeforeUnmount(() => {
 
 			<div ref="mapTop" class="map-top">
 				<label class="map-search">
+					<span class="sr-only">Rechercher un lieu</span>
 					<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
-					<input v-model="searchQuery" type="search" autocomplete="off" placeholder="Rechercher un lieu en PACA" aria-label="Rechercher un lieu" @focus="openSheet">
+					<input v-model="searchQuery" type="search" autocomplete="off" placeholder="Rechercher un lieu en PACA" @focus="openSheet">
 				</label>
 				<div class="map-chips" role="tablist" aria-label="Filtrer la carte">
 					<button class="map-chip" :class="{ active: activeFilter === 'all' }" type="button" @click="activeFilter = 'all'">Tout</button>
@@ -376,6 +377,15 @@ onBeforeUnmount(() => {
 	gap: 10px;
 	padding: calc(max(env(safe-area-inset-top, 0px), 12px) + 8px) 14px 0;
 	pointer-events: none;
+}
+
+.sr-only {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip: rect(0 0 0 0);
+	white-space: nowrap;
 }
 
 .map-search {

@@ -20,6 +20,9 @@ const MIN_ZOOM = 8;
 const START_ZOOM = 14;
 const FOCUS_ZOOM = 16;
 const TILE_ERRORS_BEFORE_OFFLINE = 6;
+const SELECTED_RADIUS = 10;
+const TERMINAL_RADIUS = 8;
+const PLACE_RADIUS = 6;
 
 const element = ref<HTMLElement | null>(null);
 const tilesUrl = useRuntimeConfig().public.mapTilesUrl as string;
@@ -51,19 +54,29 @@ function reportMove(): void {
 	}
 }
 
+function markerRadius(entry: NearbyMapEntry): number {
+	if (entry.key === props.selectedKey) {
+		return SELECTED_RADIUS;
+	}
+
+	return entry.kind === "terminal" ? TERMINAL_RADIUS : PLACE_RADIUS;
+}
+
 function drawMarkers(): void {
 	if (map === null || leaflet === null) {
 		return;
 	}
+
+	const { circleMarker } = leaflet;
+	const currentMap = map;
 
 	for (const marker of markers) {
 		marker.remove();
 	}
 
 	markers = props.entries.map((entry) => {
-		const selected = entry.key === props.selectedKey;
-		const marker = leaflet!.circleMarker([entry.coordinates.latitude, entry.coordinates.longitude], {
-			radius: selected ? 10 : entry.kind === "terminal" ? 8 : 6,
+		const marker = circleMarker([entry.coordinates.latitude, entry.coordinates.longitude], {
+			radius: markerRadius(entry),
 			color: "#FFFFFF",
 			weight: 2,
 			fillColor: entry.color,
@@ -72,7 +85,7 @@ function drawMarkers(): void {
 
 		marker.on("click", () => emit("select", entry.key));
 
-		return marker.addTo(map!);
+		return marker.addTo(currentMap);
 	});
 }
 
