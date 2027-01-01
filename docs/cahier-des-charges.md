@@ -396,8 +396,8 @@ flowchart LR
 | ------------------------ | --------------------- | ----------------------------------------------------------------------- |
 | PR vers `develop` ou `master` | Tests rapides, garde des PR | —                                                                       |
 | Fusion dans `develop`      | Miroir                | —                                                                       |
-| Fusion dans `master` (release) | Tag `vX.Y.Z` et release GitHub, miroir | Tests → SonarQube → build (APK + site) → vérifications |
-| Tag `vX.Y.Z`           | Miroir                | Idem + release : APK signé et images DockerHub `vX.Y.Z`, puis déploiement |
+| Fusion dans `master` (release) | Tag `vX.Y.Z` et release GitHub, miroir | Tests → SonarQube → build (site) → vérifications |
+| Tag `vX.Y.Z`           | Miroir                | Idem + build de l'APK signé, release, images DockerHub `vX.Y.Z`, puis déploiement |
 
 - **Seul GitLab CI déploie.** GitHub Actions se limite aux tests rapides, au tag de version et au miroir.
 - Les commandes de test et de build sont des scripts du projet (`composer test`, scripts npm, Dockerfiles), appelés par les deux CI : aucune logique n'est écrite deux fois.
