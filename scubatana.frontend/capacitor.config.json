@@ -5,5 +5,10 @@
   "android": {
     "allowMixedContent": false
   },
+  "plugins": {
+    "SystemBars": {
+      "style": "LIGHT"
+    }
+  },
   "appendUserAgent": "Scubanion/1.0 (+https://github.com/Scubatana/scubanion)"
 }
