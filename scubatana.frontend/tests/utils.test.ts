@@ -17,6 +17,8 @@ describe("toApiError", () => {
 
 	it("preserves explicit domain messages on 409 and 403 while masking 5xx internals", () => {
 		expect(toApiError(409, { message: "Cette quête n'est plus disponible." }).message).toBe("Cette quête n'est plus disponible.");
+		expect(toApiError(404, { message: "No query results for model [App\\Models\\Friendship] 4" }).message).toBe("Cet élément n'existe plus ou n'est plus disponible.");
+		expect(toApiError(405, { message: "The PATCH method is not supported." }).message).toBe("Une erreur est survenue. Réessaie.");
 		expect(toApiError(403, { message: "Action refusée." }).message).toBe("Action refusée.");
 		expect(toApiError(500, { message: "SQLSTATE[HY000]" }).message).toBe("Une erreur est survenue. Réessaie.");
 	});

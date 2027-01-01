@@ -510,7 +510,7 @@ button.link-under:disabled {
 .prompt-backdrop {
 	position: fixed;
 	inset: 0;
-	z-index: 10;
+	z-index: 60;
 	display: flex;
 	align-items: center;
 	justify-content: center;
@@ -796,4 +796,29 @@ button.link-under:disabled {
 	.slide-back-leave-active {
 		transition: none;
 	}
+}
+
+.toast {
+	position: fixed;
+	left: 50%;
+	bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+	z-index: 40;
+	width: max-content;
+	max-width: calc(100% - 48px);
+	margin: 0;
+	padding: 12px 18px;
+	border-radius: var(--radius-sm);
+	background: var(--ink);
+	color: var(--white);
+	font-size: 14px;
+	font-weight: 600;
+	text-align: center;
+	box-shadow: var(--shadow-float);
+	transform: translateX(-50%);
+}
+
+.pinned-alert {
+	position: sticky;
+	top: 0;
+	z-index: 3;
 }
