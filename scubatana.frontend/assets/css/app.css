@@ -13,7 +13,7 @@ body {
 
 .phone.embedded {
 	height: 100dvh;
-	padding-top: env(safe-area-inset-top, 0px);
+	padding-top: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
 }
 
 .page {
@@ -675,7 +675,6 @@ button.link-under:disabled {
 	transform: translateX(20px);
 }
 
-/* Feuilles qui montent du bas (QR, fiche d'un ami, actions, signalement). 100dvh suit la hauteur visible sur mobile. */
 .sheet-backdrop {
 	position: fixed;
 	inset: 0;

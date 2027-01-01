@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import "leaflet/dist/leaflet.css";
-import type { CircleMarker, LatLngBoundsExpression, Map as LeafletMap } from "leaflet";
+import type { CircleMarker, LatLngBoundsExpression, LeafletMouseEvent, Map as LeafletMap } from "leaflet";
+import type { PanelInsets } from "~/composables/useSnapPanel";
 import { REGION_BOUNDS, type BoundingBox, type Coordinates, type NearbyMapEntry } from "~/utils/map";
 
 const props = defineProps<{
@@ -23,12 +24,15 @@ const TILE_ERRORS_BEFORE_OFFLINE = 6;
 const SELECTED_RADIUS = 10;
 const TERMINAL_RADIUS = 8;
 const PLACE_RADIUS = 6;
+const TOUCH_TOLERANCE = 14;
+const REVEAL_MARGIN = 24;
+const NO_INSETS: PanelInsets = { top: 0, bottom: 0 };
 
 const element = ref<HTMLElement | null>(null);
 const tilesUrl = useRuntimeConfig().public.mapTilesUrl as string;
 let map: LeafletMap | null = null;
 let leaflet: typeof import("leaflet") | null = null;
-let markers: CircleMarker[] = [];
+let drawn = new Map<string, { entry: NearbyMapEntry; marker: CircleMarker }>();
 let playerMarker: CircleMarker | null = null;
 let tileErrors = 0;
 let tilesLoaded = 0;
@@ -62,31 +66,73 @@ function markerRadius(entry: NearbyMapEntry): number {
 	return entry.kind === "terminal" ? TERMINAL_RADIUS : PLACE_RADIUS;
 }
 
+function markerStyle(entry: NearbyMapEntry) {
+	const selected = entry.key === props.selectedKey;
+
+	return { radius: markerRadius(entry), color: selected ? "#1E3A42" : "#FFFFFF", weight: selected ? 3 : 2, fillColor: entry.color, fillOpacity: 1 };
+}
+
+function selectNearest(event: LeafletMouseEvent): void {
+	let nearest: string | null = null;
+	let shortest = Infinity;
+
+	for (const { entry } of drawn.values()) {
+		const distance = map?.latLngToContainerPoint([entry.coordinates.latitude, entry.coordinates.longitude]).distanceTo(event.containerPoint) ?? Infinity;
+
+		if (distance < shortest) {
+			nearest = entry.key;
+			shortest = distance;
+		}
+	}
+
+	if (nearest !== null) {
+		emit("select", nearest);
+	}
+}
+
+function sameMarker(first: NearbyMapEntry, second: NearbyMapEntry): boolean {
+	return first.color === second.color && first.coordinates.latitude === second.coordinates.latitude && first.coordinates.longitude === second.coordinates.longitude;
+}
+
 function drawMarkers(): void {
 	if (map === null || leaflet === null) {
 		return;
 	}
 
-	const { circleMarker } = leaflet;
-	const currentMap = map;
+	const kept: typeof drawn = new Map();
 
-	for (const marker of markers) {
-		marker.remove();
+	for (const entry of props.entries) {
+		const known = drawn.get(entry.key);
+
+		if (known !== undefined && sameMarker(known.entry, entry)) {
+			kept.set(entry.key, { entry, marker: known.marker });
+			continue;
+		}
+
+		const marker = leaflet.circleMarker([entry.coordinates.latitude, entry.coordinates.longitude], markerStyle(entry));
+		marker.on("click", selectNearest);
+		kept.set(entry.key, { entry, marker: marker.addTo(map) });
 	}
 
-	markers = props.entries.map((entry) => {
-		const marker = circleMarker([entry.coordinates.latitude, entry.coordinates.longitude], {
-			radius: markerRadius(entry),
-			color: "#FFFFFF",
-			weight: 2,
-			fillColor: entry.color,
-			fillOpacity: 1
-		});
+	for (const [key, { marker }] of drawn) {
+		if (kept.get(key)?.marker !== marker) {
+			marker.remove();
+		}
+	}
 
-		marker.on("click", () => emit("select", entry.key));
+	drawn = kept;
+}
 
-		return marker.addTo(currentMap);
-	});
+function restyle(key: string | null): void {
+	const found = key === null ? undefined : drawn.get(key);
+
+	if (found !== undefined) {
+		found.marker.setStyle(markerStyle(found.entry));
+
+		if (key === props.selectedKey) {
+			found.marker.bringToFront();
+		}
+	}
 }
 
 function drawPlayer(): void {
@@ -100,8 +146,22 @@ function drawPlayer(): void {
 		: leaflet.circleMarker([props.player.latitude, props.player.longitude], { radius: 8, color: "#FFFFFF", weight: 3, fillColor: "#F0855A", fillOpacity: 1 }).addTo(map);
 }
 
-function flyTo(point: Coordinates, zoom = FOCUS_ZOOM): void {
-	map?.flyTo([point.latitude, point.longitude], Math.max(map.getZoom(), zoom), { duration: 0.6 });
+function flyTo(point: Coordinates, insets = NO_INSETS, zoom = FOCUS_ZOOM): void {
+	if (map === null) {
+		return;
+	}
+
+	const finalZoom = Math.max(map.getZoom(), zoom);
+	const middle = map.project([point.latitude, point.longitude], finalZoom).add([0, (insets.bottom - insets.top) / 2]);
+
+	map.flyTo(map.unproject(middle, finalZoom), finalZoom, { duration: 0.6 });
+}
+
+function reveal(point: Coordinates, insets: PanelInsets): void {
+	map?.panInside([point.latitude, point.longitude], {
+		paddingTopLeft: [REVEAL_MARGIN, insets.top + REVEAL_MARGIN],
+		paddingBottomRight: [REVEAL_MARGIN, insets.bottom + REVEAL_MARGIN]
+	});
 }
 
 function zoomBy(step: number): void {
@@ -112,7 +172,7 @@ function zoomBy(step: number): void {
 	}
 }
 
-defineExpose({ flyTo, zoomBy });
+defineExpose({ flyTo, reveal, zoomBy });
 
 onMounted(async () => {
 	leaflet = await import("leaflet");
@@ -130,7 +190,7 @@ onMounted(async () => {
 		maxBoundsViscosity: 1,
 		zoomControl: false,
 		attributionControl: false,
-		preferCanvas: true
+		renderer: leaflet.canvas({ tolerance: TOUCH_TOLERANCE })
 	});
 
 	leaflet.control.attribution({ position: "topright", prefix: false }).addTo(map);
@@ -158,7 +218,11 @@ onBeforeUnmount(() => {
 	map = null;
 });
 
-watch(() => [props.entries, props.selectedKey], drawMarkers);
+watch(() => props.entries, drawMarkers);
+watch(() => props.selectedKey, (selected, previous) => {
+	restyle(previous);
+	restyle(selected);
+});
 watch(() => props.player, drawPlayer);
 </script>
 
