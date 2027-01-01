@@ -33,9 +33,9 @@ Scubanion est un compagnon virtuel, façon Tamagotchi, qui évolue grâce à la 
 
 <div align="center">
 
-<img src="docs/images/readme/banniere.svg" alt="Animation : un joueur marche, ses pas montent et son compagnon grandit, puis il approche son téléphone d'une borne qui lui débloque un chapeau" width="100%">
+<img src="docs/images/readme/banniere.svg" alt="Animation : un joueur marche, ses pas montent et son compagnon grandit, puis il approche son téléphone d'une borne qui lui débloque un accessoire" width="100%">
 
-<sub>On marche, le compagnon grandit, et la borne débloque un objet qu'on n'obtient qu'en y allant.</sub>
+<sub>On marche, le compagnon grandit, et une borne donne de l'XP et peut débloquer un accessoire.</sub>
 
 | Accueil | Carte | Quêtes | Compagnon |
 | :---: | :---: | :---: | :---: |
@@ -137,6 +137,7 @@ docker compose -f dev-docker-compose.yml up frontend
 | `npm run adb:install:debug` | compile et installe la version debug, reliée à l'API du poste |
 | `npm run adb:install` | compile et installe la version release, reliée au serveur en ligne |
 
+- Pour la version release, renseigner d'abord les mots de passe de signature dans `scubatana.frontend/.env` ([APK de release](#app-android)).
 - Si l'app debug affiche « Impossible de joindre le serveur », rétablir le pont USB avec `adb reverse tcp:8000 tcp:8000`. Il saute dès que le câble est débranché.
 - Désinstaller l'app avant de passer de debug à release, ou l'inverse : les signatures diffèrent.
 
@@ -169,7 +170,7 @@ La dernière commande fait relire les comptes au broker. Ensuite, depuis `scubat
 - `php artisan bornes:ecouter` reçoit les signaux de vie ;
 - `php artisan bornes:simuler chateau-01` remplace une vraie borne.
 
-Pour une vraie borne, suivre [tester une borne en dev](docs/mqtt.md#tester-une-borne-en-dev), puis depuis `scubatana.borne` :
+Pour une vraie borne, suivre [tester une borne en dev](docs/mqtt.md#tester-une-borne-en-dev), créer et remplir `include/borne_config.h` ([firmware de la borne](#firmware-de-la-borne)), puis depuis `scubatana.borne` :
 
 ```bash
 pio run -e borne -t upload
