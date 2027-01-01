@@ -10,11 +10,11 @@ vi.mock("leaflet", () => double.leaflet);
 
 enableAutoUnmount(afterEach);
 
-function entry(key: string, kind: "place" | "terminal"): NearbyMapEntry {
-	return { key, kind, name: key, subtitle: "", color: "#4FA871", online: null, radiusMeters: null, coordinates: { latitude: 43.7, longitude: 7.2 }, distanceMeters: 0 };
+function entry(key: string, kind: "place" | "terminal", longitude = 7.2): NearbyMapEntry {
+	return { key, kind, name: key, subtitle: "", color: "#4FA871", placeId: 1, online: null, radiusMeters: null, coordinates: { latitude: 43.7, longitude }, distanceMeters: 0 };
 }
 
-const entries = [entry("place-1", "place"), entry("terminal-a", "terminal"), entry("place-2", "place")];
+const entries = [entry("place-1", "place", 7.2), entry("terminal-a", "terminal", 7.21), entry("place-2", "place", 7.25)];
 
 describe("MapView", () => {
 	beforeEach(() => double.reset());
@@ -47,6 +47,38 @@ describe("MapView", () => {
 		expect(view.emitted("select")).toEqual([["terminal-a"]]);
 	});
 
+	it("widens the touch area of the markers, and picks the closest one where they overlap", async () => {
+		const view = await mountMap();
+		expect(double.leaflet.canvas.mock.calls[0][0].tolerance).toBeGreaterThanOrEqual(14);
+
+		double.shownMarkers()[1].click({ x: 7202, y: -43700 });
+		expect(view.emitted("select")).toEqual([["place-1"]]);
+	});
+
+	it("highlights the selected marker without drawing the others again", async () => {
+		const view = await mountMap();
+		const before = double.shownMarkers();
+		await view.setProps({ selectedKey: "place-1" });
+		expect(before.map((marker) => marker.options.radius)).toEqual([10, 8, 6]);
+		expect(before[0].front).toBe(true);
+
+		await view.setProps({ selectedKey: "place-2" });
+		expect(before.map((marker) => marker.options.radius)).toEqual([6, 8, 10]);
+		expect(double.shownMarkers()).toEqual(before);
+	});
+
+	it("keeps a chosen point in the free part of the map", async () => {
+		const view = await mountMap();
+		const controls = view.vm as unknown as { flyTo: (point: object, insets: object) => void; reveal: (point: object, insets: object) => void };
+		const insets = { top: 120, bottom: 320 };
+
+		controls.reveal({ latitude: 43.69, longitude: 7.28 }, insets);
+		expect(double.map.panInside).toHaveBeenCalledWith([43.69, 7.28], { paddingTopLeft: [24, 144], paddingBottomRight: [24, 344] });
+
+		controls.flyTo({ latitude: 43.69, longitude: 7.28 }, insets);
+		expect(double.map.flyTo.mock.calls[0][0][0]).toBeCloseTo(43.59);
+	});
+
 	it("replaces the markers when the entries change", async () => {
 		const view = await mountMap();
 		await view.setProps({ entries: [entry("place-9", "place")] });
@@ -67,11 +99,11 @@ describe("MapView", () => {
 
 	it("flies to a point without zooming out, and zooms both ways", async () => {
 		const view = await mountMap();
-		const controls = view.vm as unknown as { flyTo: (point: { latitude: number; longitude: number }, zoom?: number) => void; zoomBy: (step: number) => void };
+		const controls = view.vm as unknown as { flyTo: (point: { latitude: number; longitude: number }, insets?: undefined, zoom?: number) => void; zoomBy: (step: number) => void };
 		const point = { latitude: 43.69, longitude: 7.28 };
 
 		controls.flyTo(point);
-		controls.flyTo(point, 10);
+		controls.flyTo(point, undefined, 10);
 		controls.zoomBy(1);
 		controls.zoomBy(-1);
 

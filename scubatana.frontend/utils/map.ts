@@ -49,6 +49,7 @@ export interface NearbyMapEntry {
 	name: string;
 	subtitle: string;
 	color: string;
+	placeId: number;
 	online: boolean | null;
 	radiusMeters: number | null;
 	coordinates: Coordinates;
@@ -134,6 +135,7 @@ export function filterMapEntries(
 				name: terminal.name,
 				subtitle: `Borne · ${terminal.place.name}`,
 				color: terminal.online ? "#1E8A96" : "#8FA5AC",
+				placeId: terminal.place.id,
 				online: terminal.online,
 				radiusMeters: null,
 				coordinates,
@@ -164,6 +166,7 @@ export function filterMapEntries(
 				name: place.name,
 				subtitle: typeLabel,
 				color: placeType?.color ?? "#2D8FA5",
+				placeId: place.id,
 				online: null,
 				radiusMeters: place.radius_m,
 				coordinates,

@@ -2,7 +2,7 @@
 
 - **Projet** : Scubanion · **Équipe** : Scubatana · Projet BUT3-IoT (IUT)
 - **Membres** : BANDIERAS Thomas · DALMASSO Evan · KARROUCHI Hamza · LESUEUR Shaleena
-- **Version** : 0.17 du 31/12/2026
+- **Version** : 0.18 du 01/01/2027
 - **Sources** : cours R5.07, programme de R5.04, consignes de R5.01, notes de l'équipe, README et maquettes du dépôt
 
 Ce document résume le projet et les règles à respecter. C'est notre référence commune et notre liste de suivi : on coche au fil de l'avancement, et chaque décision met le document à jour (par PR, comme le code). Les éléments marqués *proposition* sont à valider en équipe.
@@ -119,7 +119,7 @@ d'avancement du 13/10 : le logiciel avance vite, **la borne n'est pas commencée
 | --- | --------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ | ---------------- | --------------- | ------ |
 | A1  | Trancher `D3` (microcontrôleur), dont dépend le moyen matériel de `D2` (tranchée le 13/10), et **commander le matériel le jour même**                | Décision écrite au § 8, bon de commande, délai de livraison connu       | LESUEUR Shaleena | **17/10**       | O1     |
 | A2  | Fusionner les 8 demandes de fusion ouvertes après revue croisée, et cocher les exigences correspondantes                                             | `master` à 14 exigences *Must* sur 18, tag `v0.2.0`                     | KARROUCHI Hamza  | 24/10           | O1     |
-| A3  | Pipeline GitLab complet : tests avec mocks, SonarQube, build, publication DockerHub, déploiement automatique                                         | Un pipeline vert de bout en bout sur une fusion dans`master`            | BANDIERAS Thomas | **08/11**     | O2     |
+| A3  | Pipeline GitLab complet : tests avec mocks, SonarQube, build, publication DockerHub, déploiement automatique                                         | Un pipeline vert de bout en bout sur une fusion dans`master`            | DALMASSO Evan    | **08/11**     | O2     |
 | A4  | Prototype de borne sur table : lecture NFC, publication MQTT, passage enregistré par le serveur (`BOR-02`, `BOR-03`)                                | Un passage de bout en bout filmé, visible dans la base                   | LESUEUR Shaleena | 14/11           | O1     |
 | A5  | Consentements RGPD et suppression du compte dans l'application (`APP-06`)                                                                            | Parcours de consentement et suppression effective, testés                | DALMASSO Evan    | 14/11           | O1     |
 | A6  | Démarcher les partenaires et recruter les testeurs : 10 rendez-vous visés pour 2 lettres d'intention, et 20 testeurs sur le campus                   | 2 lettres signées, 20 comptes actifs depuis 7 jours au moins             | DALMASSO Evan    | **29/11**     | O3     |
@@ -420,12 +420,12 @@ L'app traite des données personnelles : position, activité physique, rencontre
 
 ## 7. Organisation de l'équipe
 
-Rôles proposés par l'équipe, confirmés (D9) : un référent par lot, et chaque membre porte une étape du pipeline, ce qui garantit que tout le monde y contribue (exigence R5.07). Thomas et Evan se partagent l'app mobile et l'infra.
+Rôles proposés par l'équipe, confirmés (D9) : un référent par lot, et chaque membre porte une étape du pipeline, ce qui garantit que tout le monde y contribue (exigence R5.07). Thomas est développeur de l'application ; Evan porte l'application et la CI/CD.
 
 | Membre           | Référent du lot | Étape du pipeline |
 | ---------------- | ----------------- | ------------------ |
-| BANDIERAS Thomas | CI/CD et infra (principal) | Tests et SonarQube |
-| DALMASSO Evan    | App mobile (et appui infra) | Déploiement (compose, Ansible) |
+| BANDIERAS Thomas | App mobile (développeur application) | Tests de l'application |
+| DALMASSO Evan    | CI/CD et infra, app mobile | SonarQube et déploiement (compose, Ansible) |
 | KARROUCHI Hamza  | Back-end et données | Build et images DockerHub |
 | LESUEUR Shaleena | Borne IoT | Monitoring et passage à l'échelle |
 
@@ -503,6 +503,7 @@ En place : Nuxt 4 + Capacitor (Android, plugin BLE), Laravel 13, MariaDB 11.4, n
 | Version | Date       | Changements                                                                                                               |
 | ------- | ---------- | ------------------------------------------------------------------------------------------------------------------------- |
 | 0.1     | 24/09/2026 | Première version : résumé du projet, règles des matières, exigences, décisions, planning, risques, état du dépôt |
+| 0.18    | 01/01/2027 | § 7 : rôles mis à jour, Thomas développeur application, Evan référent CI/CD et infra ; responsable de l'action A3 et diapos alignés |
 | 0.17    | 31/12/2026 | APP-08 coché : une rencontre validée rapporte 50 XP à chacun des deux joueurs, une fois par jour et par paire, pour les 5 premières rencontres du jour de chaque joueur |
 | 0.16    | 25/12/2026 | § 6.3 : frameworks de la borne renseignés (Arduino et PlatformIO, partie 3 de [r504-justifications.md](r504-justifications.md)), standards complétés avec le tag NFC Type 5 et NDEF, D5 notée comme tranchée |
 | 0.15    | 15/12/2026 | Suivi synchronisé avec `develop` : APP-05 et BOR-09 cochés (17 *Must* sur 18 ; reste BOR-02, à valider sur la borne). Bluetooth retiré : case RGPD du consentement cochée, mentions du BLE harmonisées (§ 1, § 4, § 6.3, APP-06, APP-08). D7 actée (SonarCloud, #103). D8 rouverte : miroir GitHub → GitLab supprimé le 07/12 (#102), risque correspondant marqué survenu au § 10 |

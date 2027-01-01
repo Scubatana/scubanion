@@ -273,7 +273,7 @@ body.embedded {
 	display: flex;
 	justify-content: space-around;
 	align-items: center;
-	padding: 12px 18px calc(18px + env(safe-area-inset-bottom, 0px));
+	padding: 12px 18px calc(18px + var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)));
 	background: var(--white);
 	border-top: 1px solid var(--mist);
 }
