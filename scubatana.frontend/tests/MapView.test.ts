@@ -11,7 +11,7 @@ vi.mock("leaflet", () => double.leaflet);
 enableAutoUnmount(afterEach);
 
 function entry(key: string, kind: "place" | "terminal", longitude = 7.2): NearbyMapEntry {
-	return { key, kind, name: key, subtitle: "", color: "#4FA871", online: null, radiusMeters: null, coordinates: { latitude: 43.7, longitude }, distanceMeters: 0 };
+	return { key, kind, name: key, subtitle: "", color: "#4FA871", placeId: 1, online: null, radiusMeters: null, coordinates: { latitude: 43.7, longitude }, distanceMeters: 0 };
 }
 
 const entries = [entry("place-1", "place", 7.2), entry("terminal-a", "terminal", 7.21), entry("place-2", "place", 7.25)];

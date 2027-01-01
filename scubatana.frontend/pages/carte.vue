@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { readableMessage } from "~/utils/apiError";
 import type { PanelInsets } from "~/composables/useSnapPanel";
-import { formatDistance, nearbyEntries, searchEntries, type BoundingBox, type Coordinates, type MapFilter, type NearbyMapEntry } from "~/utils/map";
+import { distanceMeters, formatDistance, nearbyEntries, searchEntries, type BoundingBox, type Coordinates, type MapFilter, type NearbyMapEntry } from "~/utils/map";
 import type { PanelSnap } from "~/utils/snapPanel";
 
 const { center, playerLocation, placeTypes, loaded, fromCache, entriesFor, load, recenterOnPlayer, moveTo } = useMap();
@@ -45,7 +45,15 @@ const panelTitle = computed(() => {
 
 	return selectedEntry.value?.name ?? "Sur la carte";
 });
-const panelSubtitle = computed(() => (showCard.value ? selectedEntry.value?.subtitle ?? "" : ""));
+const panelSubtitle = computed(() => {
+	if (searching.value || selectedEntry.value === null) {
+		return "";
+	}
+
+	const distance = playerLocation.value === null ? "" : ` · à ${formatDistance(distanceMeters(playerLocation.value, selectedEntry.value.coordinates))} de toi`;
+
+	return `${selectedEntry.value.subtitle}${distance}`;
+});
 
 watch(searchQuery, () => {
 	if (searching.value) {
@@ -206,6 +214,7 @@ onBeforeUnmount(() => {
 						<span class="status-badge" :class="{ online: selectedEntry.online }">{{ selectedEntry.online ? "Borne en ligne" : "Borne hors ligne" }}</span>
 						<span v-if="pendingPassages.length > 0" class="eyebrow">{{ pendingPassages.length }} passage{{ pendingPassages.length > 1 ? "s" : "" }} en attente de réseau</span>
 					</template>
+					<PlaceActions :entry="selectedEntry" />
 					<template v-if="selectedEntry.kind === 'terminal' && manualPassageEnabled">
 						<button v-if="!showManualPassage" class="btn btn-ghost compact-btn" type="button" @click="showManualPassage = true">Saisir un jeton de borne</button>
 						<form v-else class="stack-tight" novalidate @submit.prevent="submitManualPassage">

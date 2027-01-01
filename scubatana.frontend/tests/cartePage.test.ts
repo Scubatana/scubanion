@@ -213,6 +213,18 @@ describe("page carte", () => {
 		expect(page.get(".map-selected").text()).toContain("Borne en ligne");
 	});
 
+	it("tells how far the place is from the player, only when the position is known", async () => {
+		const page = await mountPage();
+		double.shownMarkers()[1].click();
+		await flushPromises();
+		expect(page.get(".panel-subtitle").text()).toBe("Parc");
+
+		currentPosition.mockResolvedValue({ latitude: 43.6669, longitude: 7.2253, accuracy_m: 5, mocked: false, recorded_at: "" });
+		await page.get(".locate").trigger("click");
+		await settle();
+		expect(page.get(".panel-subtitle").text()).toMatch(/^Parc · à 80\d m de toi$/);
+	});
+
 	it("replaces the map with a message while there is no network", async () => {
 		const page = await mountPage();
 		const network = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
