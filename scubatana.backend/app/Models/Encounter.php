@@ -57,21 +57,21 @@ class Encounter extends Model
 	}
 
 	#[Scope]
-	protected function involving(Builder $query, User $player): void
+	protected function involving(Builder $query, User $player): Builder
 	{
-		$query->where(fn (Builder $either) => $either->where('user_id', $player->id)->orWhere('other_user_id', $player->id));
+		return $query->where(fn (Builder $either) => $either->where('user_id', $player->id)->orWhere('other_user_id', $player->id));
 	}
 
 	#[Scope]
-	protected function between(Builder $query, User $player, User $other): void
+	protected function between(Builder $query, User $player, User $other): Builder
 	{
-		$query->where('user_id', min($player->id, $other->id))->where('other_user_id', max($player->id, $other->id));
+		return $query->where('user_id', min($player->id, $other->id))->where('other_user_id', max($player->id, $other->id));
 	}
 
 	#[Scope]
-	protected function rewarding(Builder $query, User $player): void
+	protected function rewarding(Builder $query, User $player): Builder
 	{
-		$query->where(fn (Builder $either) => $either
+		return $query->where(fn (Builder $either) => $either
 			->where(fn (Builder $side) => $side->where('user_id', $player->id)->where('user_reward_xp', '>', 0))
 			->orWhere(fn (Builder $side) => $side->where('other_user_id', $player->id)->where('other_reward_xp', '>', 0)));
 	}

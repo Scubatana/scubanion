@@ -33,23 +33,23 @@ class Friendship extends Model
 	}
 
 	#[Scope]
-	protected function involving(Builder $query, User $player): void
+	protected function involving(Builder $query, User $player): Builder
 	{
-		$query->where(fn (Builder $either) => $either->where('user_id', $player->id)->orWhere('friend_id', $player->id));
+		return $query->where(fn (Builder $either) => $either->where('user_id', $player->id)->orWhere('friend_id', $player->id));
 	}
 
 	#[Scope]
-	protected function between(Builder $query, User $player, User $other): void
+	protected function between(Builder $query, User $player, User $other): Builder
 	{
-		$query->where(fn (Builder $pair) => $pair
+		return $query->where(fn (Builder $pair) => $pair
 			->where(fn (Builder $ours) => $ours->where('user_id', $player->id)->where('friend_id', $other->id))
 			->orWhere(fn (Builder $theirs) => $theirs->where('user_id', $other->id)->where('friend_id', $player->id)));
 	}
 
 	#[Scope]
-	protected function accepted(Builder $query): void
+	protected function accepted(Builder $query): Builder
 	{
-		$query->where('status', FriendshipStatus::Accepted);
+		return $query->where('status', FriendshipStatus::Accepted);
 	}
 
 	public function otherThan(User $player): User

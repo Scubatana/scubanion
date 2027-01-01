@@ -127,11 +127,11 @@ class Place extends Model
 	}
 
 	#[Scope]
-	protected function reaching(Builder $query, float $latitude, float $longitude, int $margin): void
+	protected function reaching(Builder $query, float $latitude, float $longitude, int $margin): Builder
 	{
 		$reach = Geo::boundingBox($latitude, $longitude, $margin);
 
-		$query
+		return $query
 			->where('min_lat', '<=', $reach['max_lat'])->where('max_lat', '>=', $reach['min_lat'])
 			->where('min_lng', '<=', $reach['max_lng'])->where('max_lng', '>=', $reach['min_lng']);
 	}

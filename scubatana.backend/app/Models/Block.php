@@ -40,9 +40,9 @@ class Block extends Model
 	}
 
 	#[Scope]
-	protected function between(Builder $query, User $player, User $other): void
+	protected function between(Builder $query, User $player, User $other): Builder
 	{
-		$query->where(fn (Builder $pair) => $pair
+		return $query->where(fn (Builder $pair) => $pair
 			->where(fn (Builder $mine) => $mine->where('user_id', $player->id)->where('blocked_id', $other->id))
 			->orWhere(fn (Builder $theirs) => $theirs->where('user_id', $other->id)->where('blocked_id', $player->id)));
 	}

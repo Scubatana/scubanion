@@ -62,21 +62,21 @@ class Event extends Model
 	}
 
 	#[Scope]
-	protected function inProgressAt(Builder $query, CarbonInterface $moment): void
+	protected function inProgressAt(Builder $query, CarbonInterface $moment): Builder
 	{
-		$query->where('active', true)->where('starts_at', '<=', $moment)->where('ends_at', '>', $moment);
+		return $query->where('active', true)->where('starts_at', '<=', $moment)->where('ends_at', '>', $moment);
 	}
 
 	#[Scope]
-	protected function notFinishedAt(Builder $query, CarbonInterface $moment): void
+	protected function notFinishedAt(Builder $query, CarbonInterface $moment): Builder
 	{
-		$query->where('active', true)->where('ends_at', '>', $moment);
+		return $query->where('active', true)->where('ends_at', '>', $moment);
 	}
 
 	#[Scope]
-	protected function atTerminal(Builder $query, Terminal $terminal): void
+	protected function atTerminal(Builder $query, Terminal $terminal): Builder
 	{
-		$query->where(fn (Builder $where) => $where
+		return $query->where(fn (Builder $where) => $where
 			->where('all_terminals', true)
 			->orWhereHas('terminals', fn (Builder $terminals) => $terminals->whereKey($terminal->id)));
 	}

@@ -72,20 +72,20 @@ class QuestReward extends Model
 	}
 
 	#[Scope]
-	protected function forTask(Builder $query, QuestTask $task): void
+	protected function forTask(Builder $query, QuestTask $task): Builder
 	{
-		$query->where('quest_task_id', $task->id);
+		return $query->where('quest_task_id', $task->id);
 	}
 
 	#[Scope]
-	protected function forStep(Builder $query, int $step): void
+	protected function forStep(Builder $query, int $step): Builder
 	{
-		$query->whereNull('quest_task_id')->where('step', $step);
+		return $query->whereNull('quest_task_id')->where('step', $step);
 	}
 
 	#[Scope]
-	protected function forQuestEnd(Builder $query): void
+	protected function forQuestEnd(Builder $query): Builder
 	{
-		$query->whereNull('quest_task_id')->whereNull('step');
+		return $query->whereNull('quest_task_id')->whereNull('step');
 	}
 }
