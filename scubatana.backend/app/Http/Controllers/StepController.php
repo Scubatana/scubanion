@@ -40,9 +40,14 @@ class StepController extends Controller
 	public function store(StoreStepsRequest $request, StepService $steps, QuestEngine $quests, CompanionProgressService $progress): JsonResponse
 	{
 		$user = $request->user();
+		$firstDay = $steps->firstAcceptedDay($user);
 		$accepted = [];
 
 		foreach ($request->validated('days') as $entry) {
+			if ($entry['day'] < $firstDay) {
+				continue;
+			}
+
 			$activity = $steps->record($user, $request->validated('device_id'), $entry['day'], $entry['steps']);
 			$accepted[] = ['day' => $entry['day'], 'steps' => $activity->steps];
 		}

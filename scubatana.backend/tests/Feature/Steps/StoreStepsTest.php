@@ -65,7 +65,7 @@ class StoreStepsTest extends TestCase
 
 	public function test_it_stores_several_days_at_once_for_a_phone_that_was_offline(): void
 	{
-		Sanctum::actingAs(User::factory()->create());
+		Sanctum::actingAs(User::factory()->create(['created_at' => '2026-08-01 12:00:00']));
 
 		$this->send([['day' => '2026-10-12', 'steps' => 7400], ['day' => '2026-10-13', 'steps' => 900]])
 			->assertOk()
@@ -85,7 +85,7 @@ class StoreStepsTest extends TestCase
 
 	public function test_it_returns_what_was_kept_for_this_phone_alone(): void
 	{
-		Sanctum::actingAs(User::factory()->create());
+		Sanctum::actingAs(User::factory()->create(['created_at' => '2026-08-01 12:00:00']));
 
 		$this->send([['day' => '2026-10-13', 'steps' => 3000]], 'phone-bbbb-2222')->assertOk()->assertJsonPath('accepted', [['day' => '2026-10-13', 'steps' => 3000]]);
 		$this->travel(60)->seconds();
@@ -149,7 +149,7 @@ class StoreStepsTest extends TestCase
 
 	public function test_it_rejects_days_too_old_or_in_the_future(): void
 	{
-		Sanctum::actingAs(User::factory()->create());
+		Sanctum::actingAs(User::factory()->create(['created_at' => '2026-08-01 12:00:00']));
 
 		$this->send([['day' => '2026-09-12', 'steps' => 10]])->assertUnprocessable()->assertJsonValidationErrors('days.0.day');
 		$this->send([['day' => '2026-10-15', 'steps' => 10]])->assertUnprocessable()->assertJsonValidationErrors('days.0.day');
@@ -205,5 +205,50 @@ class StoreStepsTest extends TestCase
 		Sanctum::actingAs(User::factory()->create());
 
 		$this->postJson('/api/me/steps', ['days' => [['day' => '2026-10-13', 'steps' => 10]]])->assertUnprocessable()->assertJsonValidationErrors('device_id');
+	}
+
+	public function test_days_before_the_account_existed_are_ignored_without_blocking_the_others(): void
+	{
+		$user = User::factory()->create();
+		Sanctum::actingAs($user);
+
+		$this->send([
+			['day' => '2026-09-20', 'steps' => 100000],
+			['day' => '2026-10-12', 'steps' => 100000],
+			['day' => '2026-10-13', 'steps' => 900],
+		])
+			->assertOk()
+			->assertJsonPath('accepted', [['day' => '2026-10-13', 'steps' => 900]])
+			->assertJsonPath('total_steps', 900);
+
+		$this->assertSame(1, Activity::count());
+	}
+
+	public function test_sending_only_days_before_the_account_existed_changes_nothing(): void
+	{
+		Sanctum::actingAs(User::factory()->create());
+
+		$this->send([['day' => '2026-10-01', 'steps' => 100000]])->assertOk()->assertJsonPath('accepted', [])->assertJsonPath('total_steps', 0);
+
+		$this->assertSame(0, Activity::count());
+	}
+
+	public function test_the_day_before_counts_while_it_was_still_the_local_day_of_a_player_far_to_the_west(): void
+	{
+		$this->travelTo('2026-10-13 08:00:00');
+		Sanctum::actingAs(User::factory()->create());
+
+		$this->send([['day' => '2026-10-11', 'steps' => 500], ['day' => '2026-10-12', 'steps' => 500]])
+			->assertOk()
+			->assertJsonPath('accepted', [['day' => '2026-10-12', 'steps' => 500]]);
+	}
+
+	public function test_steps_already_recorded_before_the_account_existed_are_left_alone(): void
+	{
+		$user = User::factory()->create();
+		Activity::factory()->for($user)->create(['day' => '2026-10-01', 'steps' => 4000]);
+		Sanctum::actingAs($user);
+
+		$this->send([['day' => '2026-10-01', 'steps' => 9000]])->assertOk()->assertJsonPath('total_steps', 4000);
 	}
 }

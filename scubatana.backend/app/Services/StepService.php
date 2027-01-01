@@ -10,6 +10,8 @@ use Illuminate\Support\Facades\DB;
 
 class StepService
 {
+	private const LAST_TIMEZONE_TO_CHANGE_DAY = '-12:00';
+
 	public function record(User $user, string $deviceId, string $day, int $steps): Activity
 	{
 		return DB::transaction(function () use ($user, $deviceId, $day, $steps) {
@@ -34,6 +36,11 @@ class StepService
 
 			return $activity;
 		});
+	}
+
+	public function firstAcceptedDay(User $user): string
+	{
+		return CarbonImmutable::instance($user->created_at)->setTimezone(self::LAST_TIMEZONE_TO_CHANGE_DAY)->toDateString();
 	}
 
 	private function allowedGain(Collection $sameDay, string $day): int
