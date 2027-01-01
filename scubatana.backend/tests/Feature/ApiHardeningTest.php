@@ -15,6 +15,7 @@ use App\Models\UserPosition;
 use App\Services\QuestEngine;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Route;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
@@ -171,5 +172,75 @@ class ApiHardeningTest extends TestCase
 			$events->contains(fn ($event) => is_string($event->command) && str_contains($event->command, 'model:prune')),
 			'La commande model:prune doit être planifiée.'
 		);
+	}
+
+	public function test_framework_errors_are_readable_in_french_and_never_reveal_a_class_name(): void
+	{
+		Sanctum::actingAs(User::factory()->create());
+
+		foreach ([true, false] as $debug) {
+			config(['app.debug' => $debug]);
+
+			$missing = 'Cet élément n\'existe plus ou n\'est plus disponible.';
+			$this->postJson('/api/me/friends/999/accept')->assertNotFound()->assertJsonPath('message', $missing);
+			$this->getJson('/api/route-inconnue')->assertNotFound()->assertJsonPath('message', $missing);
+			$this->patchJson('/api/me')->assertMethodNotAllowed()->assertJsonPath('message', 'Cette action n\'est pas possible.');
+		}
+
+		$this->postJson('/api/me/friends/999/accept')->assertExactJson(['message' => $missing]);
+	}
+
+	public function test_a_refused_token_is_explained_in_french(): void
+	{
+		$this->getJson('/api/me')->assertUnauthorized()->assertJsonPath('message', 'Ta session a expiré. Reconnecte-toi.');
+	}
+
+	public function test_an_unexpected_failure_says_nothing_about_its_cause(): void
+	{
+		config(['app.debug' => false]);
+		Route::get('/api/panne', fn () => throw new \RuntimeException('SQLSTATE[HY000]'));
+
+		$this->getJson('/api/panne')->assertInternalServerError()->assertExactJson(['message' => 'Une erreur est survenue. Réessaie.']);
+	}
+
+	public function test_messages_written_for_the_players_are_kept(): void
+	{
+		Route::get('/api/refus', fn () => abort(403, 'Accès refusé.'));
+		Route::get('/api/interdit', fn () => throw new \Illuminate\Auth\Access\AuthorizationException);
+
+		$this->getJson('/api/refus')->assertForbidden()->assertJsonPath('message', 'Accès refusé.');
+		$this->getJson('/api/interdit')->assertForbidden()->assertJsonPath('message', 'Cette action ne t\'est pas permise.');
+
+		Sanctum::actingAs(User::factory()->withoutProfile()->create());
+		$this->getJson('/api/me/friends/qr')->assertConflict()->assertJsonPath('message', 'Complète ton profil avant d\'ajouter des amis.');
+	}
+
+	public function test_each_action_has_its_own_limit(): void
+	{
+		Sanctum::actingAs(User::factory()->create());
+
+		foreach (range(1, 30) as $attempt) {
+			$this->putJson('/api/me/privacy', ['share_steps' => $attempt % 2 === 0]);
+		}
+
+		$this->putJson('/api/me/privacy', ['share_steps' => true])
+			->assertTooManyRequests()
+			->assertHeader('Retry-After')
+			->assertJsonPath('message', 'Trop de tentatives. Réessaie dans un moment.');
+
+		$this->postJson('/api/me/position', ['latitude' => 43.6953, 'longitude' => 7.2806, 'accuracy_m' => 12])->assertNoContent();
+		$this->getJson('/api/me/encounters/qr')->assertOk();
+		$this->assertNotSame(429, $this->postJson('/api/me/friends/qr', ['token' => 'faux'])->status());
+	}
+
+	public function test_every_numeric_limit_names_its_own_counter(): void
+	{
+		$limits = collect(Route::getRoutes()->getRoutes())
+			->flatMap(fn ($route) => $route->gatherMiddleware())
+			->filter(fn ($middleware) => is_string($middleware) && preg_match('/^throttle:\d/', $middleware));
+
+		$this->assertNotEmpty($limits);
+		$this->assertSame([], $limits->reject(fn (string $limit) => preg_match('/^throttle:\d+,\d+,[a-z-]+:$/', $limit) === 1)->values()->all());
+		$this->assertSame([], $limits->duplicates()->values()->all());
 	}
 }
