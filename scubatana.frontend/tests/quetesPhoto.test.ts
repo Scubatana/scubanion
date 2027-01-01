@@ -193,4 +193,11 @@ describe("page Quêtes, photo de sortie", () => {
 		expect(JSON.parse(storage.get("quests.pending.7") ?? "[]")[0].body).toMatchObject({ latitude: 43.6953, recorded_at: "2026-12-08T14:00:00.000Z" });
 		expect(usePhotos().album.value).toHaveLength(1);
 	});
+
+	it("gives the camera field a name for screen readers", async () => {
+		serverAnswers(async () => ({ status: 200, data: {} }));
+		mounted = await mountSuspended(QuetesPage, { global: { stubs: { BottomNav: true } } });
+
+		expect(mounted.get("input[type='file']").attributes("aria-label")).toBe("Photo de la quête");
+	});
 });

@@ -135,7 +135,6 @@ function collect(quest: PlayerQuest): void {
 	void run(`quest-${quest.id}`, async () => `Tu as gagné ${rewardLabel(await claim(quest.id), accessories.value)} !`);
 }
 
-// La date aussi : les quêtes du jour changent à minuit, même sans un pas de plus.
 watch([() => today.value?.steps, () => today.value?.date], () => {
 	void load().catch(() => undefined);
 });
@@ -179,7 +178,7 @@ onMounted(() => {
 						<button v-if="task.action === 'checkin'" class="btn btn-ghost" type="button" :disabled="busy !== null" @click="checkIn(quest, task)">{{ busy === `task-${task.id}` ? "Localisation…" : "Je suis sur place" }}</button>
 						<template v-if="task.action === 'scan'">
 							<div class="field">
-								<input v-model="codes[task.id]" type="text" autocomplete="off" placeholder="Code">
+								<input v-model="codes[task.id]" :aria-label="`Code : ${task.description}`" type="text" autocomplete="off" placeholder="Code">
 							</div>
 							<button class="btn btn-ghost" type="button" :disabled="busy !== null" @click="scan(quest, task)">Valider le code</button>
 						</template>
@@ -211,7 +210,7 @@ onMounted(() => {
 				<button class="btn btn-ghost" type="button" :disabled="loading" @click="refresh">Réessayer</button>
 			</div>
 		</div>
-		<input ref="camera" type="file" accept="image/*" capture="environment" hidden @change="photoTaken">
+		<input ref="camera" aria-label="Photo de la quête" type="file" accept="image/*" capture="environment" hidden @change="photoTaken">
 		<BottomNav />
 	</div>
 </template>

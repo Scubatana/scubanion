@@ -97,7 +97,7 @@ async function submit(): Promise<void> {
 	} catch (error) {
 		fieldErrors.value = error instanceof ApiError ? error.fields : {};
 		formError.value = Object.keys(fieldErrors.value).length > 0 ? "" : readableMessage(error);
-		const firstStep = Math.min(...Object.keys(fieldErrors.value).map(stepOfField).filter((index) => index >= 0));
+		const firstStep = Math.min(...Object.keys(fieldErrors.value).map((field) => stepOfField(field)).filter((index) => index >= 0));
 
 		if (!isEditing.value && Number.isFinite(firstStep) && firstStep !== step.value) {
 			goTo(firstStep);
