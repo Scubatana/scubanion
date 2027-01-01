@@ -5,6 +5,7 @@ namespace Tests\Feature\Bornes;
 use App\Enums\TerminalStatus;
 use App\Models\Accessory;
 use App\Models\Companion;
+use App\Models\Encounter;
 use App\Models\Passage;
 use App\Models\Place;
 use App\Models\Terminal;
@@ -14,6 +15,8 @@ use App\Services\BorneMessageHandler;
 use App\Services\TerminalDisplay;
 use App\Services\TerminalTokenService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Queue\CallQueuedClosure;
+use Illuminate\Support\Facades\Bus;
 use Laravel\Sanctum\Sanctum;
 use Mockery\MockInterface;
 use Tests\TestCase;
@@ -102,17 +105,47 @@ class PassageTest extends TestCase
 		$this->assertSame([100, 0, 100], Passage::orderBy('id')->pluck('reward_xp')->all());
 	}
 
-	public function test_a_token_can_only_be_used_once_even_by_another_player(): void
+	public function test_a_token_can_only_be_used_by_one_player(): void
 	{
 		$token = $this->token();
 
 		$this->send($token)->assertOk();
-		$this->send($token)->assertStatus(409)->assertJsonPath('message', 'Ce code de borne a déjà été utilisé.');
 
 		Sanctum::actingAs(User::factory()->create(['pseudo' => 'Yanis']));
-		$this->send($token)->assertStatus(409);
+		$this->send($token)->assertStatus(409)->assertJsonPath('message', 'Ce code de borne a déjà été utilisé.');
 
 		$this->assertSame(1, Passage::count());
+	}
+
+	public function test_sending_the_same_token_again_returns_the_same_passage_without_a_second_reward(): void
+	{
+		Companion::factory()->for($this->lea)->create();
+		$token = $this->token();
+
+		$first = $this->send($token)->assertOk();
+		$this->travel(30)->seconds();
+		Bus::fake();
+		$second = $this->send($token)->assertOk();
+		Bus::assertNotDispatchedAfterResponse(CallQueuedClosure::class);
+		$this->assertSame('rewarded', $second->json('status'));
+		$this->assertSame($first->json(), $second->json());
+		$this->assertSame(1, Passage::count());
+	}
+
+	public function test_sending_the_same_token_again_catches_up_what_the_first_request_could_not_finish(): void
+	{
+		$companion = Companion::factory()->for($this->lea)->create();
+		$token = $this->token();
+		$yanis = User::factory()->create(['pseudo' => 'Yanis']);
+		Passage::factory()->for($yanis)->for($this->terminal)->create(['scanned_at' => now()->subMinutes(2)]);
+		$this->send($token)->assertOk();
+		$xp = $companion->fresh()->xp;
+		$companion->fresh()->update(['xp' => 0]);
+		Encounter::query()->delete();
+
+		$this->send($token)->assertOk()->assertJsonPath('companion.xp', $xp);
+
+		$this->assertSame(1, Encounter::count());
 	}
 
 	public function test_a_forged_or_damaged_token_is_refused(): void
@@ -221,6 +254,22 @@ class PassageTest extends TestCase
 		$this->assertSame(1, Passage::count());
 	}
 
+	public function test_an_imprecise_position_leaves_the_last_known_one_to_decide(): void
+	{
+		$this->atTheCastle();
+		UserPosition::factory()->for($this->lea)->create(['latitude' => 43.6958, 'longitude' => 7.2806, 'recorded_at' => now()->subMinute()]);
+
+		$this->sendFrom($this->token(), 43.6953, 7.2806, ['accuracy_m' => 1500])->assertOk()->assertJsonPath('status', 'rewarded');
+	}
+
+	public function test_an_imprecise_mocked_position_is_refused_even_near_the_last_known_one(): void
+	{
+		$this->atTheCastle();
+		UserPosition::factory()->for($this->lea)->create(['latitude' => 43.6958, 'longitude' => 7.2806, 'recorded_at' => now()->subMinute()]);
+
+		$this->sendFrom($this->token(), 43.6953, 7.2806, ['accuracy_m' => 1500, 'mocked' => true])->assertUnprocessable()->assertJsonValidationErrors('position');
+	}
+
 	public function test_a_refused_or_used_token_leaves_the_position_untouched(): void
 	{
 		$this->sendFrom($this->token('2026-10-12 14:59:00'), 48.8566, 2.3522)->assertUnprocessable()->assertJsonValidationErrors('token');
@@ -228,7 +277,7 @@ class PassageTest extends TestCase
 
 		$token = $this->token();
 		$this->sendFrom($token, 43.6958, 7.2806)->assertOk();
-		$this->sendFrom($token, 48.8566, 2.3522)->assertStatus(409);
+		$this->sendFrom($token, 48.8566, 2.3522)->assertOk();
 
 		$this->assertEqualsWithDelta(43.6958, $this->lea->position()->value('latitude'), 0.00001);
 		$this->assertSame(0, $this->lea->questBans()->count());

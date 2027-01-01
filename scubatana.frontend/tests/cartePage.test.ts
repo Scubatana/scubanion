@@ -246,6 +246,11 @@ describe("page carte", () => {
 		await flushPromises();
 
 		expect(page.text()).toContain("Pas de réseau");
+
+		await button(page, "Réessayer").trigger("click");
+		await settle();
+		expect(page.text()).not.toContain("Pas de réseau");
+		expect(double.shownMarkers().length).toBeGreaterThan(0);
 	});
 
 	it("offers to try again when the places cannot be loaded", async () => {

@@ -37,6 +37,19 @@ class OsmPlacesTest extends TestCase
 		$this->assertNull(Place::where('external_id', 'n404')->first());
 	}
 
+	public function test_a_place_turned_off_stays_off_when_the_seeder_runs_again(): void
+	{
+		(new OsmPlaceSeeder)->run($this->file);
+		$museum = Place::where('external_id', 'n101')->sole();
+		$this->assertTrue($museum->active);
+		$museum->update(['active' => false, 'name' => 'Ancien nom']);
+
+		(new OsmPlaceSeeder)->run($this->file);
+
+		$this->assertFalse($museum->fresh()->active);
+		$this->assertSame('Musée Matisse', $museum->fresh()->name);
+	}
+
 	public function test_a_place_already_created_by_hand_is_not_imported_twice(): void
 	{
 		Place::factory()->create(['name' => 'Jardin Albert Ier', 'latitude' => 43.6956, 'longitude' => 7.2686]);

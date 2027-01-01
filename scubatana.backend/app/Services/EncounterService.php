@@ -17,7 +17,7 @@ class EncounterService
 {
 	public const INVALID_QR = "Ce QR code n'est plus valable. Demande à l'autre joueur de l'afficher à nouveau.";
 
-	public const LOCATE_YOURSELF = 'Active ta localisation pour valider la rencontre, puis scanne à nouveau.';
+	public const LOCATE_YOURSELF = 'Ta position manque ou est trop imprécise : active ta localisation, puis scanne à nouveau.';
 
 	public const TOO_FAR = "Vous semblez trop loin l'un de l'autre : rapprochez-vous, puis scanne à nouveau.";
 

@@ -223,6 +223,30 @@ describe("usePassages", () => {
 		expect(passages.lastError.value).toBe("Ce jeton a déjà été utilisé.");
 	});
 
+	it("keeps the passage for the next login when the session has expired", async () => {
+		storage.set("consents.7", JSON.stringify({ steps: true, location: false }));
+		httpRequest.mockResolvedValueOnce({ status: 401, data: { message: "Unauthenticated." } });
+
+		await usePassages().scan(sampleUrl);
+
+		expect(useSession().token.value).toBeNull();
+		expect(JSON.parse(storage.get("passages.pending.7") ?? "[]")).toMatchObject([{ token: sampleToken }]);
+	});
+
+	it("keeps the passage when the session is closed while the position is being read", async () => {
+		storage.set("consents.7", JSON.stringify({ steps: true, location: true }));
+		currentPosition.mockImplementationOnce(async () => {
+			usePlayer().player.value = null;
+			await useSession().clear();
+			throw new Error("Position introuvable");
+		});
+		httpRequest.mockResolvedValueOnce({ status: 401, data: { message: "Unauthenticated." } });
+
+		await usePassages().scan(sampleUrl);
+
+		expect(JSON.parse(storage.get("passages.pending.7") ?? "[]")).toMatchObject([{ token: sampleToken }]);
+	});
+
 	it("consumes cold-start NFC intent and listens for live native NFC tag events", async () => {
 		nfcState.pendingUrl = sampleUrl;
 		httpRequest.mockResolvedValue({
