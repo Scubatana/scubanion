@@ -55,31 +55,23 @@ export interface NearbyMapEntry {
 	distanceMeters: number;
 }
 
+export const REGION_BOUNDS: BoundingBox = {
+	west: 4.2301,
+	south: 42.982,
+	east: 7.719,
+	north: 45.1266
+};
+
 export const DEFAULT_MAP_CENTER: Coordinates = {
 	latitude: 43.697,
 	longitude: 7.274
 };
 
-export const ZOOM_SPANS = [0.02, 0.06, 0.16, 0.36] as const;
+export const NEARBY_LIMIT = 30;
 
-export const MAX_BBOX_SPAN = 0.48;
+export const SEARCH_LIMIT = 30;
 
 const EARTH_RADIUS_METERS = 6371000;
-
-export function buildBbox(center: Coordinates, spanDegrees: number): BoundingBox {
-	const safeSpan = Math.min(MAX_BBOX_SPAN, Math.max(0.005, spanDegrees));
-	const half = safeSpan / 2;
-	const south = Math.max(-90, center.latitude - half);
-	const north = Math.min(90, center.latitude + half);
-	const west = Math.max(-180, center.longitude - half);
-	const east = Math.min(180, center.longitude + half);
-
-	return { west, south, east, north };
-}
-
-export function serializeBbox(box: BoundingBox): string {
-	return [box.west, box.south, box.east, box.north].map((value) => Number(value.toFixed(5))).join(",");
-}
 
 export function distanceMeters(from: Coordinates, to: Coordinates): number {
 	const toRad = (deg: number) => (deg * Math.PI) / 180;
@@ -100,30 +92,6 @@ export function formatDistance(meters: number): string {
 	const km = (meters / 1000).toFixed(1).replace(".", ",");
 
 	return `${km} km`;
-}
-
-export function projectPoint(point: Coordinates, box: BoundingBox, width = 320, height = 240): { x: number; y: number; inside: boolean } {
-	const lngSpan = Math.max(0.0001, box.east - box.west);
-	const latSpan = Math.max(0.0001, box.north - box.south);
-	const ratioX = (point.longitude - box.west) / lngSpan;
-	const ratioY = 1 - (point.latitude - box.south) / latSpan;
-	const inside = ratioX >= 0 && ratioX <= 1 && ratioY >= 0 && ratioY <= 1;
-
-	return {
-		x: Number((ratioX * width).toFixed(1)),
-		y: Number((ratioY * height).toFixed(1)),
-		inside
-	};
-}
-
-export function projectOutline(outline: [number, number][], box: BoundingBox, width = 320, height = 240): string {
-	return outline
-		.map(([latitude, longitude]) => {
-			const projected = projectPoint({ latitude, longitude }, box, width, height);
-
-			return `${projected.x},${projected.y}`;
-		})
-		.join(" ");
 }
 
 export function normalizeSearch(value: string): string {
@@ -205,4 +173,31 @@ export function filterMapEntries(
 	}
 
 	return results.sort((first, second) => first.distanceMeters - second.distanceMeters || first.name.localeCompare(second.name, "fr"));
+}
+
+export function insideBounds(point: Coordinates, box: BoundingBox): boolean {
+	return point.latitude >= box.south && point.latitude <= box.north && point.longitude >= box.west && point.longitude <= box.east;
+}
+
+export function clampToRegion(point: Coordinates): Coordinates {
+	return insideBounds(point, REGION_BOUNDS) ? point : DEFAULT_MAP_CENTER;
+}
+
+export function nearbyEntries(entries: NearbyMapEntry[], visible: BoundingBox, limit = NEARBY_LIMIT): NearbyMapEntry[] {
+	return entries.filter((entry) => insideBounds(entry.coordinates, visible)).slice(0, limit);
+}
+
+export function searchEntries(entries: NearbyMapEntry[], query: string, limit = SEARCH_LIMIT): NearbyMapEntry[] {
+	const needle = normalizeSearch(query);
+
+	if (needle === "") {
+		return [];
+	}
+
+	return entries
+		.map((entry) => ({ entry, index: normalizeSearch(entry.name).indexOf(needle) }))
+		.filter(({ entry, index }) => index >= 0 || normalizeSearch(entry.subtitle).includes(needle))
+		.sort((first, second) => (first.index === 0 ? 0 : 1) - (second.index === 0 ? 0 : 1) || first.entry.distanceMeters - second.entry.distanceMeters)
+		.slice(0, limit)
+		.map(({ entry }) => entry);
 }

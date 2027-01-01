@@ -4,5 +4,6 @@
   "webDir": ".output/public",
   "android": {
     "allowMixedContent": false
-  }
+  },
+  "appendUserAgent": "Scubanion/1.0 (+https://github.com/Scubatana/scubanion)"
 }
