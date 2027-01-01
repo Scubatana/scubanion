@@ -136,7 +136,7 @@ describe("MeetSheet", () => {
 	});
 
 	describe("once the position is allowed", () => {
-		const meeting = { player: { pseudo: "Yanis" }, met_at: "2026-12-31T10:00:00+01:00", new: true };
+		const meeting = { player: { pseudo: "Yanis" }, met_at: "2026-12-31T10:00:00+01:00", new: true, reward_xp: 50, companion: null };
 		const button = (text: string) => [...document.body.querySelectorAll<HTMLButtonElement>(".sheet button")].find((entry) => entry.textContent?.includes(text));
 
 		const scan = async () => {
@@ -160,7 +160,7 @@ describe("MeetSheet", () => {
 			await scan();
 
 			expect(httpRequest.mock.calls.find(([method]) => method === "POST")?.[3]).toMatchObject({ token: "jeton-autre" });
-			expect(sheetText()).toContain("Rencontre avec Yanis validée !");
+			expect(sheetText()).toContain("Rencontre avec Yanis validée ! +50 XP");
 		});
 
 		it("sends nothing when the player closes the scanner", async () => {
