@@ -169,6 +169,26 @@ describe("useMap", () => {
 		expect(useMap().loaded.value).toBe(false);
 	});
 
+	it("asks for the position again when the player wants to be centered", async () => {
+		mocks.storage.set("consents.7", JSON.stringify({ steps: true, location: true }));
+		mocks.currentPosition.mockResolvedValue({ latitude: 43.7001, longitude: 7.2654, accuracy_m: 10, mocked: false, recorded_at: "2026-10-13T15:00:00.000Z" });
+		const map = useMap();
+
+		expect(await map.recenterOnPlayer()).toBe(true);
+		expect(mocks.currentPosition).toHaveBeenCalledWith(true);
+		expect(map.referencePoint.value).toEqual({ latitude: 43.7001, longitude: 7.2654 });
+	});
+
+	it("brings the center back to the region when the map is moved out of it", () => {
+		const map = useMap();
+
+		map.moveTo({ latitude: 43.3, longitude: 5.4 });
+		expect(map.center.value).toEqual({ latitude: 43.3, longitude: 5.4 });
+
+		map.moveTo({ latitude: 48.8, longitude: 2.3 });
+		expect(map.center.value).toEqual(DEFAULT_MAP_CENTER);
+	});
+
 	it("does not locate the player or send GPS coordinates when location consent is revoked", async () => {
 		mocks.storage.set("consents.7", JSON.stringify({ steps: true, location: false }));
 		mocks.httpRequest

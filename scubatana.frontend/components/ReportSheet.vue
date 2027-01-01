@@ -5,7 +5,6 @@ import { REPORT_COMMENT_MAX, REPORT_REASONS, type ReportReason } from "~/utils/s
 const props = defineProps<{
 	playerId: number;
 	pseudo: string;
-	// Le message signalé, quand le signalement part d'une conversation.
 	message?: { id: number; body: string };
 }>();
 
@@ -62,8 +61,8 @@ useSheet(close);
 				<blockquote v-if="message" class="reported-message">{{ message.body }}</blockquote>
 
 				<div class="field">
-					<label>Motif</label>
-					<div class="chip-tabs reason-list" role="radiogroup" aria-label="Motif du signalement">
+					<span id="report-reason" class="reason-title">Motif</span>
+					<div class="chip-tabs reason-list" role="radiogroup" aria-labelledby="report-reason">
 						<button
 							v-for="option in REPORT_REASONS"
 							:key="option.value"
@@ -118,6 +117,12 @@ useSheet(close);
 	font-size: 14px;
 	white-space: pre-wrap;
 	overflow-wrap: anywhere;
+}
+
+.reason-title {
+	font-size: 13px;
+	font-weight: 600;
+	color: var(--ink-soft);
 }
 
 .reason-list {

@@ -114,6 +114,31 @@ describe("page verification", () => {
 		expect((page.get("input[aria-label='Code reçu par email']").element as HTMLInputElement).value).toBe("084673");
 	});
 
+	it("hides the notice of a new code after a moment, counted from the last one sent", async () => {
+		httpRequest.mockResolvedValue({ status: 204, data: null });
+		const page = await mountPage();
+		const resend = async () => {
+			await page.findAll("button").find((button) => button.text() === "Renvoyer le code")?.trigger("click");
+			await flushPromises();
+		};
+		vi.useFakeTimers();
+
+		try {
+			await resend();
+			vi.advanceTimersByTime(2000);
+			await resend();
+			vi.advanceTimersByTime(2000);
+			await flushPromises();
+			expect(page.find(".resend-notice").exists()).toBe(true);
+
+			vi.advanceTimersByTime(600);
+			await flushPromises();
+			expect(page.find(".resend-notice").exists()).toBe(false);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
 	it("sends a new code and empties the old one", async () => {
 		httpRequest.mockResolvedValue({ status: 204, data: null });
 		const page = await mountPage();
