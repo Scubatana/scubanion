@@ -282,6 +282,7 @@ Les tests de l'API utilisent SQLite en mémoire : ils n'ont pas besoin de Docker
 
 ## Documentation
 
+- [Rapport de projet](docs/rapport.md) : description, architecture, choix de conception, répartition du travail, dépôt et stratégie Git
 - [Contribuer](CONTRIBUTING.md) : branches, commits, relecture et releases
 - [Sécurité](SECURITY.md) : signaler une faille
 - [Cahier des charges](docs/cahier-des-charges.md)
