@@ -254,6 +254,22 @@ class PassageTest extends TestCase
 		$this->assertSame(1, Passage::count());
 	}
 
+	public function test_an_imprecise_position_leaves_the_last_known_one_to_decide(): void
+	{
+		$this->atTheCastle();
+		UserPosition::factory()->for($this->lea)->create(['latitude' => 43.6958, 'longitude' => 7.2806, 'recorded_at' => now()->subMinute()]);
+
+		$this->sendFrom($this->token(), 43.6953, 7.2806, ['accuracy_m' => 1500])->assertOk()->assertJsonPath('status', 'rewarded');
+	}
+
+	public function test_an_imprecise_mocked_position_is_refused_even_near_the_last_known_one(): void
+	{
+		$this->atTheCastle();
+		UserPosition::factory()->for($this->lea)->create(['latitude' => 43.6958, 'longitude' => 7.2806, 'recorded_at' => now()->subMinute()]);
+
+		$this->sendFrom($this->token(), 43.6953, 7.2806, ['accuracy_m' => 1500, 'mocked' => true])->assertUnprocessable()->assertJsonValidationErrors('position');
+	}
+
 	public function test_a_refused_or_used_token_leaves_the_position_untouched(): void
 	{
 		$this->sendFrom($this->token('2026-10-12 14:59:00'), 48.8566, 2.3522)->assertUnprocessable()->assertJsonValidationErrors('token');

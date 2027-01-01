@@ -169,7 +169,7 @@ class PassageService
 			throw ValidationException::withMessages(['position' => "Tu n'es pas à la borne : rapproche-toi et scanne-la à nouveau."]);
 		}
 
-		if ($position !== null && $this->datesFromTheScan($position['recorded_at'], $scannedAt)) {
+		if ($position !== null && ! Place::tooImprecise($position['accuracy']) && $this->datesFromTheScan($position['recorded_at'], $scannedAt)) {
 			if ($position['mocked'] || ! $place->contains($position['latitude'], $position['longitude'], $position['accuracy'])) {
 				throw ValidationException::withMessages(['position' => "Tu n'es pas à la borne : rapproche-toi et scanne-la à nouveau."]);
 			}
