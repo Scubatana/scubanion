@@ -13,6 +13,8 @@ export function useEncounters() {
 
 		const position = await currentPosition(true).catch(() => null);
 		const result = await useApi().post<MeetResult>("/me/encounters", { token: token.trim(), ...(position ?? {}) });
+		const { companion } = usePlayer();
+		companion.value = result.companion ?? companion.value;
 		void useQuests().load().catch(() => undefined);
 
 		return result;

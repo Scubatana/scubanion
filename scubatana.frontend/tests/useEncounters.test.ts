@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "~/utils/apiError";
-import { LOCATION_CONSENT_REQUIRED, meetErrorMessage, meetMessage } from "~/utils/encounters";
+import { LOCATION_CONSENT_REQUIRED, meetErrorMessage, meetMessage, type MeetResult } from "~/utils/encounters";
 import { LOCATION_REQUIRED } from "~/utils/geolocation";
+import type { Companion } from "~/utils/types";
 
 const { httpRequest, storage, currentPosition } = vi.hoisted(() => ({
 	httpRequest: vi.fn(),
@@ -30,6 +31,24 @@ vi.mock("~/utils/geolocation", async (importOriginal) => ({
 
 const here = { latitude: 43.6953, longitude: 7.2806, accuracy_m: 9, mocked: false, recorded_at: "2026-12-08T14:00:00.000Z" };
 
+const companion: Companion = {
+	name: "Bulle",
+	species: "dog",
+	color: "ocean",
+	accessories: [],
+	level: 2,
+	xp: 20,
+	xp_for_next_level: 1000,
+	mood: 100,
+	health: 100
+};
+
+function answerMeeting(reward: Record<string, unknown>): void {
+	httpRequest.mockImplementation(async (method: string) => method === "POST"
+		? { status: 201, data: { player: { pseudo: "Noe" }, met_at: "2026-12-08T14:00:00+01:00", new: true, ...reward } }
+		: { status: 200, data: { quests: [] } });
+}
+
 function allowLocation(allowed: boolean): void {
 	storage.set("consents.7", JSON.stringify({ steps: false, location: allowed }));
 }
@@ -39,9 +58,19 @@ function meetCall(): [string, string, Record<string, string>, Record<string, unk
 }
 
 describe("encounter messages", () => {
-	it("celebrates a new encounter and says when it was already counted today", () => {
-		expect(meetMessage({ player: { pseudo: "Noe" }, met_at: "2026-12-08T14:00:00+01:00", new: true })).toBe("Rencontre avec Noe validée !");
-		expect(meetMessage({ player: { pseudo: "Noe" }, met_at: "2026-12-08T14:00:00+01:00", new: false })).toBe("Ta rencontre avec Noe est déjà comptée pour aujourd'hui.");
+	const meeting: MeetResult = { player: { pseudo: "Noe" }, met_at: "2026-12-08T14:00:00+01:00", new: true, reward_xp: 50, companion: null };
+
+	it("announces the XP given by the encounter", () => {
+		expect(meetMessage(meeting)).toBe("Rencontre avec Noe validée ! +50 XP");
+		expect(meetMessage({ ...meeting, reward_xp: 30 })).toBe("Rencontre avec Noe validée ! +30 XP");
+	});
+
+	it("announces no XP for a new encounter past the daily limit", () => {
+		expect(meetMessage({ ...meeting, reward_xp: 0 })).toBe("Rencontre avec Noe validée !");
+	});
+
+	it("says when the encounter was already counted today, without any XP", () => {
+		expect(meetMessage({ ...meeting, new: false, reward_xp: 0 })).toBe("Ta rencontre avec Noe est déjà comptée pour aujourd'hui.");
 	});
 
 	it("shows the reason given by the server for a refused encounter", () => {
@@ -75,7 +104,7 @@ describe("useEncounters", () => {
 		};
 		httpRequest.mockImplementation(async (method: string, url: string) => {
 			if (method === "POST" && url.endsWith("/me/encounters")) {
-				return { status: 201, data: { player: { pseudo: "Noe" }, met_at: "2026-12-08T14:00:00+01:00", new: true } };
+				return { status: 201, data: { player: { pseudo: "Noe" }, met_at: "2026-12-08T14:00:00+01:00", new: true, reward_xp: 50, companion: null } };
 			}
 
 			return { status: 200, data: { quests: [] } };
@@ -97,6 +126,28 @@ describe("useEncounters", () => {
 
 		expect(result.player.pseudo).toBe("Noe");
 		expect(meetCall()?.[3]).toEqual({ token: "jeton-de-noe", ...here });
+	});
+
+	it("shows the companion with its new XP right after the encounter", async () => {
+		allowLocation(true);
+		currentPosition.mockResolvedValue(here);
+		usePlayer().companion.value = companion;
+		answerMeeting({ reward_xp: 50, companion: { ...companion, xp: 70 } });
+
+		await useEncounters().meet("jeton-de-noe");
+
+		expect(usePlayer().companion.value?.xp).toBe(70);
+	});
+
+	it.each([["null", { reward_xp: 50, companion: null }], ["missing", {}]])("keeps the current companion when the answer has it %s", async (_case, reward) => {
+		allowLocation(true);
+		currentPosition.mockResolvedValue(here);
+		usePlayer().companion.value = companion;
+		answerMeeting(reward);
+
+		await useEncounters().meet("jeton-de-noe");
+
+		expect(usePlayer().companion.value).toEqual(companion);
 	});
 
 	it("refuses to meet without the location consent and never calls the server", async () => {

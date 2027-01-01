@@ -1,4 +1,5 @@
 import { ApiError, readableMessage } from "~/utils/apiError";
+import type { Companion } from "~/utils/types";
 
 export interface EncounterQr {
 	token: string;
@@ -9,14 +10,20 @@ export interface MeetResult {
 	player: { pseudo: string };
 	met_at: string;
 	new: boolean;
+	reward_xp: number;
+	companion: Companion | null;
 }
 
 export const LOCATION_CONSENT_REQUIRED = "Active ta position pour valider une rencontre.";
 
 export function meetMessage(result: MeetResult): string {
-	return result.new
-		? `Rencontre avec ${result.player.pseudo} validée !`
-		: `Ta rencontre avec ${result.player.pseudo} est déjà comptée pour aujourd'hui.`;
+	if (!result.new) {
+		return `Ta rencontre avec ${result.player.pseudo} est déjà comptée pour aujourd'hui.`;
+	}
+
+	const validated = `Rencontre avec ${result.player.pseudo} validée !`;
+
+	return result.reward_xp > 0 ? `${validated} +${result.reward_xp} XP` : validated;
 }
 
 export function meetErrorMessage(error: unknown): string {
