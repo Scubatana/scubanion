@@ -2,13 +2,15 @@ import { mockNuxtImport, mountSuspended } from "@nuxt/test-utils/runtime";
 import { flushPromises } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import QuetesPage from "~/pages/quetes.vue";
+import { NO_CAMERA } from "~/utils/photoCapture";
 import type { PlayerQuest } from "~/utils/types";
 
-const { httpRequest, storage, files, startPosition } = vi.hoisted(() => ({
+const { httpRequest, storage, files, startPosition, cameraFound } = vi.hoisted(() => ({
 	httpRequest: vi.fn(),
 	storage: new Map<string, string>(),
 	files: new Map<string, string>(),
-	startPosition: vi.fn()
+	startPosition: vi.fn(),
+	cameraFound: { value: true }
 }));
 
 vi.mock("~/utils/http", () => ({ httpRequest }));
@@ -59,6 +61,11 @@ vi.mock("~/utils/geolocation", async (importOriginal) => ({
 vi.mock("~/utils/photos", async (importOriginal) => ({
 	...(await importOriginal<typeof import("~/utils/photos")>()),
 	jpegThumbnail: async () => "data:image/jpeg;base64,QUJD"
+}));
+
+vi.mock("~/utils/photoCapture", async (importOriginal) => ({
+	...(await importOriginal<typeof import("~/utils/photoCapture")>()),
+	photoCaptureAvailable: async () => cameraFound.value
 }));
 
 mockNuxtImport("useSteps", () => () => ({ settled: async () => undefined }));
@@ -118,6 +125,7 @@ async function takePhoto(): Promise<Awaited<ReturnType<typeof mountSuspended>>> 
 	mounted = await mountSuspended(QuetesPage, { global: { stubs: { BottomNav: true } } });
 	await flushPromises();
 	await mounted.findAll("button").find((button) => button.text() === "Prendre la photo")?.trigger("click");
+	await flushPromises();
 	const input = mounted.get("input[type=\"file\"]");
 	Object.defineProperty(input.element, "files", { value: [new File(["photo"], "photo.jpg", { type: "image/jpeg" })], configurable: true });
 	await input.trigger("change");
@@ -136,6 +144,7 @@ describe("page Quêtes, photo de sortie", () => {
 	beforeEach(async () => {
 		httpRequest.mockReset();
 		startPosition.mockReset();
+		cameraFound.value = true;
 		storage.clear();
 		files.clear();
 		clearNuxtState();
@@ -202,6 +211,27 @@ describe("page Quêtes, photo de sortie", () => {
 		expect(useQuests().waiting(5, 9)).toBe(true);
 		expect(JSON.parse(storage.get("quests.pending.7") ?? "[]")[0].body).toMatchObject({ latitude: 43.6953, recorded_at: "2026-12-08T14:00:00.000Z" });
 		expect(usePhotos().album.value).toHaveLength(1);
+	});
+
+	it("says that the phone has no camera instead of opening the gallery", async () => {
+		cameraFound.value = false;
+		serverAnswers(async () => ({ status: 200, data: {} }));
+		mounted = await mountSuspended(QuetesPage, { global: { stubs: { BottomNav: true } } });
+		await flushPromises();
+		const opened = vi.spyOn(mounted.get("input[type='file']").element as HTMLInputElement, "click");
+		await mounted.findAll("button").find((button) => button.text() === "Prendre la photo")?.trigger("click");
+		await flushPromises();
+
+		expect(opened).not.toHaveBeenCalled();
+		expect(mounted.get(".quest-task .form-error").text()).toBe(NO_CAMERA);
+	});
+
+	it("shows the result over the page, wherever the player has scrolled", async () => {
+		serverAnswers(async () => ({ status: 200, data: { status: "completed", quest: null, place: null } }));
+
+		const page = await takePhoto();
+
+		expect(page.get(".toast[role='status']").text()).toBe("Photo gardée dans tes souvenirs.");
 	});
 
 	it("gives the camera field a name for screen readers", async () => {

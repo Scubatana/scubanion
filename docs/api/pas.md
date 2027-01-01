@@ -38,6 +38,8 @@ Réponse **200** :
 
 `accepted` donne, pour chaque jour envoyé, le total retenu pour **ce téléphone**, après les garde-fous ci-dessous. L'app ne marque comme envoyés que ces pas-là : le reste est renvoyé plus tard. `today.steps`, lui, additionne tous les téléphones du joueur.
 
+Un jour antérieur à la création du compte est ignoré : il n'apparaît pas dans `accepted` et ne bloque pas les autres jours de l'envoi. L'app le considère alors comme traité et ne le renvoie plus. Le jour de création est lu dans le fuseau horaire où il est encore le plus tôt (UTC−12) : un joueur loin à l'ouest de Paris, pour qui c'était encore la veille à son inscription, garde donc ses pas.
+
 Chaque envoi fait aussi avancer les tâches de pas des quêtes en cours ([quetes.md](quetes.md)) et recalcule le compagnon, renvoyé à jour (`null` avant le profil).
 
 Garde-fous côté serveur : un total plus bas que celui déjà reçu ne retire rien ; le gain est plafonné à 12 000 pas par heure écoulée depuis le dernier envoi du joueur, tous téléphones confondus ; un jour ne dépasse jamais 100 000 pas. Les pas refusés par le plafond horaire sont récupérés aux envois suivants, à mesure que le temps passe.

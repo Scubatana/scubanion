@@ -1,12 +1,14 @@
 export const UNREACHABLE_MESSAGE = "Impossible de joindre le serveur. Vérifie ta connexion et réessaie.";
 
+const DEFAULT_MESSAGE = "Une erreur est survenue. Réessaie.";
+
 const STATUS_MESSAGES: Record<number, string> = {
 	401: "Ta session a expiré. Reconnecte-toi.",
+	404: "Cet élément n'existe plus ou n'est plus disponible.",
+	405: DEFAULT_MESSAGE,
 	422: "Certaines informations sont incorrectes.",
 	429: "Trop de tentatives. Réessaie dans quelques minutes."
 };
-
-const DEFAULT_MESSAGE = "Une erreur est survenue. Réessaie.";
 
 export class ApiError extends Error {
 	status: number;

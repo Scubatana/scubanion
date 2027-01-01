@@ -2,10 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { currentPosition, LOCATION_REQUIRED, openLocationSettings, POSITION_UNAVAILABLE, positionAccess } from "~/utils/geolocation";
 import { httpRequest, parseBody } from "~/utils/http";
 import { nfcStatus, watchNfcTags } from "~/utils/nfc";
+import { photoCaptureAvailable } from "~/utils/photoCapture";
 import { openStepSettings, readRecordedSteps, stepPermissionGranted, stepSensorAvailable, watchSteps } from "~/utils/stepCounter";
 
-// Les plugins natifs (podomètre, position, NFC) et CapacitorHttp sont remplacés par des doubles :
-// chaque test choisit la plateforme (Android ou navigateur) et ce que répond le plugin.
 const { platform, plugins, nativeHttp } = vi.hoisted(() => ({
 	platform: { native: true },
 	plugins: {
@@ -25,6 +24,9 @@ const { platform, plugins, nativeHttp } = vi.hoisted(() => ({
 			requestPermissions: vi.fn(),
 			current: vi.fn(),
 			openSettings: vi.fn()
+		},
+		PhotoCapture: {
+			isAvailable: vi.fn()
 		},
 		Nfc: {
 			isAvailable: vi.fn(),
@@ -160,6 +162,22 @@ describe("native position (geolocation)", () => {
 
 		await openLocationSettings();
 		expect(plugins.Position.openSettings).toHaveBeenCalledOnce();
+	});
+});
+
+describe("native camera (photoCapture)", () => {
+	beforeEach(() => {
+		platform.native = true;
+		resetPlugins();
+	});
+
+	it("asks Android whether an app can take a picture, and trusts the browser", async () => {
+		plugins.PhotoCapture.isAvailable.mockResolvedValue({ available: false });
+		expect(await photoCaptureAvailable()).toBe(false);
+
+		platform.native = false;
+		expect(await photoCaptureAvailable()).toBe(true);
+		expect(plugins.PhotoCapture.isAvailable).toHaveBeenCalledOnce();
 	});
 });
 

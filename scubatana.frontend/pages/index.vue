@@ -56,7 +56,7 @@ onMounted(async () => {
 			</NuxtLink>
 			<button v-if="!consents.steps" class="btn btn-primary" type="button" :disabled="switches.busy.value" @click="switches.toggle('steps')">Activer le suivi des pas</button>
 			<p v-if="consents.steps && steps.status.value === 'unavailable'" class="gallery-note note-self-centered">Le compteur de pas n'est pas disponible sur cet appareil.</p>
-			<p v-if="loading && !companion" class="gallery-note note-centered">Chargement…</p>
+			<AppLoader v-if="loading && !companion" />
 			<div v-if="loadError" class="card stack-tight">
 				<p class="form-error">{{ loadError }}</p>
 				<button class="btn btn-ghost" type="button" :disabled="loading" @click="refresh">Réessayer</button>

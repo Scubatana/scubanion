@@ -177,6 +177,125 @@ describe("page carte", () => {
 		expect(double.map.flyTo.mock.calls.at(-1)?.[0]).toEqual([expect.closeTo(43.7, 0), expect.closeTo(7.26)]);
 	});
 
+	it("shows the map at once, with a loader until its first tile and a hint while the places arrive", async () => {
+		const answering = httpRequest.getMockImplementation()!;
+		let release!: () => void;
+		const held = new Promise<void>((resolve) => {
+			release = resolve;
+		});
+		httpRequest.mockImplementation(async (...request: [string, string]) => {
+			await held;
+
+			return answering(...request);
+		});
+		const page = await mountSuspended(CartePage, { attachTo: document.body, global: { stubs: { BottomNav: true } } });
+		await vi.waitFor(() => expect(double.leaflet.map).toHaveBeenCalled());
+		await settle();
+		expect(page.get(".map-loader [role=status]").text()).toBe("La carte arrive…");
+		expect(page.text()).toContain("Les lieux arrivent…");
+		expect(page.find(".map-progress").exists()).toBe(false);
+
+		double.tile("tileload");
+		double.tile("tileload");
+		await flushPromises();
+		expect(page.find(".map-loader").exists()).toBe(false);
+		expect(page.get(".map-progress").text()).toBe("Chargement des lieux…");
+
+		release();
+		await vi.waitFor(() => expect(names(page)).toHaveLength(2));
+		expect(page.find(".map-progress").exists()).toBe(false);
+	});
+
+	it("tells that the position is being looked for, without hiding the map", async () => {
+		currentPosition.mockReturnValue(new Promise(() => undefined));
+		const page = await mountPage();
+		double.tile("tileload");
+		await flushPromises();
+
+		expect(page.get(".map-progress").text()).toBe("Recherche de ta position…");
+	});
+
+	it("offers to try again when the background never comes", async () => {
+		vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+		const page = await mountSuspended(CartePage, { attachTo: document.body, global: { stubs: { BottomNav: true } } });
+		await vi.advanceTimersByTimeAsync(12000);
+		vi.useRealTimers();
+		await settle();
+		expect(page.get(".map-late").text()).toContain("trop de temps");
+		const before = double.leaflet.map.mock.calls.length;
+
+		await button(page, "Réessayer").trigger("click");
+		await settle();
+		expect(page.find(".map-late").exists()).toBe(false);
+		expect(page.find(".map-loader").exists()).toBe(true);
+		expect(double.leaflet.map).toHaveBeenCalledTimes(before + 1);
+	});
+
+	it("shows the map before the GPS answers, then flies to the player", async () => {
+		let answer!: (fix: unknown) => void;
+		currentPosition.mockReturnValue(new Promise((resolve) => {
+			answer = resolve;
+		}));
+		await mountPage();
+		expect(double.map.flyTo).not.toHaveBeenCalled();
+
+		answer({ latitude: 43.7, longitude: 7.26 });
+		await settle();
+		expect(double.map.flyTo.mock.calls.at(-1)?.[0]).toEqual([expect.closeTo(43.7, 0), expect.closeTo(7.26)]);
+	});
+
+	it.each(["touch", "card"])("does not take the map back from a player who already used it (%s)", async (gesture) => {
+		let answer!: (fix: unknown) => void;
+		currentPosition.mockReturnValue(new Promise((resolve) => {
+			answer = resolve;
+		}));
+		const page = await mountPage();
+
+		if (gesture === "touch") {
+			await page.get(".map-view").trigger("pointerdown");
+		} else {
+			await page.findAll(".nearby-row")[1].trigger("click");
+			await flushPromises();
+		}
+
+		double.map.flyTo.mockClear();
+		answer({ latitude: 43.7, longitude: 7.26 });
+		await settle();
+		expect(double.map.flyTo).not.toHaveBeenCalled();
+	});
+
+	it("says when the player is out of the region instead of showing an empty area", async () => {
+		const page = await mountPage();
+		currentPosition.mockResolvedValue({ latitude: 48.8566, longitude: 2.3522 });
+		await page.get(".locate").trigger("click");
+		await settle();
+
+		expect(page.get(".map-notice").text()).toContain("PACA");
+		expect(double.map.flyTo).not.toHaveBeenCalled();
+
+		await page.get(".map-view").trigger("pointerdown");
+		expect(page.find(".map-notice").exists()).toBe(false);
+	});
+
+	it("shows the same distance in the list and on the card", async () => {
+		currentPosition.mockResolvedValue({ latitude: 43.6669, longitude: 7.2253 });
+		const page = await mountPage();
+		await settle();
+		const row = page.findAll(".nearby-row").find((candidate) => candidate.text().includes("Parc Phoenix"))!;
+		const distance = row.get(".nearby-distance").text();
+		await row.trigger("click");
+		await flushPromises();
+
+		expect(page.get(".panel-subtitle").text()).toBe(`Parc · à ${distance} de toi`);
+	});
+
+	it("shows no distance at all while the position of the player is unknown", async () => {
+		const page = await mountPage();
+
+		expect(names(page)).toHaveLength(2);
+		expect(page.find(".nearby-distance").exists()).toBe(false);
+	});
+
 	it("opens the panel while searching, then shows the chosen place at the middle stop", async () => {
 		const page = await mountPage();
 		expect(snap(page)).toBe("collapsed");

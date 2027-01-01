@@ -11,6 +11,7 @@ public class MainActivity extends BridgeActivity {
 		registerPlugin(StepCounterPlugin.class);
 		registerPlugin(PositionPlugin.class);
 		registerPlugin(NfcPlugin.class);
+		registerPlugin(PhotoCapturePlugin.class);
 		super.onCreate(savedInstanceState);
 	}
 }

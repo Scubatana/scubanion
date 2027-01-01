@@ -118,7 +118,7 @@ onMounted(async () => {
 					<span>par jour</span>
 				</div>
 			</div>
-			<p v-if="loading && !history" class="gallery-note note-self-centered">Chargement…</p>
+			<AppLoader v-if="loading && !history" />
 			<div v-if="loadError" class="card stack-tight">
 				<p class="form-error">{{ loadError }}</p>
 				<button class="btn btn-ghost" type="button" :disabled="loading" @click="open(history?.month ?? null)">Réessayer</button>

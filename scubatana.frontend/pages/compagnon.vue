@@ -14,6 +14,7 @@ const saving = ref(false);
 const loadError = ref("");
 const formError = ref("");
 const fieldErrors = ref<Record<string, string>>({});
+const nameField = ref<HTMLInputElement | null>(null);
 
 const currentPalette = computed(() => paletteStyle(catalog.value?.colors.find((entry) => entry.id === color.value)));
 
@@ -84,6 +85,11 @@ async function submit(): Promise<void> {
 	} catch (error) {
 		fieldErrors.value = error instanceof ApiError ? error.fields : {};
 		formError.value = fieldErrors.value.name ? "" : (Object.values(fieldErrors.value)[0] ?? readableMessage(error));
+
+		if (fieldErrors.value.name) {
+			nameField.value?.focus({ preventScroll: true });
+			nameField.value?.scrollIntoView({ block: "center" });
+		}
 	} finally {
 		saving.value = false;
 	}
@@ -109,7 +115,7 @@ onMounted(prepare);
 				<div class="card stack">
 					<div class="field">
 						<label for="nom">Nom</label>
-						<input id="nom" v-model="name" type="text" maxlength="20" autocomplete="off">
+						<input id="nom" ref="nameField" v-model="name" type="text" maxlength="20" autocomplete="off">
 						<span v-if="fieldErrors.name" class="field-error">{{ fieldErrors.name }}</span>
 					</div>
 					<div class="stack-tight">
@@ -143,7 +149,7 @@ onMounted(prepare);
 			</div>
 		</form>
 		<div v-else class="content centered">
-			<p v-if="loading" class="gallery-note note-centered note-self-centered">Chargement…</p>
+			<AppLoader v-if="loading" />
 			<div v-if="loadError" class="card stack-tight">
 				<p class="form-error">{{ loadError }}</p>
 				<button class="btn btn-ghost" type="button" :disabled="loading" @click="prepare">Réessayer</button>

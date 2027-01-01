@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { readableMessage } from "~/utils/apiError";
 import type { PanelInsets } from "~/composables/useSnapPanel";
-import { distanceMeters, formatDistance, nearbyEntries, searchEntries, type BoundingBox, type Coordinates, type MapFilter, type NearbyMapEntry } from "~/utils/map";
+import { distanceMeters, formatDistance, insideBounds, nearbyEntries, REGION_BOUNDS, searchEntries, type BoundingBox, type Coordinates, type MapFilter, type NearbyMapEntry } from "~/utils/map";
 import type { PanelSnap } from "~/utils/snapPanel";
 
-const { center, playerLocation, placeTypes, loaded, fromCache, entriesFor, load, recenterOnPlayer, moveTo } = useMap();
+const { center, playerLocation, placeTypes, loaded, locating, fromCache, entriesFor, load, recenterOnPlayer, moveTo, steered, takeOver } = useMap();
 const { pending: pendingPassages, submitting: submittingPassage, scan: scanPassage } = usePassages();
 
 const mapView = ref<{ flyTo: (point: Coordinates, insets?: PanelInsets, zoom?: number) => void; reveal: (point: Coordinates, insets: PanelInsets) => void; zoomBy: (step: number) => void } | null>(null);
@@ -17,6 +17,14 @@ const selectedKey = ref<string | null>(null);
 const visible = ref<BoundingBox | null>(null);
 const online = ref(true);
 const tilesFailed = ref(false);
+const backdropReady = ref(false);
+const backdropLate = ref(false);
+const attempt = ref(0);
+const loaderArea = ref<PanelInsets>({ top: 0, bottom: 0 });
+let backdropTimer: ReturnType<typeof setTimeout> | undefined;
+const BACKDROP_TIMEOUT_MS = 12000;
+const PLAYER_ZOOM = 14;
+const OUT_OF_REGION = "Tu es hors de la région PACA, et la carte ne couvre qu'elle.";
 const manualPassageEnabled = import.meta.dev || useRuntimeConfig().public.manualBorneToken === true;
 const manualPassageToken = ref("");
 const showManualPassage = ref(false);
@@ -32,6 +40,21 @@ const listed = computed<NearbyMapEntry[]>(() => {
 });
 const selectedEntry = computed(() => allEntries.value.find((entry) => entry.key === selectedKey.value) ?? null);
 const offline = computed(() => !online.value || tilesFailed.value);
+
+const progress = computed(() => {
+	if (loading.value && !loaded.value) {
+		return "Chargement des lieux…";
+	}
+
+	return locating.value ? "Recherche de ta position…" : "";
+});
+const emptyText = computed(() => {
+	if (!loaded.value) {
+		return loading.value ? "Les lieux arrivent…" : "Les lieux n'ont pas pu être chargés.";
+	}
+
+	return searching.value ? "Aucun lieu ne porte ce nom." : "Aucun lieu ici : déplace la carte.";
+});
 
 const mapTop = ref<HTMLElement | null>(null);
 const bottomNav = ref<{ $el: HTMLElement } | null>(null);
@@ -61,12 +84,58 @@ watch(searchQuery, () => {
 	}
 });
 
+watch(playerLocation, (position) => {
+	if (position !== null && !steered.value && insideBounds(position, REGION_BOUNDS)) {
+		mapView.value?.flyTo(position, panel.value?.insets(), PLAYER_ZOOM);
+	}
+});
+
+function waitForBackdrop(): void {
+	clearTimeout(backdropTimer);
+	backdropReady.value = false;
+	backdropLate.value = false;
+	backdropTimer = setTimeout(() => {
+		backdropLate.value = true;
+	}, BACKDROP_TIMEOUT_MS);
+}
+
+function onBackdropReady(): void {
+	clearTimeout(backdropTimer);
+	backdropReady.value = true;
+}
+
+function retryBackdrop(): void {
+	attempt.value += 1;
+	waitForBackdrop();
+}
+
+watch(offline, async (isOffline) => {
+	if (isOffline) {
+		clearTimeout(backdropTimer);
+	} else {
+		waitForBackdrop();
+		await nextTick();
+		loaderArea.value = panel.value?.insets() ?? loaderArea.value;
+	}
+});
+
+function onTouched(): void {
+	takeOver();
+	locationNotice.value = "";
+}
+
+function zoom(step: number): void {
+	takeOver();
+	mapView.value?.zoomBy(step);
+}
+
 function onMoved(middle: Coordinates, box: BoundingBox): void {
 	moveTo(middle);
 	visible.value = box;
 }
 
 async function showEntry(key: string): Promise<PanelInsets | null> {
+	takeOver();
 	selectedKey.value = key;
 	searchQuery.value = "";
 	panelSnap.value = "middle";
@@ -115,12 +184,15 @@ async function refresh(): Promise<void> {
 }
 
 async function locateMe(): Promise<void> {
+	takeOver();
 	locationNotice.value = "";
 
-	if (await recenterOnPlayer()) {
-		mapView.value?.flyTo(playerLocation.value ?? center.value, panel.value?.insets(), 15);
-	} else {
+	if (!(await recenterOnPlayer()) || playerLocation.value === null) {
 		locationNotice.value = "Position indisponible.";
+	} else if (insideBounds(playerLocation.value, REGION_BOUNDS)) {
+		mapView.value?.flyTo(playerLocation.value, panel.value?.insets(), 15);
+	} else {
+		locationNotice.value = OUT_OF_REGION;
 	}
 }
 
@@ -145,12 +217,15 @@ function updateOnline(): void {
 
 onMounted(() => {
 	updateOnline();
+	waitForBackdrop();
+	loaderArea.value = panel.value?.insets() ?? loaderArea.value;
 	window.addEventListener("online", updateOnline);
 	window.addEventListener("offline", updateOnline);
 	void refresh();
 });
 
 onBeforeUnmount(() => {
+	clearTimeout(backdropTimer);
 	window.removeEventListener("online", updateOnline);
 	window.removeEventListener("offline", updateOnline);
 });
@@ -167,16 +242,26 @@ onBeforeUnmount(() => {
 
 		<template v-else>
 			<MapView
-				v-if="loaded"
+				:key="attempt"
 				ref="mapView"
 				:entries="allEntries"
 				:center="center"
 				:player="playerLocation"
 				:selected-key="selectedKey"
+				@pointerdown="onTouched"
 				@moved="onMoved"
 				@select="selectKey"
 				@offline="tilesFailed = true"
+				@ready="onBackdropReady"
 			/>
+
+			<div v-if="!backdropReady && !loadError" class="map-loader" :style="{ top: `${loaderArea.top}px`, bottom: `${loaderArea.bottom}px` }">
+				<AppLoader v-if="!backdropLate" label="La carte arrive…" />
+				<div v-else class="card stack-tight map-late" role="alert">
+					<p class="form-error">Le fond de carte met trop de temps à arriver. Vérifie ta connexion et réessaie.</p>
+					<button class="btn btn-ghost" type="button" @click="retryBackdrop">Réessayer</button>
+				</div>
+			</div>
 
 			<div ref="mapTop" class="map-top">
 				<label class="map-search">
@@ -198,8 +283,8 @@ onBeforeUnmount(() => {
 			<SnapPanel ref="panel" v-model:snap="panelSnap" :title="panelTitle" :subtitle="panelSubtitle" :fit="showCard" :above="mapTop" :below="bottomNav?.$el ?? null">
 				<template #floating>
 					<div class="map-buttons">
-						<button class="map-round" type="button" aria-label="Zoomer" @click="mapView?.zoomBy(1)">+</button>
-						<button class="map-round" type="button" aria-label="Dézoomer" @click="mapView?.zoomBy(-1)">−</button>
+						<button class="map-round" type="button" aria-label="Zoomer" @click="zoom(1)">+</button>
+						<button class="map-round" type="button" aria-label="Dézoomer" @click="zoom(-1)">−</button>
 						<button class="map-round locate" type="button" aria-label="Centrer sur ma position" @click="locateMe">
 							<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>
 						</button>
@@ -226,7 +311,7 @@ onBeforeUnmount(() => {
 				</div>
 
 				<template v-else>
-					<p v-if="listed.length === 0" class="gallery-note">{{ searching ? "Aucun lieu ne porte ce nom." : "Aucun lieu ici : déplace la carte." }}</p>
+					<p v-if="listed.length === 0" class="gallery-note">{{ emptyText }}</p>
 					<div class="map-list">
 						<button v-for="entry in listed" :key="entry.key" class="nearby-row" type="button" @click="select(entry)">
 							<span class="nearby-badge" :class="{ square: entry.kind === 'terminal' }" :style="{ backgroundColor: entry.color }"></span>
@@ -234,7 +319,7 @@ onBeforeUnmount(() => {
 								<b>{{ entry.name }}</b>
 								<span class="eyebrow">{{ entry.subtitle }}</span>
 							</span>
-							<span class="nearby-distance">{{ formatDistance(entry.distanceMeters) }}</span>
+							<span v-if="playerLocation" class="nearby-distance">{{ formatDistance(entry.distanceMeters) }}</span>
 						</button>
 					</div>
 				</template>
@@ -243,7 +328,7 @@ onBeforeUnmount(() => {
 			</SnapPanel>
 
 			<p v-if="locationNotice" class="map-notice" role="status">{{ locationNotice }}</p>
-			<p v-if="loading && !loaded" class="gallery-note map-loading">Chargement…</p>
+			<p v-else-if="progress && backdropReady" class="map-notice map-progress" role="status">{{ progress }}</p>
 			<div v-if="loadError" class="card stack-tight map-error">
 				<p class="form-error">{{ loadError }}</p>
 				<button class="btn btn-ghost" type="button" :disabled="loading" @click="refresh">Réessayer</button>
@@ -410,9 +495,10 @@ onBeforeUnmount(() => {
 	position: absolute;
 	top: 130px;
 	left: 14px;
+	max-width: calc(100% - 28px);
 	z-index: 500;
 	padding: 8px 14px;
-	border-radius: 999px;
+	border-radius: 18px;
 	background: var(--white);
 	box-shadow: var(--shadow-soft);
 	font-size: 13px;
@@ -494,12 +580,36 @@ onBeforeUnmount(() => {
 	color: var(--ink-soft);
 }
 
-.map-loading {
+.map-progress {
+	color: var(--ink-soft);
+	animation: progress-appear 0.25s ease-out 0.6s both;
+}
+
+@keyframes progress-appear {
+	from {
+		opacity: 0;
+	}
+}
+
+.map-loader {
 	position: absolute;
-	top: 45%;
 	left: 0;
 	right: 0;
-	text-align: center;
+	z-index: 400;
+	display: flex;
+	pointer-events: none;
+}
+
+.map-loader :deep(.loader) {
+	padding: 18px 28px;
+	border-radius: var(--radius-lg);
+	background: #fff;
+	box-shadow: var(--shadow-soft);
+}
+
+.map-late {
+	margin: auto 20px;
+	pointer-events: auto;
 }
 
 .map-error {

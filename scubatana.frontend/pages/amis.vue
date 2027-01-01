@@ -13,7 +13,7 @@ const { ensureLoaded } = useCatalog();
 const loading = ref(false);
 const loadError = ref("");
 const actionError = ref("");
-const notice = ref("");
+const notice = useNotice();
 const busy = ref<string | null>(null);
 const actionsFor = ref<PlayerActionsTarget | null>(null);
 const reporting = ref<{ playerId: number; pseudo: string } | null>(null);
@@ -24,8 +24,6 @@ const cheerError = ref("");
 const unlocked = ref<string[]>([]);
 const search = ref("");
 const content = ref<HTMLElement | null>(null);
-const NOTICE_DURATION_MS = 4000;
-let noticeTimer: ReturnType<typeof setTimeout> | null = null;
 
 const AVATAR_COLORS = ["var(--ocean)", "var(--coral)", "var(--ocean-light)"];
 
@@ -41,26 +39,6 @@ function clearMessages(): void {
 	actionError.value = "";
 	notice.value = "";
 }
-
-// Comme un message éphémère d'Android : il s'efface tout seul au bout de quelques secondes.
-watch(notice, (message) => {
-	if (noticeTimer !== null) {
-		clearTimeout(noticeTimer);
-		noticeTimer = null;
-	}
-
-	if (message !== "") {
-		noticeTimer = setTimeout(() => {
-			notice.value = "";
-		}, NOTICE_DURATION_MS);
-	}
-});
-
-onBeforeUnmount(() => {
-	if (noticeTimer !== null) {
-		clearTimeout(noticeTimer);
-	}
-});
 
 function friendAdded(message: string): void {
 	addingFriend.value = false;
@@ -83,10 +61,8 @@ async function closeQr(): Promise<void> {
 }
 
 const rankedFriends = computed(() => sortFriendsBySteps(friends.value));
-// Jour des pas des amis, donné par le serveur : null si aucun ami ne partage ses pas.
 const friendsDay = computed(() => friends.value.find((friendship) => friendship.player.today !== null)?.player.today?.date ?? null);
 const podium = computed(() => {
-	// App restée ouverte après minuit : on ne compare jamais les pas de la veille à ceux du jour.
 	const sameDay = friendsDay.value === null || today.value?.date === friendsDay.value;
 	const me = player.value && today.value && sameDay ? { friendshipId: null, pseudo: player.value.pseudo, steps: today.value.steps, companion: companion.value } : null;
 
@@ -94,7 +70,6 @@ const podium = computed(() => {
 });
 const showSearch = computed(() => friends.value.length >= FRIEND_SEARCH_FROM);
 const shownFriends = computed(() => (showSearch.value ? filterFriends(rankedFriends.value, search.value) : rankedFriends.value));
-// Par identifiant : la fiche suit les rechargements de la liste, et se ferme si l'ami n'y est plus.
 const profileFriendship = computed(() => friends.value.find((friendship) => friendship.id === profileId.value) ?? null);
 
 watch(profileFriendship, (friendship) => {
@@ -111,7 +86,6 @@ async function reload(): Promise<void> {
 	}
 }
 
-// Le joueur vient de passer au lendemain : les pas et les coups de patte de la liste datent encore de la veille.
 watch(() => today.value?.date, (day, previous) => {
 	if (day && previous && previous < day && friendsDay.value !== day) {
 		load().catch(() => undefined);
@@ -194,7 +168,6 @@ async function blockPlayer(playerId: number, pseudo: string): Promise<boolean> {
 	}
 }
 
-// La fiche s'ouvre tout de suite avec la liste déjà chargée, puis se met à jour : les pas ont pu avancer depuis.
 function openProfile(id: number): void {
 	clearMessages();
 	cheerError.value = "";
@@ -231,7 +204,6 @@ function cheerButtonLabel(friendship: Friendship): string {
 	return `Envoyer un coup de patte à ${friendship.player.pseudo}`;
 }
 
-// Le coup de patte part directement de la liste. Si un palier de série est atteint, la fiche s'ouvre pour le fêter.
 async function cheerFromList(friendship: Friendship): Promise<void> {
 	if (busy.value !== null || friendship.cheer.sent) {
 		return;
@@ -719,27 +691,6 @@ onMounted(refresh);
 	padding: 4px 0 12px;
 }
 
-/* Message éphémère, fixé au-dessus de la barre du bas pour rester visible même après avoir fait défiler la liste. */
-.toast {
-	position: fixed;
-	left: 50%;
-	bottom: calc(96px + env(safe-area-inset-bottom, 0px));
-	z-index: 40;
-	width: max-content;
-	max-width: calc(100% - 48px);
-	margin: 0;
-	padding: 12px 18px;
-	border-radius: var(--radius-sm);
-	background: var(--ink);
-	color: var(--white);
-	font-size: 14px;
-	font-weight: 600;
-	text-align: center;
-	box-shadow: var(--shadow-float);
-	transform: translateX(-50%);
-}
-
-/* Coup de patte en un geste depuis la liste. */
 .cheer-quick {
 	flex: 0 0 auto;
 	width: 40px;
@@ -759,7 +710,6 @@ onMounted(refresh);
 	height: 20px;
 }
 
-/* L'ami a envoyé le sien : le bouton se remplit pour inviter à répondre. */
 .cheer-quick.waiting {
 	background: var(--coral);
 	color: var(--white);
@@ -816,9 +766,7 @@ onMounted(refresh);
 	padding: 10px 20px;
 }
 
-/* Indicateur du « tirer pour rafraîchir » : il grandit avec le geste, puis tourne pendant le chargement. */
 .pull-indicator {
-	/* Compense le gap de .content : replié, l'indicateur ne décale pas la page. */
 	margin-bottom: -18px;
 	display: flex;
 	align-items: center;

@@ -13,10 +13,13 @@ Ce dossier est le contrat entre l'API (`scubatana.backend`) et l'app (`scubatana
 
 | Code | Quand | Corps |
 | ---- | ----- | ----- |
-| 401 | Jeton absent, invalide ou révoqué | `{"message": "Unauthenticated."}` |
+| 401 | Jeton absent, invalide ou révoqué | `{"message": "Ta session a expiré. Reconnecte-toi."}` |
+| 404 | Élément supprimé, inconnu ou qui appartient à un autre joueur | `{"message": "Cet élément n'existe plus ou n'est plus disponible."}` |
 | 409 | Action impossible dans l'état actuel (ex. personnaliser un compagnon avant d'avoir un profil) | `{"message": "<texte affichable>"}` |
 | 422 | Données refusées | `{"message": "...", "errors": {"<champ>": ["<texte affichable>"]}}` |
-| 429 | Trop de requêtes (limites de la connexion) | `{"message": "Too Many Attempts."}` |
+| 429 | Trop de requêtes. Chaque action a son propre compteur : atteindre la limite de l'une ne bloque pas les autres | `{"message": "Trop de tentatives. Réessaie dans un moment."}` |
+
+Les erreurs du framework (401, 403, 404, 405, 429, 500) sont traduites dans `App\Support\FrameworkErrorMessage` : elles ne citent jamais le nom d'une classe ni la cause technique.
 
 Les messages de `errors` sont en français et peuvent être affichés tels quels sous le champ concerné.
 

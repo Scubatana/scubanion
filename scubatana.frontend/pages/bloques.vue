@@ -87,7 +87,7 @@ onMounted(refresh);
 
 			<p v-if="notice" class="gallery-note note-self-centered">{{ notice }}</p>
 			<p v-if="actionError" class="form-error">{{ actionError }}</p>
-			<p v-if="loading && !loaded" class="gallery-note note-self-centered">Chargement…</p>
+			<AppLoader v-if="loading && !loaded" />
 			<div v-if="loadError" class="card stack-tight">
 				<p class="form-error">{{ loadError }}</p>
 				<button class="btn btn-ghost" type="button" :disabled="loading" @click="refresh">Réessayer</button>

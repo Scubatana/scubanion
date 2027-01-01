@@ -6,6 +6,7 @@ Les règles sont calculées côté serveur (BCK-03), pour qu'un téléphone modi
 
 - Chaque téléphone envoie le total de pas de chaque jour. Le total d'un jour est la somme des téléphones du joueur.
 - Garde-fous contre la triche : au plus 12 000 pas par heure écoulée depuis le dernier envoi du joueur (tous téléphones confondus) et au plus 100 000 pas par jour (`config/steps.php`).
+- Les pas des jours antérieurs à l'inscription ne comptent pas : un compte neuf ne peut pas gagner de niveaux avec un historique inventé.
 - L'objectif du jour vaut 5 000 pas par défaut ; le joueur le règle entre 1 000 et 50 000.
 
 ## Progression du compagnon

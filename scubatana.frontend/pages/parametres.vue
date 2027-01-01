@@ -152,7 +152,7 @@ onMounted(() => {
 				<span class="section-title">Joueurs bloqués</span>
 				<span class="settings-link-arrow" aria-hidden="true">›</span>
 			</NuxtLink>
-			<p v-if="loading && !today" class="gallery-note note-self-centered">Chargement…</p>
+			<AppLoader v-if="loading && !today" />
 			<div v-if="loadError" class="card stack-tight">
 				<p class="form-error">{{ loadError }}</p>
 				<button class="btn btn-ghost" type="button" :disabled="loading" @click="refresh">Réessayer</button>
