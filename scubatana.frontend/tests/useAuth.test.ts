@@ -2,7 +2,8 @@ import { mockNuxtImport } from "@nuxt/test-utils/runtime";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { PENDING_EMAIL_TTL_MS } from "~/utils/pendingEmail";
 
-const { httpRequest, navigateTo, storage, removedFolders } = vi.hoisted(() => ({
+const { httpRequest, navigateTo, storage, removedFolders, sensor } = vi.hoisted(() => ({
+	sensor: { emit: null as ((count: number) => void) | null },
 	httpRequest: vi.fn(),
 	navigateTo: vi.fn(),
 	storage: new Map<string, string>(),
@@ -10,6 +11,17 @@ const { httpRequest, navigateTo, storage, removedFolders } = vi.hoisted(() => ({
 }));
 
 vi.mock("~/utils/http", () => ({ httpRequest }));
+
+vi.mock("~/utils/stepCounter", () => ({
+	stepSensorAvailable: async () => true,
+	stepPermissionGranted: async () => true,
+	watchSteps: async (onCount: (count: number) => void) => {
+		sensor.emit = onCount;
+
+		return async () => undefined;
+	},
+	readRecordedSteps: async () => []
+}));
 
 vi.mock("@capacitor/preferences", () => ({
 	Preferences: {
@@ -141,6 +153,42 @@ describe("useAuth", () => {
 		expect(usePlayer().player.value).toBeNull();
 		expect(useQuests().quests.value).toEqual([]);
 		expect(storage.size).toBe(0);
+	});
+
+	it("sends the last steps before the token is revoked on logout", async () => {
+		await useSession().open("jeton-1", true);
+		usePlayer().player.value = { ...newPlayer, profile_completed: true };
+		const answer = { status: 200, data: { today: { date: "2026-10-13", steps: 0, goal: 5000 }, streak: null, total_steps: 0 } };
+		httpRequest.mockResolvedValue(answer);
+		await useSteps().start(true);
+		sensor.emit?.(100);
+		sensor.emit?.(150);
+		await new Promise((resolve) => setTimeout(resolve, 0));
+		sensor.emit?.(340);
+		await new Promise((resolve) => setTimeout(resolve, 0));
+		httpRequest.mockClear();
+
+		await useAuth().logout();
+
+		expect(httpRequest.mock.calls.map(([, url]) => String(url).slice(String(url).indexOf("/api")))).toEqual(["/api/me/steps", "/api/auth/logout"]);
+		expect(httpRequest.mock.calls[0][2].Authorization).toBe("Bearer jeton-1");
+		expect(httpRequest.mock.calls[0][3].days[0].steps).toBe(240);
+	});
+
+	it("stops counting for good even when counting starts again during the logout", async () => {
+		await useSession().open("jeton-1", true);
+		usePlayer().player.value = { ...newPlayer, profile_completed: true };
+		httpRequest.mockImplementation(async (_method: string, url: string) => {
+			if (url.endsWith("/auth/logout")) {
+				await useSteps().start(true);
+			}
+
+			return { status: 204, data: null };
+		});
+
+		await useAuth().logout();
+
+		expect(useSteps().status.value).toBe("idle");
 	});
 
 	it("clears the session on logout even when the server is unreachable", async () => {

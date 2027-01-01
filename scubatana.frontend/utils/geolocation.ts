@@ -31,6 +31,8 @@ const Position = registerPlugin<PositionPlugin>("Position");
 
 export const LOCATION_REQUIRED = "Active la localisation pour valider ce lieu.";
 
+export const LOCATION_CONSENT_OFF = "Active ta position dans les paramètres pour valider ce lieu.";
+
 export const POSITION_UNAVAILABLE = "Position introuvable pour le moment, réessaie dans un instant.";
 
 export function toCurrentPosition(fix: NativeFix): CurrentPosition {

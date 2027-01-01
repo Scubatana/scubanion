@@ -124,7 +124,10 @@ export function useSteps() {
 
 	async function readAndSync(): Promise<void> {
 		try {
-			ledger = applyRecorded(ledger, await readRecordedSteps(recordedFrom(ledger, new Date())));
+			const recorded = await readRecordedSteps(recordedFrom(ledger, new Date()));
+
+			// Le capteur a pu parler pendant la lecture : on part du compteur actuel, pas de celui d'avant.
+			ledger = applyRecorded(ledger, recorded);
 			await persist();
 		} catch {
 			await persist();
