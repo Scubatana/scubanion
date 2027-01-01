@@ -19,6 +19,19 @@ const comment = ref("");
 const alsoBlock = ref(true);
 const sending = ref(false);
 const error = ref("");
+const sentMessage = ref<string | null>(null);
+
+const submitLabel = computed(() => {
+	if (sending.value) {
+		return "Envoi…";
+	}
+
+	return sentMessage.value === null ? "Envoyer le signalement" : "Réessayer le blocage";
+});
+
+function refusal(caught: unknown): string {
+	return caught instanceof ApiError ? (Object.values(caught.fields)[0] ?? readableMessage(caught)) : readableMessage(caught);
+}
 
 async function submit(): Promise<void> {
 	if (sending.value || reason.value === null) {
@@ -29,7 +42,9 @@ async function submit(): Promise<void> {
 	error.value = "";
 
 	try {
-		const message = await report(props.playerId, reason.value, comment.value, props.message?.id ?? null);
+		// Déjà envoyé si seul le blocage a échoué : on ne signale pas deux fois.
+		const message = sentMessage.value ?? await report(props.playerId, reason.value, comment.value, props.message?.id ?? null);
+		sentMessage.value = message;
 
 		if (alsoBlock.value) {
 			await block(props.playerId);
@@ -37,7 +52,7 @@ async function submit(): Promise<void> {
 
 		emit("done", { message, blocked: alsoBlock.value });
 	} catch (caught) {
-		error.value = caught instanceof ApiError ? (Object.values(caught.fields)[0] ?? readableMessage(caught)) : readableMessage(caught);
+		error.value = sentMessage.value === null ? refusal(caught) : "Ton signalement est envoyé, mais le blocage a échoué. Réessaie.";
 	} finally {
 		sending.value = false;
 	}
@@ -71,6 +86,7 @@ useSheet(close);
 							type="button"
 							role="radio"
 							:aria-checked="reason === option.value"
+							:disabled="sentMessage !== null"
 							@click="reason = option.value"
 						>
 							{{ option.label }}
@@ -85,19 +101,20 @@ useSheet(close);
 						v-model="comment"
 						rows="3"
 						:maxlength="REPORT_COMMENT_MAX"
+						:disabled="sentMessage !== null"
 						placeholder="Ce qui s'est passé, en quelques mots"
 					></textarea>
 				</div>
 
 				<label class="block-option">
-					<input v-model="alsoBlock" type="checkbox">
+					<input v-model="alsoBlock" type="checkbox" :disabled="sentMessage !== null">
 					<span>Bloquer aussi {{ pseudo }}</span>
 				</label>
 
 				<p v-if="error" class="form-error">{{ error }}</p>
 
 				<button class="btn btn-danger" type="submit" :disabled="sending || reason === null">
-					{{ sending ? "Envoi…" : "Envoyer le signalement" }}
+					{{ submitLabel }}
 				</button>
 				<button class="btn btn-ghost" type="button" :disabled="sending" @click="close">Annuler</button>
 			</form>

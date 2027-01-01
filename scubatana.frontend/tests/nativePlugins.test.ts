@@ -246,7 +246,7 @@ describe("HTTP requests (http)", () => {
 		const response = await httpRequest("POST", "https://api.test/api/me/steps", { Accept: "application/json" }, { steps: 10 });
 
 		expect(response).toEqual({ status: 201, data: { id: 7 } });
-		expect(nativeHttp.request).toHaveBeenCalledWith({ method: "POST", url: "https://api.test/api/me/steps", headers: { Accept: "application/json" }, data: { steps: 10 } });
+		expect(nativeHttp.request).toHaveBeenCalledWith({ method: "POST", url: "https://api.test/api/me/steps", headers: { Accept: "application/json" }, data: { steps: 10 }, connectTimeout: 15000, readTimeout: 30000 });
 		expect(fetchMock).not.toHaveBeenCalled();
 	});
 

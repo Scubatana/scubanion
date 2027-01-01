@@ -53,9 +53,13 @@ export function useAuth() {
 	}
 
 	async function logout(): Promise<void> {
-		await api.post<void>("/auth/logout").catch(() => undefined);
 		usePosition().stop();
+		// Avant de révoquer le jeton : reset() envoie les derniers pas.
 		await useSteps().reset();
+		await api.post<void>("/auth/logout").catch(() => undefined);
+		// Une page encore en chargement a pu relancer le suivi entre-temps.
+		usePosition().stop();
+		await useSteps().halt();
 		await session.clear();
 		await forgetPendingEmail();
 		player.reset();

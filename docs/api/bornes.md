@@ -35,13 +35,14 @@ Réponse **200** :
 - `events` : les événements en cours qui ont donné quelque chose à ce passage ([evenements.md](evenements.md)), toujours présent, vide sans événement. Chacun : `{ "id": 4, "name": "Week-end au parc", "bonus_xp": 50, "accessory": null }`, où `accessory` est l'accessoire de l'événement débloqué par ce passage (`{ "id", "label" }`), sinon `null`. Leur bonus est déjà compris dans `reward_xp` (100 + 50 = 150), et le message les nomme : « Bravo Lea ! +150 XP, bonus Week-end au parc ». Un accessoire gagné grâce à un événement est cité dans le message (« nouvel accessoire : … », ou « nouveaux accessoires : … et … » s'il y en a plusieurs) et ajouté à `companion.unlocked_accessories`, mais n'apparaît pas dans `accessory`, qui reste celui de la borne. Le passage déjà récompensé du jour n'a jamais d'événement.
 - Un passage peut aussi créer des rencontres avec les joueurs passés à la même borne ([rencontres.md](rencontres.md)). Leur bonus est compris dans `companion`, mais pas dans `reward_xp` ni dans le message, qui ne comptent que le passage.
 - Le même message est publié sur l'écran de la borne.
+- Un joueur qui renvoie son propre jeton (tag relu, réponse perdue en route) reçoit à nouveau la réponse de son passage : rien n'est compté deux fois, et l'écran de la borne n'est pas relancé.
 - Sans réseau, l'app garde le jeton et l'envoie plus tard : il reste valable 24 h après l'heure du scan.
 
 Erreurs :
 - **422** sur `token` : jeton illisible, signature fausse, borne inconnue, scan de plus de 24 h ou dans le futur ;
 - **422** sur `position` : le joueur n'était pas à la borne (position envoyée hors du lieu, position simulée, dernière position connue trop loin ou simulée, aucune position jamais reçue, joueur bloqué par l'anti-triche). Une position qui ne date pas du scan (`recorded_at` à plus de 5 minutes avant l'heure du jeton ou plus de 10 minutes après) compte comme une dernière position connue. Le jeton n'est pas consommé : l'app peut le renvoyer avec une meilleure position ;
 - **422** sur `latitude`, `longitude` ou `recorded_at` : position incomplète, ou trop ancienne ;
-- **409** : jeton déjà utilisé, par ce joueur ou un autre ;
+- **409** : jeton déjà utilisé par un autre joueur ;
 - **429** : plus de 30 envois par minute.
 
 ## `GET /bornes`

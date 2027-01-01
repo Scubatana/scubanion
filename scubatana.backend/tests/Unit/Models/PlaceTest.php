@@ -79,8 +79,15 @@ class PlaceTest extends TestCase
 		$this->assertFalse($castle->contains(43.6966, 7.2806));
 		$this->assertFalse($castle->contains(43.6966, 7.2806, 30));
 		$this->assertTrue($castle->contains(43.6966, 7.2806, 50));
-		$this->assertTrue($castle->contains(43.6966, 7.2806, 1000000));
-		$this->assertFalse($castle->contains(43.6970, 7.2806, 1000000));
+		$this->assertTrue($castle->contains(43.6966, 7.2806, 1000));
+		$this->assertFalse($castle->contains(43.6970, 7.2806, 1000));
+	}
+
+	public function test_a_position_too_imprecise_proves_no_presence(): void
+	{
+		$castle = Place::factory()->create(['latitude' => 43.6953, 'longitude' => 7.2806, 'radius_m' => 100]);
+
+		$this->assertFalse($castle->contains(43.6953, 7.2806, 1001));
 	}
 
 	public function test_the_gps_accuracy_widens_an_outline_up_to_a_limit(): void
@@ -92,7 +99,7 @@ class PlaceTest extends TestCase
 		$this->assertFalse($forest->contains(43.7003, 7.25));
 		$this->assertFalse($forest->contains(43.7003, 7.25, 20));
 		$this->assertTrue($forest->contains(43.7003, 7.25, 40));
-		$this->assertFalse($forest->contains(43.7010, 7.25, 1000000));
+		$this->assertFalse($forest->contains(43.7010, 7.25, 1000));
 	}
 
 	public function test_a_large_area_is_checked_by_its_outline(): void

@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\Place;
 use App\Models\QuestBan;
 use App\Models\User;
 use App\Models\UserPosition;
@@ -12,11 +13,18 @@ class PositionService
 {
 	public function record(User $player, float $latitude, float $longitude, ?int $accuracy, bool $mocked, CarbonImmutable $recordedAt): void
 	{
-		$previous = $player->position()->first();
-
 		if ($mocked) {
 			$this->ban($player, 'mocked', ['position' => [$latitude, $longitude], 'recorded_at' => $recordedAt->toIso8601String()]);
-		} elseif ($previous !== null) {
+		}
+
+		// Elle peut tomber à des kilomètres du joueur : elle ne prouve ni une triche, ni une présence.
+		if (Place::tooImprecise($accuracy)) {
+			return;
+		}
+
+		$previous = $player->position()->first();
+
+		if (! $mocked && $previous !== null) {
 			$this->checkSpeed($player, $previous, $latitude, $longitude, $recordedAt);
 		}
 

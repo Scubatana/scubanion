@@ -162,6 +162,7 @@ onBeforeUnmount(() => {
 			<img class="map-offline-pet" src="/img/logo.png" alt="">
 			<h2>Pas de réseau</h2>
 			<p class="gallery-note note-centered">La carte a besoin d'Internet pour s'afficher. Elle reviendra toute seule dès que ton téléphone sera reconnecté.</p>
+			<button class="btn btn-ghost" type="button" @click="updateOnline">Réessayer</button>
 		</div>
 
 		<template v-else>

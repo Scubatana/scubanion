@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
 	available: true,
 	granted: true,
 	recorded: [] as { start: number; steps: number }[],
+	recordedReady: Promise.resolve() as Promise<void>,
 	emit: null as ((count: number) => void) | null,
 	appListeners: {} as Record<string, () => void>
 }));
@@ -48,7 +49,11 @@ vi.mock("~/utils/stepCounter", () => ({
 			mocks.emit = null;
 		};
 	},
-	readRecordedSteps: async () => mocks.recorded
+	readRecordedSteps: async () => {
+		await mocks.recordedReady;
+
+		return mocks.recorded;
+	}
 }));
 
 mockNuxtImport("navigateTo", () => navigateTo);
@@ -72,6 +77,7 @@ describe("useSteps", () => {
 		mocks.available = true;
 		mocks.granted = true;
 		mocks.recorded = [];
+		mocks.recordedReady = Promise.resolve();
 		clearNuxtState();
 		usePlayer().player.value = { ...lea };
 		usePlayer().today.value = { date: "2026-10-13", steps: 0, goal: 5000 };
@@ -207,6 +213,76 @@ describe("useSteps", () => {
 		await steps.start(true);
 
 		expect(mocks.httpRequest.mock.calls[0][3].days[0].steps).toBe(1800);
+	});
+
+	it("counts the steps walked while the app was closed once, even when the sensor speaks before they are read", async () => {
+		answerSyncWith(0);
+		const today = localDay(new Date());
+		mocks.storage.set("steps.ledger.7", JSON.stringify({ lastSensorCount: 50000, lastReadingDay: today, since: Date.now() - 60000, days: { [today]: 1000 }, synced: {} }));
+		mocks.recorded = [{ start: Date.now(), steps: 3000 }];
+		let read: () => void = () => undefined;
+		mocks.recordedReady = new Promise((resolve) => {
+			read = resolve;
+		});
+		const steps = useSteps();
+
+		const started = steps.start(true);
+		await vi.waitFor(() => expect(mocks.emit).not.toBeNull());
+		mocks.emit?.(52000);
+		await settle();
+		read();
+		await started;
+		mocks.emit?.(52001);
+		await settle();
+
+		expect(JSON.parse(mocks.storage.get("steps.ledger.7") ?? "{}").days[today]).toBe(3001);
+	});
+
+	it("does not add the steps again when they are read before the first word of the sensor", async () => {
+		answerSyncWith(0);
+		const today = localDay(new Date());
+		mocks.storage.set("steps.ledger.7", JSON.stringify({ lastSensorCount: 50000, lastReadingDay: today, since: Date.now() - 60000, days: { [today]: 1000 }, synced: {} }));
+		mocks.recorded = [{ start: Date.now(), steps: 3000 }];
+		const steps = useSteps();
+
+		await steps.start(true);
+		mocks.emit?.(52000);
+		await settle();
+		mocks.emit?.(52001);
+		await settle();
+
+		expect(JSON.parse(mocks.storage.get("steps.ledger.7") ?? "{}").days[today]).toBe(3001);
+	});
+
+	it("does not add the steps again when the sensor first repeats an old count", async () => {
+		answerSyncWith(0);
+		const today = localDay(new Date());
+		mocks.storage.set("steps.ledger.7", JSON.stringify({ lastSensorCount: 50000, lastReadingDay: today, since: Date.now() - 60000, days: { [today]: 1000 }, synced: {} }));
+		mocks.recorded = [{ start: Date.now(), steps: 3000 }];
+		const steps = useSteps();
+
+		await steps.start(true);
+
+		for (const count of [50200, 52000, 52001]) {
+			mocks.emit?.(count);
+			await settle();
+		}
+
+		expect(JSON.parse(mocks.storage.get("steps.ledger.7") ?? "{}").days[today]).toBe(3001);
+	});
+
+	it("keeps the steps of the morning when the phone only recorded those walked after a new login", async () => {
+		answerSyncWith(0);
+		const today = localDay(new Date());
+		mocks.storage.set("steps.ledger.7", JSON.stringify({ lastSensorCount: 50000, lastReadingDay: today, since: Date.now() - 60000, days: { [today]: 5000 }, synced: {} }));
+		mocks.recorded = [{ start: Date.now(), steps: 6000 }];
+		const steps = useSteps();
+
+		await steps.start(true);
+		mocks.emit?.(56000);
+		await settle();
+
+		expect(JSON.parse(mocks.storage.get("steps.ledger.7") ?? "{}").days[today]).toBe(11000);
 	});
 
 	it("lets the quests wait until the steps walked while the app was closed are sent", async () => {

@@ -96,6 +96,14 @@ export function usePassages() {
 		}
 	}
 
+	// La session est déjà fermée : on écrit dans la file du joueur qui a scanné, renvoyée à sa prochaine connexion.
+	async function keepForNextLogin(key: string | null, entry: PendingPassage): Promise<void> {
+		if (key !== null) {
+			const stored = parsePassageQueue((await Preferences.get({ key })).value);
+			await Preferences.set({ key, value: JSON.stringify(withPassage(stored, entry)) });
+		}
+	}
+
 	async function buildEntry(token: string): Promise<PendingPassage> {
 		const recordedAt = new Date().toISOString();
 		const consents = await useConsents().ensureLoaded();
@@ -151,6 +159,8 @@ export function usePassages() {
 		submitting.value = true;
 		lastError.value = "";
 		lastNotice.value = "";
+		// Avant de lire la position : une autre requête peut fermer la session pendant ce temps.
+		const key = queueKey();
 
 		try {
 			const entry = await buildEntry(token);
@@ -169,6 +179,7 @@ export function usePassages() {
 				}
 
 				if (error instanceof ApiError && error.status === 401) {
+					await keepForNextLogin(key, entry);
 					reset();
 					return null;
 				}

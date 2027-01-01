@@ -42,7 +42,7 @@ Erreurs :
 - **409** : profil non rempli ;
 - **422** sur `token` : QR expiré ou illisible, QR d'ami, son propre QR, ou blocage entre les deux joueurs. Le message est toujours « Ce QR code n'est plus valable. Demande à l'autre joueur de l'afficher à nouveau. » : un joueur bloqué ne l'apprend pas ;
 - **422** sur `position` :
-  - pas de position récente du joueur qui scanne : « Active ta localisation pour valider la rencontre, puis scanne à nouveau. » ;
+  - pas de position récente, ou position à plus de 1 km près, du joueur qui scanne : « Ta position manque ou est trop imprécise : active ta localisation, puis scanne à nouveau. » ;
   - pas de position récente de l'autre : « Demande à {pseudo} d'ouvrir Scubanion avec sa localisation activée, puis scanne à nouveau. » ;
   - trop loin, position simulée ou joueur bloqué pour triche : « Vous semblez trop loin l'un de l'autre : rapprochez-vous, puis scanne à nouveau. ». Le même message pour les trois, pour que la triche ne se voie pas.
 

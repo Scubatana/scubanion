@@ -59,6 +59,11 @@ class Place extends Model
 		return min(max(0, $accuracy ?? 0), config('places.max_accuracy_margin_m'));
 	}
 
+	public static function tooImprecise(?int $accuracy): bool
+	{
+		return $accuracy !== null && $accuracy > config('positions.max_accuracy_m');
+	}
+
 	public function setOutline(array $outline): void
 	{
 		if (count($outline) < 3) {
@@ -89,6 +94,10 @@ class Place extends Model
 
 	public function contains(float $latitude, float $longitude, ?int $accuracy = null): bool
 	{
+		if (self::tooImprecise($accuracy)) {
+			return false;
+		}
+
 		$margin = self::accuracyMargin($accuracy);
 		$points = $this->points;
 

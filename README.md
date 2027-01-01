@@ -313,7 +313,7 @@ Les prérequis sont dans [deploy/README.md](deploy/README.md).
 
 | Sujet | Documents |
 | --- | --- |
-| Projet | [Cahier des charges](docs/cahier-des-charges.md), [règles du jeu](docs/regles-du-jeu.md), [fonctionnalités sociales](docs/fonctionnalites-sociales.md), [apparence du compagnon](docs/skins-compagnon.md) |
+| Projet | [Rapport de projet](docs/rapport.md), [cahier des charges](docs/cahier-des-charges.md), [règles du jeu](docs/regles-du-jeu.md), [fonctionnalités sociales](docs/fonctionnalites-sociales.md), [apparence du compagnon](docs/skins-compagnon.md) |
 | Serveur | [Contrat de l'API](docs/api/README.md), [modèle de données](docs/modele-de-donnees.md) |
 | Borne | [Protocole NFC et MQTT](docs/mqtt.md), [matériel et montage](docs/borne-materiel.md), [justifications techniques](docs/r504-justifications.md) |
 | Chaîne de production | [Pipeline, déploiement et supervision](docs/r507-pipeline.md), [playbook Ansible](deploy/README.md) |

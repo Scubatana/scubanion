@@ -28,9 +28,10 @@ class OsmPlaceSeeder extends Seeder
 				continue;
 			}
 
+			// Pas de `active` : un lieu désactivé à la main le reste, ce seeder tourne à chaque déploiement.
 			Place::updateOrCreate(
 				['source' => 'osm', 'external_id' => $id],
-				['place_type_id' => $typeId, 'name' => $name, 'latitude' => $latitude, 'longitude' => $longitude, 'radius_m' => $radius, 'synced_at' => $now, 'active' => true],
+				['place_type_id' => $typeId, 'name' => $name, 'latitude' => $latitude, 'longitude' => $longitude, 'radius_m' => $radius, 'synced_at' => $now],
 			);
 		}
 	}
