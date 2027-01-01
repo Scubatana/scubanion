@@ -18,5 +18,6 @@ class DatabaseSeeder extends Seeder
 		app(CompanionService::class)->createFor($user);
 
 		$this->call(QuestSeeder::class);
+		$this->call(OsmPlaceSeeder::class);
 	}
 }
