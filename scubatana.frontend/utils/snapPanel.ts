@@ -60,7 +60,7 @@ export function upwardSpeed(samples: DragSample[]): number {
 }
 
 export function nearestSnap(height: number, stops: PanelStops): PanelSnap {
-	return SNAPS.reduce((best, snap) => (Math.abs(stops[snap] - height) < Math.abs(stops[best] - height) ? snap : best));
+	return SNAPS.reduce<PanelSnap>((best, snap) => (Math.abs(stops[snap] - height) < Math.abs(stops[best] - height) ? snap : best), "collapsed");
 }
 
 export function settleSnap(height: number, speed: number, stops: PanelStops): PanelSnap {
