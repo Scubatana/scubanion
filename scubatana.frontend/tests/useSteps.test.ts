@@ -254,6 +254,20 @@ describe("useSteps", () => {
 		expect(JSON.parse(mocks.storage.get("steps.ledger.7") ?? "{}").days[today]).toBe(3001);
 	});
 
+	it("keeps the steps of the morning when the phone only recorded those walked after a new login", async () => {
+		answerSyncWith(0);
+		const today = localDay(new Date());
+		mocks.storage.set("steps.ledger.7", JSON.stringify({ lastSensorCount: 50000, lastReadingDay: today, since: Date.now() - 60000, days: { [today]: 5000 }, synced: {} }));
+		mocks.recorded = [{ start: Date.now(), steps: 6000 }];
+		const steps = useSteps();
+
+		await steps.start(true);
+		mocks.emit?.(56000);
+		await settle();
+
+		expect(JSON.parse(mocks.storage.get("steps.ledger.7") ?? "{}").days[today]).toBe(11000);
+	});
+
 	it("lets the quests wait until the steps walked while the app was closed are sent", async () => {
 		answerSyncWith(0);
 		const steps = useSteps();

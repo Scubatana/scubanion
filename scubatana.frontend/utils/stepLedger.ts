@@ -1,6 +1,8 @@
 export interface StepLedger {
 	lastSensorCount: number | null;
 	lastReadingDay: string | null;
+	// Pas du jour du dernier relevé avant que l'historique du téléphone ne les complète, jusqu'au relevé suivant.
+	beforeRecorded: number | null;
 	since: number | null;
 	days: Record<string, number>;
 	synced: Record<string, number>;
@@ -21,7 +23,7 @@ const KEPT_DAYS = 30;
 const RECORDED_DAYS = 9;
 
 export function emptyLedger(): StepLedger {
-	return { lastSensorCount: null, lastReadingDay: null, since: null, days: {}, synced: {} };
+	return { lastSensorCount: null, lastReadingDay: null, beforeRecorded: null, since: null, days: {}, synced: {} };
 }
 
 export function localDay(date: Date): string {
@@ -42,6 +44,7 @@ export function parseLedger(raw: string | null): StepLedger {
 		return {
 			lastSensorCount: typeof parsed?.lastSensorCount === "number" ? parsed.lastSensorCount : null,
 			lastReadingDay: typeof parsed?.lastReadingDay === "string" ? parsed.lastReadingDay : null,
+			beforeRecorded: typeof parsed?.beforeRecorded === "number" ? parsed.beforeRecorded : null,
 			since: typeof parsed?.since === "number" ? parsed.since : null,
 			days: parsed?.days && typeof parsed.days === "object" ? parsed.days : {},
 			synced: parsed?.synced && typeof parsed.synced === "object" ? parsed.synced : {}
@@ -72,21 +75,24 @@ export function sensorDelta(lastSensorCount: number | null, sensorCount: number)
 }
 
 export function resume(ledger: StepLedger, now: number): StepLedger {
-	return ledger.since === null ? { ...ledger, since: now, lastSensorCount: null, lastReadingDay: null } : ledger;
+	return ledger.since === null ? { ...ledger, since: now, lastSensorCount: null, lastReadingDay: null, beforeRecorded: null } : ledger;
 }
 
 export function suspend(ledger: StepLedger): StepLedger {
-	return { ...ledger, since: null, lastSensorCount: null, lastReadingDay: null };
+	return { ...ledger, since: null, lastSensorCount: null, lastReadingDay: null, beforeRecorded: null };
 }
 
 export function applyReading(ledger: StepLedger, sensorCount: number, today: string): StepLedger {
-	const delta = ledger.lastReadingDay === today ? sensorDelta(ledger.lastSensorCount, sensorCount) : 0;
+	const sameDay = ledger.lastReadingDay === today;
+	const counted = ledger.days[today] ?? 0;
+	const fromSensor = ((sameDay ? ledger.beforeRecorded : null) ?? counted) + (sameDay ? sensorDelta(ledger.lastSensorCount, sensorCount) : 0);
 
 	return {
 		...ledger,
 		lastSensorCount: sensorCount,
 		lastReadingDay: today,
-		days: keepRecent({ ...ledger.days, [today]: (ledger.days[today] ?? 0) + delta }, today),
+		beforeRecorded: null,
+		days: keepRecent({ ...ledger.days, [today]: Math.max(counted, fromSensor) }, today),
 		synced: keepRecent(ledger.synced, today)
 	};
 }
@@ -121,11 +127,11 @@ export function applyRecorded(ledger: StepLedger, buckets: RecordedBucket[]): St
 		days[day] = Math.max(days[day] ?? 0, steps);
 	}
 
-	// Ces pas sont aussi dans le prochain relevé du capteur : il sert alors de nouveau point de départ.
+	// Le prochain relevé du capteur contient aussi ces pas : on garde le total d'avant pour ne pas les ajouter deux fois.
 	const readingDay = ledger.lastReadingDay;
 	const caughtUp = readingDay !== null && (days[readingDay] ?? 0) > (ledger.days[readingDay] ?? 0);
 
-	return { ...ledger, days, lastSensorCount: caughtUp ? null : ledger.lastSensorCount };
+	return { ...ledger, days, beforeRecorded: caughtUp ? ledger.beforeRecorded ?? ledger.days[readingDay] ?? 0 : ledger.beforeRecorded };
 }
 
 export function unsyncedSteps(ledger: StepLedger, day: string): number {
