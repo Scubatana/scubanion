@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\Place;
 use App\Models\QuestBan;
 use App\Models\User;
 use App\Models\UserPosition;
@@ -12,12 +13,19 @@ class PositionService
 {
 	public function record(User $player, float $latitude, float $longitude, ?int $accuracy, bool $mocked, CarbonImmutable $recordedAt): void
 	{
-		$previous = $player->position()->first();
-
 		if ($mocked) {
 			$this->ban($player, 'mocked', ['position' => [$latitude, $longitude], 'recorded_at' => $recordedAt->toIso8601String()]);
-		} elseif ($previous !== null) {
-			$this->checkSpeed($player, $previous, $latitude, $longitude, $accuracy, $recordedAt);
+		}
+
+		// Elle peut tomber à des kilomètres du joueur : elle ne prouve ni une triche, ni une présence.
+		if (Place::tooImprecise($accuracy)) {
+			return;
+		}
+
+		$previous = $player->position()->first();
+
+		if (! $mocked && $previous !== null) {
+			$this->checkSpeed($player, $previous, $latitude, $longitude, $recordedAt);
 		}
 
 		if ($previous !== null && $recordedAt->lt($previous->recorded_at)) {
@@ -30,13 +38,9 @@ class PositionService
 		);
 	}
 
-	private function checkSpeed(User $player, UserPosition $previous, float $latitude, float $longitude, ?int $accuracy, CarbonImmutable $recordedAt): void
+	private function checkSpeed(User $player, UserPosition $previous, float $latitude, float $longitude, CarbonImmutable $recordedAt): void
 	{
-		// Seule la distance parcourue à coup sûr compte : une position imprécise peut tomber à des kilomètres du joueur.
-		$cap = config('positions.teleport_accuracy_cap_m');
-		$distance = Geo::distanceInMeters($previous->latitude, $previous->longitude, $latitude, $longitude)
-			- min($previous->accuracy_m ?? 0, $cap)
-			- min($accuracy ?? 0, $cap);
+		$distance = Geo::distanceInMeters($previous->latitude, $previous->longitude, $latitude, $longitude);
 
 		if ($distance <= config('positions.teleport_min_distance_m')) {
 			return;
