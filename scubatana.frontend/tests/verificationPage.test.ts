@@ -123,7 +123,7 @@ describe("page verification", () => {
 		await flushPromises();
 
 		expect(httpRequest.mock.calls[0][1]).toMatch(/\/api\/auth\/code$/);
-		expect(page.get(".form-notice").text()).toBe("Nouveau code envoyé.");
+		expect(page.get(".resend-notice").text()).toBe("Nouveau code envoyé.");
 		expect((page.get("input[aria-label='Code reçu par email']").element as HTMLInputElement).value).toBe("");
 	});
 
@@ -135,6 +135,6 @@ describe("page verification", () => {
 		await flushPromises();
 
 		expect(page.get(".form-error").text()).not.toBe("");
-		expect(page.find(".form-notice").exists()).toBe(false);
+		expect(page.find(".resend-notice").exists()).toBe(false);
 	});
 });
