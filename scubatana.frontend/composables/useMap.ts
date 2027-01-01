@@ -1,6 +1,6 @@
 import { currentPosition } from "~/utils/geolocation";
 import { Directory, Filesystem, type Encoding } from "@capacitor/filesystem";
-import { clampToRegion, DEFAULT_MAP_CENTER, filterMapEntries, type Coordinates, type MapFilter, type MapPlace, type MapTerminal, type NearbyMapEntry, type PlaceTypeEntry } from "~/utils/map";
+import { clampToRegion, DEFAULT_MAP_CENTER, filterMapEntries, insideBounds, REGION_BOUNDS, type Coordinates, type MapFilter, type MapPlace, type MapTerminal, type NearbyMapEntry, type PlaceTypeEntry } from "~/utils/map";
 
 interface MapResponse {
 	places: MapPlace[];
@@ -43,6 +43,9 @@ export function useMap() {
 	const loaded = useState<boolean>("map-loaded", () => false);
 	const fromCache = useState<boolean>("map-from-cache", () => false);
 
+	const locating = useState<boolean>("map-locating", () => false);
+	const steered = useState<boolean>("map-steered", () => false);
+
 	const session = useSession();
 	const player = usePlayer();
 
@@ -55,7 +58,7 @@ export function useMap() {
 	const referencePoint = computed<Coordinates>(() => playerLocation.value ?? center.value);
 
 	function entriesFor(filter: MapFilter): NearbyMapEntry[] {
-		return filterMapEntries(places.value, terminals.value, placeTypes.value, center.value, "", filter);
+		return filterMapEntries(places.value, terminals.value, placeTypes.value, referencePoint.value, "", filter);
 	}
 
 	async function readCache(): Promise<CachedMap | null> {
@@ -74,30 +77,59 @@ export function useMap() {
 		await Filesystem.writeFile({ ...CACHE_FILE, data, recursive: true }).catch(() => undefined);
 	}
 
-	async function locatePlayer(askPermission: boolean): Promise<boolean> {
+	async function locatePlayer(askPermission: boolean): Promise<Coordinates | null> {
+		const token = session.token.value;
+		locating.value = true;
+
+		try {
+			return await readPosition(askPermission, token);
+		} finally {
+			locating.value = false;
+		}
+	}
+
+	async function readPosition(askPermission: boolean, token: string | null): Promise<Coordinates | null> {
 		if (!(await isLocationConsentGranted())) {
 			playerLocation.value = null;
 
-			return false;
+			return null;
 		}
 
 		try {
 			const fix = await currentPosition(askPermission);
-			const coords = { latitude: fix.latitude, longitude: fix.longitude };
 
-			playerLocation.value = coords;
-			center.value = clampToRegion(coords);
+			if (session.token.value !== token) {
+				return null;
+			}
 
-			return true;
+			playerLocation.value = { latitude: fix.latitude, longitude: fix.longitude };
+
+			return playerLocation.value;
 		} catch {
-			return false;
+			return null;
+		}
+	}
+
+	async function followPlayer(): Promise<void> {
+		const coords = await locatePlayer(false);
+
+		if (coords !== null && !steered.value) {
+			center.value = clampToRegion(coords);
 		}
 	}
 
 	async function load(): Promise<void> {
 		const api = useApi();
+		const fromDisk = loaded.value ? null : readCache();
+		let settled = false;
 
-		const locating = locatePlayer(false);
+		void followPlayer();
+
+		void fromDisk?.then((cached) => {
+			if (!settled && cached !== null) {
+				show(cached);
+			}
+		});
 
 		try {
 			const [typesResponse, terminalsResponse, mapResponse] = await Promise.all([
@@ -106,31 +138,40 @@ export function useMap() {
 				api.get<MapResponse>("/map")
 			]);
 
-			placeTypes.value = typesResponse.place_types.filter((entry) => entry.on_map);
-			terminals.value = terminalsResponse.terminals;
-			places.value = mapResponse.places;
+			settled = true;
+			show({ placeTypes: typesResponse.place_types.filter((entry) => entry.on_map), terminals: terminalsResponse.terminals, places: mapResponse.places });
 			fromCache.value = false;
 			void writeCache();
 		} catch (error) {
-			const cached = await readCache();
+			await fromDisk;
 
-			if (cached === null) {
+			if (!loaded.value) {
 				throw error;
 			}
 
-			places.value = cached.places;
-			placeTypes.value = cached.placeTypes;
-			terminals.value = cached.terminals;
 			fromCache.value = true;
-		} finally {
-			await locating;
 		}
+	}
 
+	function show(content: CachedMap): void {
+		placeTypes.value = content.placeTypes;
+		terminals.value = content.terminals;
+		places.value = content.places;
 		loaded.value = true;
 	}
 
 	async function recenterOnPlayer(): Promise<boolean> {
-		return locatePlayer(true);
+		const coords = await locatePlayer(true);
+
+		if (coords !== null && insideBounds(coords, REGION_BOUNDS)) {
+			center.value = coords;
+		}
+
+		return coords !== null;
+	}
+
+	function takeOver(): void {
+		steered.value = true;
 	}
 
 	function moveTo(coords: Coordinates): void {
@@ -140,6 +181,7 @@ export function useMap() {
 	function reset(): void {
 		center.value = { ...DEFAULT_MAP_CENTER };
 		playerLocation.value = null;
+		steered.value = false;
 		placeTypes.value = [];
 		places.value = [];
 		terminals.value = [];
@@ -155,10 +197,13 @@ export function useMap() {
 		places,
 		terminals,
 		loaded,
+		locating,
 		fromCache,
 		entriesFor,
 		load,
 		recenterOnPlayer,
+		steered,
+		takeOver,
 		moveTo,
 		reset
 	};

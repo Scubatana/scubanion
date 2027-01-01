@@ -14,6 +14,7 @@ import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import com.getcapacitor.annotation.Permission;
+import com.google.android.gms.location.CurrentLocationRequest;
 import com.google.android.gms.location.LocationServices;
 import com.google.android.gms.location.Priority;
 import com.google.android.gms.tasks.CancellationTokenSource;
@@ -24,6 +25,8 @@ import com.google.android.gms.tasks.CancellationTokenSource;
 )
 public class PositionPlugin extends Plugin {
 
+	private static final long MAX_WAIT_MS = 15000;
+
 	@PluginMethod
 	public void current(PluginCall call) {
 		if (getPermissionState("location") != PermissionState.GRANTED) {
@@ -31,8 +34,13 @@ public class PositionPlugin extends Plugin {
 			return;
 		}
 
+		CurrentLocationRequest request = new CurrentLocationRequest.Builder()
+			.setPriority(Priority.PRIORITY_HIGH_ACCURACY)
+			.setDurationMillis(MAX_WAIT_MS)
+			.build();
+
 		LocationServices.getFusedLocationProviderClient(getContext())
-			.getCurrentLocation(Priority.PRIORITY_HIGH_ACCURACY, new CancellationTokenSource().getToken())
+			.getCurrentLocation(request, new CancellationTokenSource().getToken())
 			.addOnSuccessListener(location -> {
 				if (location == null) {
 					call.reject("Location unavailable", "UNAVAILABLE");

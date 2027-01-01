@@ -103,6 +103,68 @@ export function normalizeSearch(value: string): string {
 		.trim();
 }
 
+function matchesSearch(text: string, needle: string): boolean {
+	return needle === "" || normalizeSearch(text).includes(needle);
+}
+
+function terminalEntries(terminals: MapTerminal[], reference: Coordinates, needle: string): NearbyMapEntry[] {
+	const results: NearbyMapEntry[] = [];
+
+	for (const terminal of terminals) {
+		if (terminal.place === null || !matchesSearch(`${terminal.name} ${terminal.code} ${terminal.place.name} borne`, needle)) {
+			continue;
+		}
+
+		const coordinates = { latitude: terminal.place.latitude, longitude: terminal.place.longitude };
+
+		results.push({
+			key: `terminal-${terminal.code}`,
+			kind: "terminal",
+			name: terminal.name,
+			subtitle: `Borne · ${terminal.place.name}`,
+			color: terminal.online ? "#1E8A96" : "#8FA5AC",
+			placeId: terminal.place.id,
+			online: terminal.online,
+			radiusMeters: null,
+			coordinates,
+			distanceMeters: distanceMeters(reference, coordinates)
+		});
+	}
+
+	return results;
+}
+
+function placeEntries(places: MapPlace[], placeTypes: PlaceTypeEntry[], reference: Coordinates, needle: string): NearbyMapEntry[] {
+	const typesByCode = new Map(placeTypes.map((entry) => [entry.code, entry]));
+	const results: NearbyMapEntry[] = [];
+
+	for (const place of places) {
+		const placeType = typesByCode.get(place.type);
+		const typeLabel = placeType?.label ?? place.type;
+
+		if (!matchesSearch(`${place.name} ${typeLabel}`, needle)) {
+			continue;
+		}
+
+		const coordinates = { latitude: place.latitude, longitude: place.longitude };
+
+		results.push({
+			key: `place-${place.id}`,
+			kind: "place",
+			name: place.name,
+			subtitle: typeLabel,
+			color: placeType?.color ?? "#2D8FA5",
+			placeId: place.id,
+			online: null,
+			radiusMeters: place.radius_m,
+			coordinates,
+			distanceMeters: distanceMeters(reference, coordinates)
+		});
+	}
+
+	return results;
+}
+
 export function filterMapEntries(
 	places: MapPlace[],
 	terminals: MapTerminal[],
@@ -112,68 +174,9 @@ export function filterMapEntries(
 	filter: MapFilter
 ): NearbyMapEntry[] {
 	const needle = normalizeSearch(query);
-	const typesByCode = new Map(placeTypes.map((entry) => [entry.code, entry]));
-	const results: NearbyMapEntry[] = [];
-
-	if (filter === "all" || filter === "terminals") {
-		for (const terminal of terminals) {
-			if (terminal.place === null) {
-				continue;
-			}
-
-			const searchable = normalizeSearch(`${terminal.name} ${terminal.code} ${terminal.place.name} borne`);
-
-			if (needle !== "" && !searchable.includes(needle)) {
-				continue;
-			}
-
-			const coordinates = { latitude: terminal.place.latitude, longitude: terminal.place.longitude };
-
-			results.push({
-				key: `terminal-${terminal.code}`,
-				kind: "terminal",
-				name: terminal.name,
-				subtitle: `Borne · ${terminal.place.name}`,
-				color: terminal.online ? "#1E8A96" : "#8FA5AC",
-				placeId: terminal.place.id,
-				online: terminal.online,
-				radiusMeters: null,
-				coordinates,
-				distanceMeters: distanceMeters(reference, coordinates)
-			});
-		}
-	}
-
-	if (filter !== "terminals") {
-		for (const place of places) {
-			if (filter !== "all" && place.type !== filter) {
-				continue;
-			}
-
-			const placeType = typesByCode.get(place.type);
-			const typeLabel = placeType?.label ?? place.type;
-			const searchable = normalizeSearch(`${place.name} ${typeLabel}`);
-
-			if (needle !== "" && !searchable.includes(needle)) {
-				continue;
-			}
-
-			const coordinates = { latitude: place.latitude, longitude: place.longitude };
-
-			results.push({
-				key: `place-${place.id}`,
-				kind: "place",
-				name: place.name,
-				subtitle: typeLabel,
-				color: placeType?.color ?? "#2D8FA5",
-				placeId: place.id,
-				online: null,
-				radiusMeters: place.radius_m,
-				coordinates,
-				distanceMeters: distanceMeters(reference, coordinates)
-			});
-		}
-	}
+	const shownTerminals = filter === "all" || filter === "terminals" ? terminals : [];
+	const shownPlaces = filter === "all" ? places : places.filter((place) => place.type === filter);
+	const results = [...terminalEntries(shownTerminals, reference, needle), ...placeEntries(shownPlaces, placeTypes, reference, needle)];
 
 	return results.sort((first, second) => first.distanceMeters - second.distanceMeters || first.name.localeCompare(second.name, "fr"));
 }

@@ -15,6 +15,7 @@ const emit = defineEmits<{
 	moved: [center: Coordinates, visible: BoundingBox];
 	select: [key: string];
 	offline: [];
+	ready: [];
 }>();
 
 const MIN_ZOOM = 8;
@@ -197,6 +198,10 @@ onMounted(async () => {
 	leaflet.tileLayer(tilesUrl, { maxZoom: 19, attribution: "© OpenStreetMap" })
 		.on("tileload", () => {
 			tilesLoaded += 1;
+
+			if (tilesLoaded === 1) {
+				emit("ready");
+			}
 		})
 		.on("tileerror", () => {
 			tileErrors += 1;

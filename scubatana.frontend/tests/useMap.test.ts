@@ -119,10 +119,85 @@ describe("useMap", () => {
 
 		const map = useMap();
 		await map.load();
+		await vi.waitFor(() => expect(map.center.value).not.toEqual(DEFAULT_MAP_CENTER));
 
 		expect(map.playerLocation.value).toEqual({ latitude: 43.7001, longitude: 7.2654 });
 		expect(map.center.value).toEqual({ latitude: 43.7001, longitude: 7.2654 });
 		expect(mocks.httpRequest).toHaveBeenCalledTimes(3);
+	});
+
+	it("shows the places without waiting for the GPS, then centers on the player when it answers", async () => {
+		mocks.storage.set("consents.7", JSON.stringify({ steps: true, location: true }));
+		let answer!: (fix: unknown) => void;
+		mocks.currentPosition.mockReturnValue(new Promise((resolve) => {
+			answer = resolve;
+		}));
+		mocks.httpRequest.mockResolvedValue({ status: 200, data: { place_types: [], terminals: [], places: [] } });
+
+		const map = useMap();
+		await map.load();
+		expect(map.loaded.value).toBe(true);
+		expect(map.playerLocation.value).toBeNull();
+
+		answer({ latitude: 43.7001, longitude: 7.2654 });
+		await vi.waitFor(() => expect(map.center.value).toEqual({ latitude: 43.7001, longitude: 7.2654 }));
+	});
+
+	it("leaves the map where the player moved it when the GPS answers late", async () => {
+		mocks.storage.set("consents.7", JSON.stringify({ steps: true, location: true }));
+		let answer!: (fix: unknown) => void;
+		mocks.currentPosition.mockReturnValue(new Promise((resolve) => {
+			answer = resolve;
+		}));
+		mocks.httpRequest.mockResolvedValue({ status: 200, data: { place_types: [], terminals: [], places: [] } });
+
+		const map = useMap();
+		await map.load();
+		map.takeOver();
+		map.moveTo({ latitude: 43.3, longitude: 5.4 });
+		answer({ latitude: 43.7001, longitude: 7.2654 });
+		await vi.waitFor(() => expect(map.playerLocation.value).not.toBeNull());
+
+		expect(map.center.value).toEqual({ latitude: 43.3, longitude: 5.4 });
+	});
+
+	it("forgets a position that arrives after the player has logged out", async () => {
+		mocks.storage.set("consents.7", JSON.stringify({ steps: true, location: true }));
+		let answer!: (fix: unknown) => void;
+		mocks.currentPosition.mockReturnValue(new Promise((resolve) => {
+			answer = resolve;
+		}));
+		mocks.httpRequest.mockResolvedValue({ status: 200, data: { place_types: [], terminals: [], places: [] } });
+
+		const map = useMap();
+		await map.load();
+		await vi.waitFor(() => expect(mocks.currentPosition).toHaveBeenCalled());
+		await useAuth().logout();
+		answer({ latitude: 43.7001, longitude: 7.2654 });
+		await new Promise((resolve) => setTimeout(resolve, 0));
+
+		expect(map.playerLocation.value).toBeNull();
+		expect(map.center.value).toEqual(DEFAULT_MAP_CENTER);
+	});
+
+	it("measures the distances from the player, whatever the map shows, and from its center without a position", () => {
+		const map = useMap();
+		map.places.value = [{ id: 1, name: "Parc", type: "park", latitude: 43.7, longitude: 7.27, radius_m: 100, outline: null }];
+		map.center.value = { latitude: 43.7, longitude: 7.27 };
+		expect(map.entriesFor("all")[0].distanceMeters).toBe(0);
+
+		map.playerLocation.value = { latitude: 43.71, longitude: 7.27 };
+		expect(map.entriesFor("all")[0].distanceMeters).toBe(1112);
+	});
+
+	it("does not move the map when the player is out of the region", async () => {
+		mocks.storage.set("consents.7", JSON.stringify({ steps: true, location: true }));
+		mocks.currentPosition.mockResolvedValue({ latitude: 48.8566, longitude: 2.3522 });
+		const map = useMap();
+		map.moveTo({ latitude: 43.3, longitude: 5.4 });
+
+		expect(await map.recenterOnPlayer()).toBe(true);
+		expect(map.center.value).toEqual({ latitude: 43.3, longitude: 5.4 });
 	});
 
 	it("keeps the map on the region when the player is far away", async () => {
@@ -136,7 +211,7 @@ describe("useMap", () => {
 		const map = useMap();
 		await map.load();
 
-		expect(map.playerLocation.value).toEqual({ latitude: 48.8566, longitude: 2.3522 });
+		await vi.waitFor(() => expect(map.playerLocation.value).toEqual({ latitude: 48.8566, longitude: 2.3522 }));
 		expect(map.center.value).toEqual(DEFAULT_MAP_CENTER);
 	});
 
@@ -160,6 +235,36 @@ describe("useMap", () => {
 		expect(map.placeTypes.value.map((entry) => entry.code)).toEqual(["park"]);
 		expect(map.fromCache.value).toBe(true);
 		expect(map.loaded.value).toBe(true);
+	});
+
+	it("shows the places of the last connection while the server answers, then the fresh ones", async () => {
+		const place = { id: 1, name: "Parc Phoenix", type: "park", latitude: 43.6669, longitude: 7.2153, radius_m: 200, outline: null };
+		mocks.files.set("carte/lieux.json", JSON.stringify({ places: [place], placeTypes: [], terminals: [] }));
+		let answer!: (response: unknown) => void;
+		mocks.httpRequest.mockReturnValue(new Promise((resolve) => {
+			answer = resolve;
+		}));
+
+		const map = useMap();
+		const loading = map.load();
+		await vi.waitFor(() => expect(map.places.value).toEqual([place]));
+		expect(map.loaded.value).toBe(true);
+		expect(map.fromCache.value).toBe(false);
+
+		answer({ status: 200, data: { place_types: [], terminals: [], places: [] } });
+		await loading;
+		expect(map.places.value).toEqual([]);
+	});
+
+	it("keeps the places already shown when a later refresh fails", async () => {
+		mocks.httpRequest.mockResolvedValue({ status: 200, data: { place_types: [], terminals: [], places: [{ id: 1, name: "Parc", type: "park", latitude: 43.7, longitude: 7.27, radius_m: 1, outline: null }] } });
+		const map = useMap();
+		await map.load();
+
+		mocks.httpRequest.mockRejectedValue(new Error("Hors ligne"));
+		await map.load();
+		expect(map.places.value).toHaveLength(1);
+		expect(map.fromCache.value).toBe(true);
 	});
 
 	it("reports the error when the server cannot be reached and nothing was kept", async () => {
@@ -220,7 +325,7 @@ describe("useMap", () => {
 
 		const map = useMap();
 		await map.load();
-		expect(map.playerLocation.value).not.toBeNull();
+		await vi.waitFor(() => expect(map.playerLocation.value).not.toBeNull());
 		expect(map.loaded.value).toBe(true);
 
 		await useAuth().logout();
@@ -245,7 +350,7 @@ describe("useMap", () => {
 			.mockResolvedValueOnce({ status: 200, data: { terminals: [] } })
 			.mockResolvedValueOnce({ status: 200, data: { places: [] } });
 		await map.load();
-		expect(map.playerLocation.value).not.toBeNull();
+		await vi.waitFor(() => expect(map.playerLocation.value).not.toBeNull());
 
 		mocks.httpRequest.mockResolvedValueOnce({ status: 401, data: { message: "Unauthenticated." } });
 		await expect(useApi().get("/map")).rejects.toThrow();
