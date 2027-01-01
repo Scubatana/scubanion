@@ -135,7 +135,7 @@ La borne ne reçoit aucun identifiant de joueur : c'est la session de l'applicat
 
 - Jeton de borne signé (HMAC-SHA256) avec un secret propre à chaque borne, daté et à usage unique.
 - MQTT chiffré, un compte par borne avec des droits limités à ses propres sujets ; puce NFC verrouillée contre la réécriture.
-- Consentements explicites et désactivés par défaut pour la localisation et l'activité, pas d'historique GPS brut, suppression du compte et des données depuis l'application.
+- Consentements pour la localisation et l'activité : interrupteurs activés par défaut dans les paramètres, l'accord explicite étant la fenêtre d'autorisation d'Android (un refus les coupe) ; pas d'historique GPS brut, suppression du compte et des données depuis l'application.
 - Les secrets ne sont pas dans le dépôt : fichiers `.env` et variables de CI.
 
 ## 4. Répartition du travail
@@ -232,4 +232,4 @@ flowchart LR
 
 La CI ne déploie que depuis GitLab, sur un tag ; GitHub Actions ne déploie jamais. La plupart des jobs tournent sur le runner de l'IUT ; la construction de l'APK et des images DockerHub utilise un runner auto-hébergé de l'équipe, démarré à la demande, car elle ne passe pas sur celui de l'IUT.
 
-**État au 1er janvier 2027.** Les tests, le build et les vérifications passent. Sur la version 0.4.1, la publication des images DockerHub a échoué et le déploiement n'a pas été lancé. Le pipeline de la version 0.5.0 n'est pas terminé, et cette version a été déployée en lançant le script du serveur à la main. La version 0.5.1 corrige la publication des images, mais son pipeline n'a pas encore été lancé sur GitLab.
+**État au 1er janvier 2027.** Le pipeline GitLab de la version 0.6.1 est passé en entier : tests, builds, analyse SonarQube, publication des images et déploiement.
