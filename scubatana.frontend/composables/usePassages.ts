@@ -159,10 +159,11 @@ export function usePassages() {
 		submitting.value = true;
 		lastError.value = "";
 		lastNotice.value = "";
+		// Avant de lire la position : une autre requête peut fermer la session pendant ce temps.
+		const key = queueKey();
 
 		try {
 			const entry = await buildEntry(token);
-			const key = queueKey();
 
 			try {
 				await postPassage(entry);
