@@ -2,7 +2,7 @@
 
 - **Projet** : Scubanion · **Équipe** : Scubatana · Projet BUT3-IoT (IUT)
 - **Membres** : BANDIERAS Thomas · DALMASSO Evan · KARROUCHI Hamza · LESUEUR Shaleena
-- **Version** : 0.18 du 01/01/2027
+- **Version** : 0.19 du 01/01/2027
 - **Sources** : cours R5.07, programme de R5.04, consignes de R5.01, notes de l'équipe, README et maquettes du dépôt
 
 Ce document résume le projet et les règles à respecter. C'est notre référence commune et notre liste de suivi : on coche au fil de l'avancement, et chaque décision met le document à jour (par PR, comme le code). Les éléments marqués *proposition* sont à valider en équipe.
@@ -413,7 +413,7 @@ flowchart LR
 
 L'app traite des données personnelles : position, activité physique, rencontres entre joueurs, date de naissance.
 
-- [x] Consentement explicite et retirable pour la localisation et l'activité : interrupteurs de la page Paramètres, désactivés par défaut et gardés par joueur (`utils/consents.ts`). Le Bluetooth n'est plus demandé : le plugin `bluetooth-le` et ses permissions ont été retirés de l'APK, et les rencontres se prouvent sans lui (`fonctionnalites-sociales.md` § 11).
+- [x] Consentement explicite et retirable pour la localisation et l'activité : interrupteurs de la page Paramètres, gardés par joueur (`utils/consents.ts`). Ils sont activés par défaut depuis le 08/12 : l'accord explicite est la fenêtre d'autorisation d'Android, sans laquelle rien n'est capté, et un refus les coupe. Le Bluetooth n'est plus demandé : le plugin `bluetooth-le` et ses permissions ont été retirés de l'APK, et les rencontres se prouvent sans lui (`fonctionnalites-sociales.md` § 11).
 - [x] Minimisation : pas d'historique GPS brut conservé, rencontres enregistrées avec une zone approximative.
 - [x] Durée de conservation définie ; suppression du compte et des données sur demande.
 - [x] Âge minimum fixé : en France, un mineur consent seul à partir de 15 ans.
@@ -503,6 +503,7 @@ En place : Nuxt 4 + Capacitor (Android, plugin BLE), Laravel 13, MariaDB 11.4, n
 | Version | Date       | Changements                                                                                                               |
 | ------- | ---------- | ------------------------------------------------------------------------------------------------------------------------- |
 | 0.1     | 24/09/2026 | Première version : résumé du projet, règles des matières, exigences, décisions, planning, risques, état du dépôt |
+| 0.19    | 01/01/2027 | § 6.5 : consentements activés par défaut, comme dans l'app depuis le 08/12 ; l'accord explicite est la fenêtre d'autorisation d'Android |
 | 0.18    | 01/01/2027 | § 7 : rôles mis à jour, Thomas développeur application, Evan référent CI/CD et infra ; responsable de l'action A3 et diapos alignés |
 | 0.17    | 31/12/2026 | APP-08 coché : une rencontre validée rapporte 50 XP à chacun des deux joueurs, une fois par jour et par paire, pour les 5 premières rencontres du jour de chaque joueur |
 | 0.16    | 25/12/2026 | § 6.3 : frameworks de la borne renseignés (Arduino et PlatformIO, partie 3 de [r504-justifications.md](r504-justifications.md)), standards complétés avec le tag NFC Type 5 et NDEF, D5 notée comme tranchée |
