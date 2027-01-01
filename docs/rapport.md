@@ -85,7 +85,7 @@ flowchart LR
 
 Le fichier [docker-compose.yml](../docker-compose.yml) décrit la pile complète. Trois réseaux séparent les services : `donnees` (interne, base de données), `iot` (broker) et `web`.
 
-**Ce qui tourne sur le serveur public.** Au 1er janvier 2027, `scuba.picsou06.fr` fait tourner l'API, le planificateur et nginx, avec une MariaDB partagée du serveur. Le broker, l'écoute des bornes, Prometheus et Grafana font partie de la pile Compose du dépôt, mais ne sont pas encore installés sur ce serveur.
+**Ce qui tourne sur le serveur public.** Au 1er janvier 2027, `scuba.picsou06.fr` fait tourner l'API, le planificateur et nginx avec un fichier Compose propre à ce serveur, et utilise une MariaDB partagée. Le broker, l'écoute des bornes, Prometheus et Grafana font partie de la pile Compose du dépôt, mais ne sont pas encore installés sur ce serveur.
 
 ### Un passage à la borne, de bout en bout
 
@@ -196,7 +196,7 @@ scubanion/
 
 ### Deux dépôts
 
-On travaille sur GitHub : branches, pull requests et relectures. GitLab IUT tire lui-même GitHub (miroir « pull » des branches protégées, avec un délai après chaque envoi) et exécute le pipeline officiel. Rien n'est poussé directement sur GitLab, et les pull requests n'y sont pas copiées : on fusionne avec un commit de merge, ce qui conserve les commits de chacun et les numéros de PR.
+On travaille sur GitHub : branches, pull requests et relectures. GitLab IUT tire lui-même GitHub (miroir « pull » des branches protégées, avec un délai après chaque envoi) et exécute le pipeline officiel. En temps normal, on ne pousse pas directement sur GitLab, et les pull requests n'y sont pas copiées : on fusionne avec un commit de merge, ce qui conserve les commits de chacun et les numéros de PR.
 
 ### Branches et versions
 
@@ -230,6 +230,6 @@ flowchart LR
   T["test"] --> Q["quality<br/>SonarQube"] --> B["build"] --> V["verify"] --> R["release<br/>(tag)"] --> D["deploy<br/>(tag)"]
 ```
 
-Seul GitLab CI déploie. La plupart des jobs tournent sur le runner de l'IUT ; la construction de l'APK et des images DockerHub utilise un runner auto-hébergé de l'équipe, démarré à la demande, car elle ne passe pas sur celui de l'IUT.
+La CI ne déploie que depuis GitLab, sur un tag ; GitHub Actions ne déploie jamais. La plupart des jobs tournent sur le runner de l'IUT ; la construction de l'APK et des images DockerHub utilise un runner auto-hébergé de l'équipe, démarré à la demande, car elle ne passe pas sur celui de l'IUT.
 
-**État au 1er janvier 2027.** Les tests, le build et les vérifications passent. La publication des images DockerHub et le déploiement automatique n'ont pas abouti sur les dernières versions : la version 0.5.0 a été déployée en lançant le script du serveur à la main.
+**État au 1er janvier 2027.** Les tests, le build et les vérifications passent. Sur la version 0.4.1, la publication des images DockerHub a échoué et le déploiement n'a pas été lancé. Le pipeline de la version 0.5.0 n'est pas terminé, et cette version a été déployée en lançant le script du serveur à la main. La version 0.5.1 corrige la publication des images, mais son pipeline n'a pas encore été lancé sur GitLab.
