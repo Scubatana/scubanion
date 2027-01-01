@@ -19,6 +19,11 @@ const comment = ref("");
 const alsoBlock = ref(true);
 const sending = ref(false);
 const error = ref("");
+const sentMessage = ref<string | null>(null);
+
+function refusal(caught: unknown): string {
+	return caught instanceof ApiError ? (Object.values(caught.fields)[0] ?? readableMessage(caught)) : readableMessage(caught);
+}
 
 async function submit(): Promise<void> {
 	if (sending.value || reason.value === null) {
@@ -29,7 +34,9 @@ async function submit(): Promise<void> {
 	error.value = "";
 
 	try {
-		const message = await report(props.playerId, reason.value, comment.value, props.message?.id ?? null);
+		// Déjà envoyé si seul le blocage a échoué : on ne signale pas deux fois.
+		const message = sentMessage.value ?? await report(props.playerId, reason.value, comment.value, props.message?.id ?? null);
+		sentMessage.value = message;
 
 		if (alsoBlock.value) {
 			await block(props.playerId);
@@ -37,7 +44,7 @@ async function submit(): Promise<void> {
 
 		emit("done", { message, blocked: alsoBlock.value });
 	} catch (caught) {
-		error.value = caught instanceof ApiError ? (Object.values(caught.fields)[0] ?? readableMessage(caught)) : readableMessage(caught);
+		error.value = sentMessage.value === null ? refusal(caught) : "Ton signalement est envoyé, mais le blocage a échoué. Réessaie.";
 	} finally {
 		sending.value = false;
 	}

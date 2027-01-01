@@ -85,6 +85,21 @@ describe("ReportSheet", () => {
 		expect(sheet.emitted("done")).toEqual([[{ message: "Signalement envoyé.", blocked: false }]]);
 	});
 
+	it("does not report twice when only the block failed", async () => {
+		httpRequest
+			.mockResolvedValueOnce({ status: 201, data: { message: "Signalement envoyé." } })
+			.mockResolvedValueOnce({ status: 503, data: {} });
+		const sheet = await open();
+		choose("Autre");
+		await send();
+		expect(document.querySelector(".form-error")?.textContent).toBe("Ton signalement est envoyé, mais le blocage a échoué. Réessaie.");
+
+		await send();
+
+		expect(httpRequest.mock.calls.filter(([, url]) => String(url).endsWith("/me/reports"))).toHaveLength(1);
+		expect(sheet.emitted("done")).toEqual([[{ message: "Signalement envoyé.", blocked: true }]]);
+	});
+
 	it("shows why the report was refused and stays open", async () => {
 		httpRequest.mockResolvedValue({ status: 422, data: { errors: { player_id: ["Ce joueur n'existe plus."] } } });
 		const sheet = await open();
