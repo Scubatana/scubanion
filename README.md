@@ -47,6 +47,13 @@ flowchart LR
 
 ## Compiler
 
+### Récupérer le code
+
+```bash
+git clone https://github.com/Scubatana/scubanion.git
+cd scubanion
+```
+
 ### Prérequis
 
 | Pour | Outils |
@@ -81,6 +88,7 @@ Le projet `android/` est versionné, il n'y a pas à le générer. L'adresse de 
 **APK de debug**, qui appelle l'API du poste :
 
 ```bash
+cd scubatana.frontend
 NUXT_PUBLIC_API_URL=http://localhost:8000 npm run cap:sync
 cd android && ./gradlew assembleDebug
 ```
@@ -88,6 +96,7 @@ cd android && ./gradlew assembleDebug
 **APK de release**, signé, qui appelle le serveur en ligne. Renseigner d'abord `ANDROID_KEYSTORE_PASSWORD` et `ANDROID_KEY_PASSWORD` dans `scubatana.frontend/.env` (à demander à l'équipe) :
 
 ```bash
+cd scubatana.frontend
 set -a && source .env && set +a
 NUXT_PUBLIC_API_URL=https://scuba.picsou06.fr npm run cap:sync
 cd android && ./gradlew assembleRelease
@@ -135,14 +144,18 @@ Remplacer toutes les valeurs `changeme`. Si Brevo refuse l'adresse IP du serveur
 
 ### Démarrer la pile
 
-Avec les images publiées sur DockerHub :
+En construisant les images sur place :
+
+```bash
+docker compose up -d --build
+```
+
+Une fois la version voulue publiée sur DockerHub, on peut la télécharger à la place. `DOCKERHUB_NAMESPACE` désigne alors le compte qui publie les images :
 
 ```bash
 docker compose pull
-docker compose up -d
+docker compose up -d --no-build
 ```
-
-Ou en construisant les images sur place : `docker compose up -d --build`.
 
 Le service `migrate` applique les migrations et écrit les comptes MQTT, puis s'arrête : c'est normal. L'API, le planificateur, l'écoute des bornes et nginx démarrent ensuite. Pour contrôler :
 
