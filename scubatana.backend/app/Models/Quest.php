@@ -64,9 +64,9 @@ class Quest extends Model
 	}
 
 	#[Scope]
-	protected function availableAt(Builder $query, CarbonInterface $moment): void
+	protected function availableAt(Builder $query, CarbonInterface $moment): Builder
 	{
-		$query
+		return $query
 			->where('status', QuestStatus::Published)
 			->where(fn (Builder $starts) => $starts->whereNull('starts_at')->orWhere('starts_at', '<=', $moment))
 			->where(fn (Builder $ends) => $ends->whereNull('ends_at')->orWhere('ends_at', '>', $moment));

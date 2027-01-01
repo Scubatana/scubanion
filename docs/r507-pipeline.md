@@ -47,7 +47,7 @@ Le stage `quality` ne tourne que si `SONAR_TOKEN` et `SONAR_HOST_URL` sont défi
   - `scubatana.nginx/Dockerfile` : `nginx:1.27-alpine` servant les fichiers statiques depuis le contexte backend, avec un second vhost sur le port interne `9091`, non publié, réservé au scrape de `/metrics`.
   - Seule `mariadb:11.4` conserve l'image officielle (absence de variante Alpine officielle).
 - **Aucun secret ni IP en dur** : communications entre services par noms DNS Docker (`mariadb`, `backend`, `mosquitto`, `nginx`, `prometheus`, `grafana`) ; séparation des réseaux (`donnees` en `internal: true`, `iot`, `web`) ; mot de passe Grafana obligatoire dans `.env`, sans valeur par défaut.
-- **Analyse statique et couverture** : `sonar-project.properties` analyse le PHP de l'API et le TypeScript/Vue de l'app, avec `clover.xml` (PHPUnit, pilote pcov installé dans le job) et `lcov.info` (Vitest, chemins écrits depuis la racine du dépôt). Le firmware C++ n'est pas analysé par SonarQube, qui exigerait une base de compilation et le compilateur de l'ESP32 dans le job : sa logique est testée par `pio test -e native`, dans GitHub Actions et dans le job `test:borne`.
+- **Analyse statique et couverture** : `sonar-project.properties` analyse le PHP de l'API et le TypeScript/Vue de l'app, avec `clover.xml` (PHPUnit, pilote pcov installé dans le job) et `lcov.info` (Vitest, chemins écrits depuis la racine du dépôt ; `pages/` et `components/` sont mesurés comme `composables/` et `utils/`). Le firmware C++ n'est pas analysé par SonarQube, qui exigerait une base de compilation et le compilateur de l'ESP32 dans le job : sa logique est testée par `pio test -e native`, dans GitHub Actions et dans le job `test:borne`.
 
 ## 4. Déploiement, supervision et passage à l'échelle
 

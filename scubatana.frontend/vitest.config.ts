@@ -6,10 +6,9 @@ export default defineVitestConfig({
 		include: ["tests/**/*.test.ts"],
 		coverage: {
 			provider: "v8",
-			// Chemins de lcov.info relatifs à la racine du dépôt, d'où SonarQube les résout.
 			reporter: ["text", ["lcov", { projectRoot: ".." }]],
 			reportsDirectory: "coverage",
-			include: ["composables/**/*.ts", "utils/**/*.ts"]
+			include: ["components/**/*.vue", "composables/**/*.ts", "pages/**/*.vue", "utils/**/*.ts"]
 		}
 	}
 });

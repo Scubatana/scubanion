@@ -236,4 +236,78 @@ describe("page Conversation", () => {
 
 		expect(useConversations().openId.value).toBeNull();
 	});
+
+	it("says why older messages could not be loaded and keeps the button", async () => {
+		thread = () => ({ status: 200, data: { items: [mine], before: "curseur" } });
+		const wrapper = await mountPage();
+		thread = () => ({ status: 503, data: {} });
+
+		await wrapper.get(".older-btn").trigger("click");
+		await flushPromises();
+
+		expect(wrapper.get(".composer .form-error").text()).toBe("Une erreur est survenue. Réessaie.");
+		expect(wrapper.find(".older-btn").exists()).toBe(true);
+	});
+
+	it("shows the reason given by the server when it refuses the message", async () => {
+		sent = () => ({ status: 422, data: { message: "Refusé", errors: { body: ["Ton message est vide."] } } });
+		const wrapper = await mountPage();
+		await wrapper.get("textarea").setValue("J'arrive");
+		await wrapper.get("form").trigger("submit");
+		await flushPromises();
+
+		expect(wrapper.get(".composer .form-error").text()).toBe("Ton message est vide.");
+	});
+
+	it("keeps what the player types while the message is being sent", async () => {
+		const wrapper = await mountPage();
+		await wrapper.get("textarea").setValue("J'arrive");
+		void wrapper.get("form").trigger("submit");
+		await wrapper.get("textarea").setValue("J'arrive, attends-moi");
+		await flushPromises();
+
+		expect((wrapper.get("textarea").element as HTMLTextAreaElement).value).toBe("J'arrive, attends-moi");
+	});
+
+	it("does not pull a player reading old messages back to the bottom, except for their own message", async () => {
+		const wrapper = await mountPage();
+		const element = wrapper.get(".thread").element;
+		Object.defineProperty(element, "scrollHeight", { value: 2000, configurable: true });
+		Object.defineProperty(element, "clientHeight", { value: 500, configurable: true });
+		element.scrollTop = 100;
+		await wrapper.get(".thread").trigger("scroll");
+
+		useConversations().items.value = [received, cheer, mine, { ...received, id: 8, body: "Tu es où ?" }];
+		await flushPromises();
+
+		expect(element.scrollTop).toBe(100);
+
+		await wrapper.get("textarea").setValue("J'arrive");
+		sent = () => ({ status: 201, data: { type: "message", id: 9, mine: true, body: "J'arrive", sent_at: "2026-12-31T09:05:00+01:00" } });
+		await wrapper.get("form").trigger("submit");
+		await flushPromises();
+
+		expect(element.scrollTop).toBe(2000);
+	});
+
+	it("goes back to the list when there is no previous page", async () => {
+		const wrapper = await mountPage();
+		window.history.replaceState({}, "");
+
+		await wrapper.get("[aria-label='Retour']").trigger("click");
+
+		expect(navigateTo).toHaveBeenCalledWith("/chat", { replace: true });
+	});
+
+	it("goes back to the previous page when there is one", async () => {
+		const back = vi.spyOn(useRouter(), "back").mockImplementation(() => undefined);
+		const wrapper = await mountPage();
+		window.history.replaceState({ back: "/amis" }, "");
+
+		await wrapper.get("[aria-label='Retour']").trigger("click");
+
+		expect(back).toHaveBeenCalledOnce();
+		expect(navigateTo).not.toHaveBeenCalled();
+		back.mockRestore();
+	});
 });
