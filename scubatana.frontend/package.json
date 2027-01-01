@@ -21,7 +21,7 @@
     "@capacitor/app": "^8.1.2",
     "@capacitor/barcode-scanner": "^3.1.5",
     "@capacitor/core": "^8.1.0",
-    "@capacitor/filesystem": "^8.1.6",
+    "@capacitor/filesystem": "^9.0.0",
     "@capacitor/preferences": "^8.0.1",
     "leaflet": "^1.9.4",
     "nuxt": "4.7.1",
