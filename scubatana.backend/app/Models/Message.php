@@ -9,7 +9,6 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use InvalidArgumentException;
 
-// Message entre deux amis : sender_id l'écrit, l'autre joueur de l'amitié le reçoit.
 #[Fillable(['friendship_id', 'sender_id', 'body', 'read_at'])]
 class Message extends Model
 {
@@ -45,10 +44,9 @@ class Message extends Model
 		return $this->belongsTo(User::class, 'sender_id');
 	}
 
-	// Les messages non lus que ce joueur a reçus. À combiner avec ses amitiés.
 	#[Scope]
-	protected function unreadBy(Builder $query, User $player): void
+	protected function unreadBy(Builder $query, User $player): Builder
 	{
-		$query->whereNull('read_at')->where('sender_id', '!=', $player->id);
+		return $query->whereNull('read_at')->where('sender_id', '!=', $player->id);
 	}
 }

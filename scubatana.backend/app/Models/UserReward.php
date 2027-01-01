@@ -41,8 +41,8 @@ class UserReward extends Model
 	}
 
 	#[Scope]
-	protected function unclaimed(Builder $query): void
+	protected function unclaimed(Builder $query): Builder
 	{
-		$query->whereNull('claimed_at');
+		return $query->whereNull('claimed_at');
 	}
 }
