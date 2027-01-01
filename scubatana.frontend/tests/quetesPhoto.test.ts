@@ -181,6 +181,16 @@ describe("page Quêtes, photo de sortie", () => {
 		expect(files.size).toBe(1);
 	});
 
+	it("sends nothing and says why when the player turned the location off in the app", async () => {
+		storage.set("consents.7", JSON.stringify({ steps: true, location: false }));
+		serverAnswers(async () => ({ status: 200, data: { status: "completed", quest: null } }));
+
+		const page = await takePhoto();
+
+		expect(sentBody()).toEqual({});
+		expect(page.text()).toContain("Active ta position dans les paramètres pour valider ce lieu.");
+	});
+
 	it("queues the photo like a check-in when there is no network", async () => {
 		serverAnswers(async () => {
 			throw new TypeError("Failed to fetch");
