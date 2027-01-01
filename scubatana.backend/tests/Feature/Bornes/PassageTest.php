@@ -5,6 +5,7 @@ namespace Tests\Feature\Bornes;
 use App\Enums\TerminalStatus;
 use App\Models\Accessory;
 use App\Models\Companion;
+use App\Models\Encounter;
 use App\Models\Passage;
 use App\Models\Place;
 use App\Models\Terminal;
@@ -129,6 +130,22 @@ class PassageTest extends TestCase
 		$this->assertSame('rewarded', $second->json('status'));
 		$this->assertSame($first->json(), $second->json());
 		$this->assertSame(1, Passage::count());
+	}
+
+	public function test_sending_the_same_token_again_catches_up_what_the_first_request_could_not_finish(): void
+	{
+		$companion = Companion::factory()->for($this->lea)->create();
+		$token = $this->token();
+		$yanis = User::factory()->create(['pseudo' => 'Yanis']);
+		Passage::factory()->for($yanis)->for($this->terminal)->create(['scanned_at' => now()->subMinutes(2)]);
+		$this->send($token)->assertOk();
+		$xp = $companion->fresh()->xp;
+		$companion->fresh()->update(['xp' => 0]);
+		Encounter::query()->delete();
+
+		$this->send($token)->assertOk()->assertJsonPath('companion.xp', $xp);
+
+		$this->assertSame(1, Encounter::count());
 	}
 
 	public function test_a_forged_or_damaged_token_is_refused(): void

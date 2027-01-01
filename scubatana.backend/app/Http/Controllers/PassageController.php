@@ -26,16 +26,16 @@ class PassageController extends Controller
 
 		$passage = $passages->record($request->user(), $data['token'], $this->position($request, $data));
 
+		try {
+			$encounters->meetAtTerminal($passage);
+		} catch (Throwable $error) {
+			report($error);
+		}
+
 		$display = $passages->display($passage);
 		$terminal = $passage->terminal;
 
 		if ($passage->wasRecentlyCreated) {
-			try {
-				$encounters->meetAtTerminal($passage);
-			} catch (Throwable $error) {
-				report($error);
-			}
-
 			dispatch(fn () => app(TerminalDisplay::class)->show($terminal, $display))->afterResponse();
 		}
 

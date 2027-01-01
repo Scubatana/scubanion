@@ -43,7 +43,7 @@ class PassageService
 		$existing = $this->existingPassage($player, $tokenHash);
 
 		if ($existing !== null) {
-			return $existing;
+			return $this->withProgress($player, $existing);
 		}
 
 		if ($position !== null) {
@@ -83,7 +83,13 @@ class PassageService
 			throw new ConflictHttpException(self::ALREADY_USED);
 		}
 
-		if ($passage->wasRecentlyCreated && $passage->isRewarded()) {
+		return $this->withProgress($player, $passage);
+	}
+
+	// Recalcul complet : aussi lancé au renvoi du jeton, au cas où le premier envoi se serait arrêté juste avant.
+	private function withProgress(User $player, Passage $passage): Passage
+	{
+		if ($passage->isRewarded()) {
 			$this->progress->refresh($player);
 		}
 
