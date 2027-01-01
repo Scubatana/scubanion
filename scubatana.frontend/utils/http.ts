@@ -5,6 +5,11 @@ export interface HttpResponse {
 	data: unknown;
 }
 
+// Sans ces limites, une requête sur un réseau figé ne se termine jamais et bloque les envois suivants.
+const CONNECT_TIMEOUT_MS = 15000;
+
+const READ_TIMEOUT_MS = 30000;
+
 export function parseBody(body: unknown): unknown {
 	if (typeof body !== "string") {
 		return body ?? null;
@@ -23,7 +28,7 @@ export function parseBody(body: unknown): unknown {
 
 export async function httpRequest(method: string, url: string, headers: Record<string, string>, body?: unknown): Promise<HttpResponse> {
 	if (Capacitor.isNativePlatform()) {
-		const response = await CapacitorHttp.request({ method, url, headers, data: body });
+		const response = await CapacitorHttp.request({ method, url, headers, data: body, connectTimeout: CONNECT_TIMEOUT_MS, readTimeout: READ_TIMEOUT_MS });
 
 		return { status: response.status, data: parseBody(response.data) };
 	}
