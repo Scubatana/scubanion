@@ -8,7 +8,7 @@ Ce document décrit la chaîne d'intégration et de déploiement continu du proj
   - `develop` : branche d'intégration et branche par défaut. Chaque tâche part de `develop` sur une branche courte (`feature/...`, `fix/...`, `docs/...`, `ci/...`, `build/...`) et y revient par PR : relecture d'un autre membre, CI verte, commit de merge (pas de squash ni de rebase).
   - `master` : la version livrée. Elle ne reçoit que des PR `develop` → `master`, une par version. La fusion crée le tag `vX.Y.Z` et la release GitHub (`.github/workflows/release.yml`), avec un numéro calculé depuis les Conventional Commits.
   - `garde-des-pull-requests.yml` redirige vers `develop` toute PR qui vise `master` depuis une autre branche que `develop`, et signale en commentaire une PR en retard sur sa branche cible : l'auteur fusionne lui-même, pour que le commit de merge lui soit attribué (Git est noté sur GitLab IUT).
-- **Miroir évalué** : GitLab IUT, synchronisé automatiquement depuis GitHub (`.github/workflows/miroir-gitlab.yml`) : branches copiées à l'identique, tags ajoutés sans jamais être supprimés. Son runner (`picsou06`) exécute le pipeline officiel.
+- **Miroir évalué** : GitLab IUT, synchronisé automatiquement depuis GitHub (`.github/workflows/miroir-gitlab.yml`) : branches copiées à l'identique, tags ajoutés sans jamais être supprimés. Ses runners exécutent le pipeline officiel (voir [Runners et variables](#runners-et-variables-gitlab)).
 - **Commits** : format Conventional Commits en français (`feat:`, `fix:`, `docs:`, `ci:`, `test:`, `build:`).
 
 ## 2. Chaîne CI/CD de bout en bout
@@ -39,6 +39,19 @@ Le stage `quality` ne tourne que si `SONAR_TOKEN` et `SONAR_HOST_URL` sont défi
 - `test:borne` lance `pio test -e native`, c'est-à-dire les tests du firmware compilés pour le runner, avec le `g++` installé dans le job. Le rapport JUnit s'affiche dans l'onglet *Tests* du pipeline.
 - `build:borne` compile le firmware pour l'ESP32 (`pio run -e borne`). Sans `include/borne_config.h`, ignoré par git, il prend la configuration d'exemple. Le binaire n'a donc ni secret ni Wi-Fi : il prouve que le firmware compile, mais il ne se flashe pas sur une borne et ne va pas dans la release. Chaque borne est flashée depuis un poste avec sa propre configuration ([borne-materiel.md](borne-materiel.md)).
 - Les paquets de PlatformIO (compilateur de l'ESP32, core Arduino, bibliothèques) sont mis en cache par job, et ne sont téléchargés à nouveau que si `platformio.ini` change.
+
+### Runners et variables GitLab
+
+Les jobs portent l'étiquette `dind` (runner de l'IUT), sauf `build:android` et `release:images`, qui portent `macmini`. Ce runner propre au projet est une machine virtuelle allumée à la demande : s'il est éteint, ces deux jobs attendent. Sur le runner de l'IUT, Gradle s'arrête en cours de build (probablement faute de mémoire) et Docker manque pour construire les images. Le runner `macmini` doit autoriser le service `docker:28-dind` en mode privilégié.
+
+Les variables se définissent dans *Settings > CI/CD > Variables*. Une variable protégée n'est transmise qu'aux branches et tags protégés : protéger aussi les tags `v*`.
+
+| Job | Variables | Sans elles |
+| --- | --------- | ---------- |
+| `sonarqube` | `SONAR_TOKEN`, `SONAR_HOST_URL` | le job n'existe pas |
+| `build:android` | `ANDROID_KEY_ALIAS`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_PASSWORD`, protégées et masquées ; `ANDROID_RELEASE_KEYSTORE_BASE64`, facultative ([clés de signature](../scubatana.frontend/android-keystore/README.md)) | le job échoue ; sans la dernière, l'APK est signé avec la clé dev |
+| `release:images` | `DOCKERHUB_USERNAME`, `DOCKERHUB_TOKEN` (jeton d'accès, masqué) ; `DOCKERHUB_NAMESPACE` pour publier dans une organisation | le job n'existe pas sans `DOCKERHUB_TOKEN` |
+| `deploy` | `DEPLOY_SSH_KEY`, `DEPLOY_KNOWN_HOSTS`, `DEPLOY_HOST`, protégées, de type « Variable » | le job n'existe pas sans `DEPLOY_SSH_KEY` |
 
 ## 3. Qualité logicielle et conteneurisation
 
