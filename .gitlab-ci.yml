@@ -1,5 +1,5 @@
 # master reçoit une PR develop → master par version ; GitHub crée alors le tag vX.Y.Z, copié ici par le miroir.
-# Pipeline de master : tests, analyse, build et vérifications. Pipeline du tag : en plus, release et déploiement.
+# Pipeline de master : tests, analyse, build et vérifications. Pipeline du tag : en plus, APK, release et déploiement.
 workflow:
   rules:
     - if: $CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+$/
@@ -131,9 +131,7 @@ sonarqube:
     paths:
       - .sonar/cache
   script:
-    - sonar-scanner -Dsonar.host.url="$SONAR_HOST_URL" -Dsonar.token="$SONAR_TOKEN"
-  # Quality gate rouge : job en avertissement (orange) sans bloquer build et déploiement.
-  # À retirer une fois que le code passe le gate, pour en faire une vraie barrière.
+    - sonar-scanner -Dsonar.host.url="$SONAR_HOST_URL" -Dsonar.token="$SONAR_TOKEN" -Dsonar.projectVersion="${CI_COMMIT_TAG:-$CI_COMMIT_SHORT_SHA}"
   allow_failure: true
   rules:
     - if: $SONAR_TOKEN && $SONAR_HOST_URL
@@ -165,11 +163,11 @@ build:frontend:
 
 build:android:
   stage: build
-  # Sur le runner de l'IUT, Gradle s'arrête en cours de build (probablement faute de mémoire) : l'APK se construit sur un runner du projet (tag macmini,
-  # réservé aux branches et tags protégés). S'il est éteint, le job attend.
   tags:
     - macmini
   image: ghcr.io/cirruslabs/android-sdk:36
+  rules:
+    - if: $CI_COMMIT_TAG
   variables:
     NUXT_PUBLIC_API_URL: https://scuba.picsou06.fr
   before_script:
@@ -178,8 +176,6 @@ build:android:
     - cd scubatana.frontend
   script:
     - test -n "$ANDROID_KEYSTORE_PASSWORD" || { echo "Variables ANDROID_* manquantes (CI/CD > Variables)" >&2; exit 1; }
-    # Clé de release hors dépôt si ANDROID_RELEASE_KEYSTORE_BASE64 est définie (variable masquée et protégée) ;
-    # sinon, la clé dev versionnée signe l'APK comme avant.
     - |
       if [ -n "${ANDROID_RELEASE_KEYSTORE_BASE64:-}" ]; then
         export ANDROID_KEYSTORE_FILE="$CI_PROJECT_DIR/release.keystore"
@@ -193,7 +189,6 @@ build:android:
     - cd android
     - ./gradlew --no-daemon assembleRelease
     - mv app/build/outputs/apk/release/app-release.apk "$CI_PROJECT_DIR/$APK_FILE"
-  # Tourne aussi quand le build échoue : la clé décodée ne reste jamais sur le runner.
   after_script:
     - rm -f "$CI_PROJECT_DIR/release.keystore"
   artifacts:

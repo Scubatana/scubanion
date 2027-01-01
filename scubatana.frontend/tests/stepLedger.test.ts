@@ -167,6 +167,12 @@ describe("syncing", () => {
 		expect(unsyncedSteps(ledger, TODAY)).toBe(60);
 	});
 
+	it("sorts the days by date whatever the order they were stored in", () => {
+		const days = { "2026-10-02": 20, [TODAY]: 130, "2026-09-30": 300, "2026-10-10": 100 };
+
+		expect(pendingEntries({ ...emptyLedger(), days }, TODAY).map((entry) => entry.day)).toEqual(["2026-09-30", "2026-10-02", "2026-10-10", TODAY]);
+	});
+
 	it("never sends a day the server would refuse for being too old", () => {
 		const ledger = { ...emptyLedger(), days: { "2026-08-20": 900, [TODAY]: 50 } };
 
