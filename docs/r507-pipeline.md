@@ -20,7 +20,7 @@ flowchart LR
   REL -->|"miroir"| GL["GitLab IUT<br/>.gitlab-ci.yml"]
   GL --> T["1. test<br/>PHPUnit + pcov, Vitest + LCOV<br/>firmware (pio test) + JUnit"]
   T --> Q["2. quality<br/>SonarQube"]
-  Q --> B["3. build<br/>dépendances, site Nuxt, APK signé<br/>firmware ESP32"]
+  Q --> B["3. build<br/>dépendances, site Nuxt, firmware ESP32<br/>APK signé (tag seulement)"]
   B --> V["4. verify<br/>API démarrée : /up et 401 sur /api/me<br/>site statique servi"]
   V --> R["5. release<br/>release GitLab (site + APK)<br/>images DockerHub vX.Y.Z"]
   R --> D["6. deploy<br/>SSH vers le VPS"]
@@ -30,8 +30,8 @@ flowchart LR
 | Événement | GitHub Actions | GitLab CI (runner IUT) |
 | --------- | -------------- | ---------------------- |
 | PR vers `develop` ou `master` | Tests API, Tests API MariaDB, Tests borne, Tests app ; garde des PR | — |
-| Fusion dans `master` | Tag `vX.Y.Z` et release GitHub ; miroir | test → quality → build → verify |
-| Tag `vX.Y.Z` (reçu par le miroir) | — | test → quality → build → verify → release → deploy |
+| Fusion dans `master` | Tag `vX.Y.Z` et release GitHub ; miroir | test → quality → build (sans l'APK) → verify |
+| Tag `vX.Y.Z` (reçu par le miroir) | — | test → quality → build (avec l'APK) → verify → release → deploy |
 
 Le stage `quality` ne tourne que si `SONAR_TOKEN` et `SONAR_HOST_URL` sont définis dans les variables masquées du projet GitLab ; `release:images` demande `DOCKERHUB_TOKEN` et `deploy` demande `DEPLOY_SSH_KEY`.
 
@@ -39,6 +39,8 @@ Le stage `quality` ne tourne que si `SONAR_TOKEN` et `SONAR_HOST_URL` sont défi
 - `test:borne` lance `pio test -e native`, c'est-à-dire les tests du firmware compilés pour le runner, avec le `g++` installé dans le job. Le rapport JUnit s'affiche dans l'onglet *Tests* du pipeline.
 - `build:borne` compile le firmware pour l'ESP32 (`pio run -e borne`). Sans `include/borne_config.h`, ignoré par git, il prend la configuration d'exemple. Le binaire n'a donc ni secret ni Wi-Fi : il prouve que le firmware compile, mais il ne se flashe pas sur une borne et ne va pas dans la release. Chaque borne est flashée depuis un poste avec sa propre configuration ([borne-materiel.md](borne-materiel.md)).
 - Les paquets de PlatformIO (compilateur de l'ESP32, core Arduino, bibliothèques) sont mis en cache par job, et ne sont téléchargés à nouveau que si `platformio.ini` change.
+
+**APK Android** : `build:android` ne tourne que sur un tag. `master` et le tag d'une release portent le même code, et un build prend une vingtaine de minutes sur le runner `macmini` : le lancer sur `master` ne ferait que le répéter. En contrepartie, une erreur de build Android n'apparaît qu'au pipeline du tag, où elle bloque la release GitLab et le déploiement. L'`after_script` du job supprime la clé de signature décodée, même quand le build échoue.
 
 ### Runners et variables GitLab
 
