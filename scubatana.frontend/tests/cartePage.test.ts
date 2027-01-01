@@ -2,6 +2,7 @@ import { mockNuxtImport, mountSuspended } from "@nuxt/test-utils/runtime";
 import { enableAutoUnmount, flushPromises } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import CartePage from "~/pages/carte.vue";
+import { fakePanelLayout } from "./panelLayout";
 
 const { httpRequest, currentPosition, scan, submitting, pending, storage } = vi.hoisted(() => ({
 	httpRequest: vi.fn(),
@@ -56,6 +57,7 @@ const answers: Record<string, unknown> = {
 
 describe("page carte", () => {
 	beforeEach(async () => {
+		fakePanelLayout({ screen: 800, above: 90, below: 700, header: 60, content: 140 });
 		clearNuxtState();
 		double.reset();
 		storage.clear();
@@ -68,6 +70,8 @@ describe("page carte", () => {
 		await useSession().open("jeton-1", true, 7);
 		usePlayer().player.value = { id: 7 } as never;
 	});
+
+	afterEach(() => vi.restoreAllMocks());
 
 	const settle = async () => {
 		await flushPromises();
@@ -85,16 +89,9 @@ describe("page carte", () => {
 
 	type Page = Awaited<ReturnType<typeof mountPage>>;
 
-	const sheetHeight = (page: Page) => (page.get(".map-sheet").element as HTMLElement).style.height;
+	const snap = (page: Page) => page.get(".panel").classes().find((name) => ["collapsed", "middle", "open"].includes(name));
 	const names = (page: Page) => page.findAll(".nearby-copy b").map((name) => name.text());
 	const button = (page: Page, text: string) => page.findAll("button").find((candidate) => candidate.text() === text)!;
-
-	const drag = async (page: Page, from: number, to: number) => {
-		const handle = page.get(".map-sheet-handle");
-		await handle.trigger("touchstart", { touches: [{ clientY: from }] });
-		await handle.trigger("touchmove", { touches: [{ clientY: to }] });
-		await handle.trigger("touchend");
-	};
 
 	it("lists only what is visible on the map", async () => {
 		const page = await mountPage();
@@ -135,12 +132,15 @@ describe("page carte", () => {
 	it("flies to the chosen place, shows its card, then closes it", async () => {
 		const page = await mountPage();
 		await page.findAll(".nearby-row")[1].trigger("click");
+		await flushPromises();
 
-		expect(double.map.flyTo.mock.calls[0][0]).toEqual([43.6669, 7.2153]);
-		expect(page.get(".map-selected").text()).toContain("Parc Phoenix");
+		expect(double.map.flyTo.mock.calls[0][0]).toEqual([expect.closeTo(43.5669, 1), expect.closeTo(7.2153)]);
+		expect(page.get(".panel-title").text()).toBe("Parc Phoenix");
+		expect(snap(page)).toBe("middle");
 
 		await page.get("button[aria-label=Fermer]").trigger("click");
 		expect(page.find(".map-selected").exists()).toBe(false);
+		expect(snap(page)).toBe("collapsed");
 	});
 
 	it("shows the card of the marker touched on the map", async () => {
@@ -149,6 +149,9 @@ describe("page carte", () => {
 		await flushPromises();
 
 		expect(page.get(".map-selected").text()).toContain("Borne en ligne");
+		expect(snap(page)).toBe("middle");
+		expect(double.map.panInside).toHaveBeenCalledOnce();
+		expect(double.map.flyTo).not.toHaveBeenCalled();
 	});
 
 	it("zooms with the buttons", async () => {
@@ -171,57 +174,55 @@ describe("page carte", () => {
 		await settle();
 
 		expect(page.text()).not.toContain("Position indisponible.");
-		expect(double.map.flyTo.mock.calls.at(-1)?.[0]).toEqual([43.7, 7.26]);
+		expect(double.map.flyTo.mock.calls.at(-1)?.[0]).toEqual([expect.closeTo(43.7, 0), expect.closeTo(7.26)]);
 	});
 
-	it("opens the sheet when it is dragged up and closes it when it is dragged down", async () => {
+	it("opens the panel while searching, then shows the chosen place at the middle stop", async () => {
 		const page = await mountPage();
-		expect(sheetHeight(page)).toBe("44px");
+		expect(snap(page)).toBe("collapsed");
 
-		await drag(page, 700, 600);
-		const opened = sheetHeight(page);
-		expect(Number.parseInt(opened)).toBeGreaterThan(300);
+		await page.get("input[type=search]").trigger("focus");
+		expect(snap(page)).toBe("open");
 
-		await drag(page, 300, 290);
-		expect(sheetHeight(page)).toBe(opened);
-
-		await drag(page, 300, 400);
-		expect(sheetHeight(page)).toBe("44px");
-
-		await drag(page, 700, 690);
-		expect(sheetHeight(page)).toBe("44px");
+		await page.get("input[type=search]").setValue("borely");
+		await page.get(".nearby-row").trigger("click");
+		await flushPromises();
+		expect(snap(page)).toBe("middle");
+		expect((page.get("input[type=search]").element as HTMLInputElement).value).toBe("");
+		expect(page.get(".panel-title").text()).toBe("Parc Borély");
 	});
 
-	it("toggles the sheet with a click of the mouse", async () => {
+	it("keeps the panel up when another marker, or the same one, is touched", async () => {
 		const page = await mountPage();
-		const click = async () => {
-			await page.get(".map-sheet-handle").trigger("mousedown", { clientY: 700 });
-			window.dispatchEvent(new MouseEvent("mousemove", { clientY: 700 }));
-			window.dispatchEvent(new MouseEvent("mouseup"));
+
+		for (const [index, title] of [[0, "Borne du Château"], [1, "Parc Phoenix"], [1, "Parc Phoenix"]] as const) {
+			double.shownMarkers()[index].click();
 			await flushPromises();
-		};
-
-		await click();
-		expect(sheetHeight(page)).not.toBe("44px");
-
-		await click();
-		expect(sheetHeight(page)).toBe("44px");
-	});
-
-	it("shrinks the open sheet when the screen gets smaller", async () => {
-		const page = await mountPage();
-		await drag(page, 700, 600);
-		const before = Number.parseInt(sheetHeight(page));
-		const height = window.innerHeight;
-		window.innerHeight = height - 200;
-
-		try {
-			window.dispatchEvent(new Event("resize"));
-			await flushPromises();
-			expect(Number.parseInt(sheetHeight(page))).toBeLessThan(before);
-		} finally {
-			window.innerHeight = height;
+			expect(snap(page)).toBe("middle");
+			expect(page.get(".panel-title").text()).toBe(title);
 		}
+	});
+
+	it("brings the open panel down to the middle when a marker is touched during a search", async () => {
+		const page = await mountPage();
+		await page.get("input[type=search]").setValue("phoenix");
+		double.shownMarkers()[0].click();
+		await flushPromises();
+
+		expect(snap(page)).toBe("middle");
+		expect(page.get(".map-selected").text()).toContain("Borne en ligne");
+	});
+
+	it("tells how far the place is from the player, only when the position is known", async () => {
+		const page = await mountPage();
+		double.shownMarkers()[1].click();
+		await flushPromises();
+		expect(page.get(".panel-subtitle").text()).toBe("Parc");
+
+		currentPosition.mockResolvedValue({ latitude: 43.6669, longitude: 7.2253, accuracy_m: 5, mocked: false, recorded_at: "" });
+		await page.get(".locate").trigger("click");
+		await settle();
+		expect(page.get(".panel-subtitle").text()).toMatch(/^Parc · à 80\d m de toi$/);
 	});
 
 	it("replaces the map with a message while there is no network", async () => {

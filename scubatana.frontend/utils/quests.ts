@@ -20,6 +20,10 @@ export function currentQuestion(task: QuestTask): QuestQuestion | null {
 	return task.questions?.[task.value] ?? null;
 }
 
+export function questsAtPlace(quests: PlayerQuest[], placeId: number): PlayerQuest[] {
+	return quests.filter((quest) => quest.status === "active" && quest.tasks.some((task) => task.place?.id === placeId));
+}
+
 export function statusLabel(quest: PlayerQuest): string {
 	const labels: Record<PlayerQuest["status"], string> = {
 		active: `Étape ${quest.step} sur ${quest.steps}`,
