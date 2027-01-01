@@ -157,6 +157,7 @@ watch(() => props.player, drawPlayer);
 .map-view {
 	position: absolute;
 	inset: 0;
+	isolation: isolate;
 	background: #E8F1F2;
 }
 

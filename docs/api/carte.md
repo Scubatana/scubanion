@@ -42,6 +42,8 @@ En plus des lieux créés à la main (ceux des quêtes, les partenaires), les pa
 - `OsmPlaceSeeder` (appelé par `DatabaseSeeder`) lit ce fichier sans aller sur le réseau et crée ou met à jour les lieux (`source = osm`, `external_id` = identifiant OpenStreetMap). Un lieu OSM à moins de 150 m d'un lieu du même type déjà créé à la main est ignoré, pour qu'un même parc ne compte pas deux fois dans une quête.
 - Le rayon de validation d'un lieu OSM vient de la taille de son emprise, borné entre 40 et 300 m (`config/places.php`).
 
+En production, le service `migrate` de `docker-compose.yml` lance ce seeder à chaque démarrage, après les migrations. Ne jamais lancer `db:seed` sans `--class` : `DatabaseSeeder` crée un compte de test.
+
 ## `GET /catalog/types`
 
 Les types de lieux et de tâches actifs. Ce sont des données : on en ajoute sans mettre l'app à jour.

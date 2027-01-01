@@ -272,7 +272,7 @@ onBeforeUnmount(() => {
 				</div>
 			</div>
 
-			<div class="map-buttons">
+			<div class="map-buttons" :style="{ '--sheet-peek': Math.min(effectiveSheetHeight, SHEET_PEEK_HEIGHT) + 'px' }">
 				<button class="map-round" type="button" aria-label="Zoomer" @click="mapView?.zoomBy(1)">+</button>
 				<button class="map-round" type="button" aria-label="Dézoomer" @click="mapView?.zoomBy(-1)">−</button>
 				<button class="map-round locate" type="button" aria-label="Centrer sur ma position" @click="locateMe">
@@ -456,7 +456,7 @@ onBeforeUnmount(() => {
 .map-buttons {
 	position: absolute;
 	right: 14px;
-	bottom: calc(220px + env(safe-area-inset-bottom, 0px));
+	bottom: calc(max(220px, var(--sheet-peek) + 90px) + env(safe-area-inset-bottom, 0px));
 	z-index: 500;
 	display: flex;
 	flex-direction: column;
