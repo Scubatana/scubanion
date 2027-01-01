@@ -17,7 +17,7 @@ class PositionService
 		if ($mocked) {
 			$this->ban($player, 'mocked', ['position' => [$latitude, $longitude], 'recorded_at' => $recordedAt->toIso8601String()]);
 		} elseif ($previous !== null) {
-			$this->checkSpeed($player, $previous, $latitude, $longitude, $recordedAt);
+			$this->checkSpeed($player, $previous, $latitude, $longitude, $accuracy, $recordedAt);
 		}
 
 		if ($previous !== null && $recordedAt->lt($previous->recorded_at)) {
@@ -30,9 +30,13 @@ class PositionService
 		);
 	}
 
-	private function checkSpeed(User $player, UserPosition $previous, float $latitude, float $longitude, CarbonImmutable $recordedAt): void
+	private function checkSpeed(User $player, UserPosition $previous, float $latitude, float $longitude, ?int $accuracy, CarbonImmutable $recordedAt): void
 	{
-		$distance = Geo::distanceInMeters($previous->latitude, $previous->longitude, $latitude, $longitude);
+		// Seule la distance parcourue à coup sûr compte : une position imprécise peut tomber à des kilomètres du joueur.
+		$cap = config('positions.teleport_accuracy_cap_m');
+		$distance = Geo::distanceInMeters($previous->latitude, $previous->longitude, $latitude, $longitude)
+			- min($previous->accuracy_m ?? 0, $cap)
+			- min($accuracy ?? 0, $cap);
 
 		if ($distance <= config('positions.teleport_min_distance_m')) {
 			return;

@@ -84,6 +84,28 @@ class PositionTest extends TestCase
 		$this->assertSame(0, QuestBan::count());
 	}
 
+	public function test_an_imprecise_fix_is_not_mistaken_for_a_teleport(): void
+	{
+		$this->send(43.6953, 7.2806, ['accuracy_m' => 15]);
+		$this->travel(10)->seconds();
+
+		$this->send(43.7493, 7.2806, ['accuracy_m' => 6000])->assertNoContent();
+		$this->travel(10)->seconds();
+		$this->send(43.6953, 7.2806, ['accuracy_m' => 15])->assertNoContent();
+
+		$this->assertSame(0, QuestBan::count());
+	}
+
+	public function test_a_huge_accuracy_does_not_hide_a_teleport(): void
+	{
+		$this->send(43.6953, 7.2806, ['accuracy_m' => 15]);
+		$this->travel(1)->minutes();
+
+		$this->send(48.8566, 2.3522, ['accuracy_m' => 900000])->assertNoContent();
+
+		$this->assertSame('teleport', QuestBan::sole()->reason);
+	}
+
 	public function test_a_mocked_position_blocks_and_a_repeated_offence_extends_the_same_ban(): void
 	{
 		$this->send(43.6953, 7.2806, ['mocked' => true]);
