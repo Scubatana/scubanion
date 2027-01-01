@@ -1,23 +1,47 @@
 <div align="center">
 
-<img src="scubatana.frontend/public/img/logo.png" alt="Logo de Scubanion" width="130">
+<img src="docs/images/readme/logo-scubanion.svg" alt="Scubanion, il ne grandit que si toi tu sors : la mascotte flotte et les lettres tombent une à une" width="100%">
 
-# Scubanion
+<br>
 
-**Il ne grandit que si toi tu sors.**
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/readme/logo-iut-dark.png">
+  <img src="docs/images/readme/logo-iut-light.png" alt="IUT Nice Côte d'Azur" height="60">
+</picture>
+&nbsp;&nbsp;&nbsp;&nbsp;
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/readme/logo-uca-dark.png">
+  <img src="docs/images/readme/logo-uca-light.png" alt="Université Côte d'Azur" height="44">
+</picture>
 
-[![Version](https://img.shields.io/github/v/release/Scubatana/scubanion?label=version&color=2F6B7A)](https://github.com/Scubatana/scubanion/releases)
-[![Quality gate](https://sonarcloud.io/api/project_badges/measure?project=Scubatana_scubanion&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=Scubatana_scubanion)
+<sub>SAE Développement avancé, <b>BUT 3 Informatique</b>, 2026-2027</sub>
 
-[Installer](#installer) · [Lancer](#lancer-en-local) · [Compiler](#compiler) · [Déployer](#déployer) · [Documentation](#documentation) · [Équipe](#équipe)
+[![Version](https://img.shields.io/github/v/release/Scubatana/scubanion?style=for-the-badge&label=version&labelColor=1E3A42&color=F0855A)](https://github.com/Scubatana/scubanion/releases)
+[![Quality gate](https://img.shields.io/sonar/quality_gate/Scubatana_scubanion?server=https%3A%2F%2Fsonarcloud.io&style=for-the-badge&label=qualit%C3%A9&labelColor=1E3A42&logo=sonarqubecloud&logoColor=white)](https://sonarcloud.io/summary/new_code?id=Scubatana_scubanion)
+
+![Nuxt 4](https://img.shields.io/badge/Nuxt_4-app-2F6B7A?style=for-the-badge&labelColor=1E3A42&logo=nuxt&logoColor=white)
+![Capacitor 8](https://img.shields.io/badge/Capacitor_8-Android-2F6B7A?style=for-the-badge&labelColor=1E3A42&logo=capacitor&logoColor=white)
+![Laravel 13](https://img.shields.io/badge/Laravel_13-API-2F6B7A?style=for-the-badge&labelColor=1E3A42&logo=laravel&logoColor=white)
+![MariaDB 11.4](https://img.shields.io/badge/MariaDB_11.4-données-2F6B7A?style=for-the-badge&labelColor=1E3A42&logo=mariadb&logoColor=white)
+![ESP32](https://img.shields.io/badge/ESP32-borne_MQTT-2F6B7A?style=for-the-badge&labelColor=1E3A42&logo=espressif&logoColor=white)
+
+**[Installer](#installer)** · **[Lancer](#lancer-en-local)** · **[Compiler](#compiler)** · **[Déployer](#déployer)** · **[Documentation](#documentation)** · **[Équipe](#équipe)**
 
 </div>
 
 Scubanion est un compagnon virtuel, façon Tamagotchi, qui évolue grâce à la marche et aux rencontres réelles de son propriétaire. Il répond à la sédentarité et à l'isolement social des 18 à 29 ans, avec une application Android, un serveur et des bornes connectées installées dans des lieux réels.
 
+<div align="center">
+
+<img src="docs/images/readme/banniere.svg" alt="Animation : un joueur marche, ses pas montent et son compagnon grandit, puis il approche son téléphone d'une borne qui lui débloque un chapeau" width="100%">
+
+<sub>On marche, le compagnon grandit, et la borne débloque un objet qu'on n'obtient qu'en y allant.</sub>
+
 | Accueil | Carte | Quêtes | Compagnon |
 | :---: | :---: | :---: | :---: |
 | <img src="docs/images/app-accueil.png" alt="Écran Accueil" width="190"> | <img src="docs/images/app-carte.png" alt="Écran Carte" width="190"> | <img src="docs/images/app-quetes.png" alt="Écran Quêtes" width="190"> | <img src="docs/images/app-compagnon.png" alt="Écran Compagnon" width="190"> |
+
+</div>
 
 ## Fonctionnement
 
@@ -297,13 +321,13 @@ Les prérequis sont dans [deploy/README.md](deploy/README.md).
 
 ## Équipe
 
-Projet de l'équipe Scubatana, réalisé en BUT3 Informatique à l'IUT Nice Côte d'Azur (2026-2027).
+<div align="center">
 
-| Membre | Rôle |
-| --- | --- |
-| Thomas Bandieras | Application mobile |
-| Evan Dalmasso | CI/CD et infrastructure, application mobile |
-| Hamza Karrouchi | Back-end et données |
-| Shaleena Lesueur | Borne IoT |
+<a href="https://github.com/Tiretinium"><img src="docs/images/readme/equipe-Tiretinium.svg" alt="Thomas Bandieras, application mobile" width="24%"></a>
+<a href="https://github.com/Picsou06"><img src="docs/images/readme/equipe-Picsou06.svg" alt="Evan Dalmasso, CI/CD et infrastructure, application mobile" width="24%"></a>
+<a href="https://github.com/CodeByHaamza"><img src="docs/images/readme/equipe-CodeByHaamza.svg" alt="Hamza Karrouchi, back-end et données" width="24%"></a>
+<a href="https://github.com/shalee-pnt"><img src="docs/images/readme/equipe-shalee-pnt.svg" alt="Shaleena Lesueur, borne IoT" width="24%"></a>
 
-Le projet est aussi présenté sur [Hackster](https://www.hackster.io/559059/scubanion-5c659f), et son pipeline tourne sur le [GitLab de l'IUT](https://iut-git.unice.fr/de402549/scubanion).
+<sub>Équipe <b>Scubatana</b> · <a href="https://www.hackster.io/559059/scubanion-5c659f">Scubanion sur Hackster</a> · <a href="https://iut-git.unice.fr/de402549/scubanion">GitLab de l'IUT</a></sub>
+
+</div>
