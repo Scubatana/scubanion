@@ -151,7 +151,7 @@ abouti est repris ci-dessus : `D3` dans **A1** (`D2` a été tranchée le 13/10)
 | --------------- | ------------------------------------------ | ------------------------------------------------------------- |
 | Rendu           | **mardi 05/01/2027, 17 h**           | Code et rapport, déposés sur Moodle                         |
 | Support         | **lundi 18/01/2027, 23 h 55**        | Diapositives de la soutenance, déposées sur Moodle          |
-| Soutenance      | **mardi 19/01/2027** (groupe des alternants, à confirmer) | Présentation de 10 min et 10 min de questions, avec démo |
+| Soutenance      | **mardi 19/01/2027** (groupe des alternants, à confirmer) | Créneau d'une heure : 20 min de gestion de projet et d'économie durable, 20 min de technique dont 5 min de démo, 20 min de questions. Dossier papier des livrables de gestion à remettre |
 | Contrôle R5.07 | à confirmer                               | Écrit individuel de 60 min sur le cours, avec un peu de code |
 
 Ces dates viennent de la lettre de commande et de Moodle. Les § 2 et 9 gardent celles que l'équipe s'était fixées avant de les recevoir : gel et rendu interne le 12/12/2026, soutenance le 13/01/2027.
