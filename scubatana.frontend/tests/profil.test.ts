@@ -136,4 +136,43 @@ describe("page profil", () => {
 		expect(page.get(".choice.selected[aria-checked='true']").text()).toContain("Je préfère ne pas le dire");
 		expect(page.findAll(".choice.selected").at(-1)?.text()).toContain("Explorer mon quartier");
 	});
+
+	it("saves the edited profile and goes back to the account", async () => {
+		httpRequest.mockResolvedValue({ status: 200, data: saved });
+		await useSession().open("jeton-1", true, 7);
+		usePlayer().player.value = saved.player as never;
+		const page = await mountSuspended(ProfilPage);
+		await vi.waitFor(() => expect((page.get("input[aria-label='Pseudo']").element as HTMLInputElement).value).toBe("Noe"));
+
+		await page.get("input[aria-label='Pseudo']").setValue(" Noemie ");
+		await typeBirthDate(page, "6", "4", "2003");
+		await page.findAll(".choice").at(-1)?.trigger("click");
+		await page.get("form").trigger("submit");
+		await flushPromises();
+
+		expect(httpRequest.mock.calls.at(-1)?.[3]).toMatchObject({ pseudo: "Noemie", birth_date: "2003-04-06" });
+		expect(navigateTo).toHaveBeenCalledWith("/compte", { replace: true });
+	});
+
+	it("goes back to the previous question and keeps the answer", async () => {
+		const page = await mountSuspended(ProfilPage);
+		await page.get("input[aria-label='Pseudo']").setValue("Noe");
+		await page.get("form").trigger("submit");
+
+		await page.get("[aria-label='Étape précédente']").trigger("click");
+
+		expect((page.get("input[aria-label='Pseudo']").element as HTMLInputElement).value).toBe("Noe");
+	});
+
+	it("shows a general message when the server fails", async () => {
+		httpRequest.mockResolvedValue({ status: 503, data: {} });
+		const page = await mountSuspended(ProfilPage);
+		await reachAmbition(page);
+		await page.findAll(".choice")[0].trigger("click");
+		await page.get("form").trigger("submit");
+		await flushPromises();
+
+		expect(page.get(".form-error").text()).not.toBe("");
+		expect(page.find("[aria-label='Ambition']").exists()).toBe(true);
+	});
 });

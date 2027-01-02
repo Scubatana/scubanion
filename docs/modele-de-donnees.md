@@ -40,6 +40,8 @@ erDiagram
     users ||--o{ activities : "marche"
     users ||--o{ friendships : "ajoute"
     users ||--o{ cheers : "envoie un coup de patte"
+    friendships ||--o{ messages : "contient"
+    users ||--o{ messages : "écrit"
     users ||--o{ passages : "passe à"
     users ||--o{ encounters : "rencontre"
     users ||--o{ blocks : "bloque un joueur"
@@ -83,17 +85,19 @@ Les types, les textes, les conditions, les lieux et les bornes sont des **donné
 | `quest_bans` | Les blocages sur les tâches de localisation | `reason`, `evidence` (JSON), `starts_at`, `ends_at`. |
 | `friendships` | Les demandes et liens d'amitié (APP-07) | `user_id` (demandeur) et `friend_id` (invité), `status` (`pending` ou `accepted`), `accepted_at`. Unique sur `(user_id, friend_id)` et consulté dans les deux sens par `Friendship::between()`. |
 | `cheers` | Les coups de patte entre amis (§ 3.2 des fonctionnalités sociales) | `user_id` (celui qui l'envoie), `friend_id` (l'ami qui le reçoit), `day` (le jour, heure de Paris). Unique sur `(user_id, friend_id, day)` : un par jour et par ami, même avec deux requêtes simultanées. Index sur `(friend_id, day)` pour retrouver ceux reçus dans la journée. |
+| `messages` | Les messages entre amis (APP-11) | `friendship_id` (l'amitié, donc la conversation), `sender_id` (l'expéditeur ; le destinataire est l'autre ami), `body` (texte brut, 500 caractères), `read_at` (vide tant que le destinataire ne l'a pas lu). Le modèle `Message` refuse un expéditeur qui n'est pas l'un des deux amis. Index sur `(friendship_id, created_at)` pour lire la conversation dans l'ordre. Les coups de patte affichés dans la conversation restent dans `cheers`. Règles dans [api/messages.md](api/messages.md). |
 | `passages` | Les passages validés en borne (BOR-02, BCK-04) | `terminal_id`, `user_id`, `token_hash` (empreinte SHA-256 unique du jeton NFC pour empêcher tout rejeu), `scanned_at`, `reward_xp` (l'XP gagnée, bonus des événements compris ; 0 si le joueur est déjà passé sur cette borne le même jour), `accessory_id` (l'accessoire débloqué par ce passage, sinon `null`). |
 | `event_passage` | Ce que chaque événement a donné à un passage (BOR-05) | `passage_id`, `event_id`, `bonus_xp` (la part de `passages.reward_xp` venue de cet événement), `accessory_id` (l'accessoire de l'événement débloqué par ce passage, sinon `null`). Unique par passage et événement ; une ligne seulement si l'événement a donné quelque chose. Garde ce qui a été donné même si l'événement change ensuite. |
 | `encounters` | Deux joueurs qui se sont croisés (APP-08) | Voir ci-dessous. |
 | `blocks` | Un joueur qui en bloque un autre (APP-07) | `user_id` (celui qui bloque), `blocked_id` (le joueur bloqué). Unique par paire ; le modèle `Block` refuse qu'un joueur se bloque lui-même. `Block::between($a, $b)` trouve un blocage dans un sens ou dans l'autre. À ne pas confondre avec `quest_bans`, l'anti-triche. Règles dans [api/securite.md](api/securite.md). |
-| `reports` | Un joueur qui en signale un autre (APP-07) | `user_id` (celui qui signale), `reported_id` (le joueur signalé), `reported_pseudo` (son pseudo au moment du signalement), `reason` (`pseudo`, `behavior`, `other` : enum `ReportReason`), `comment` (facultatif, 500 caractères), `status` (`pending` puis `reviewed` : enum `ReportStatus`). Pas d'unicité : un joueur peut être signalé plusieurs fois. Le modèle `Report` refuse qu'un joueur se signale lui-même ; `Report::pending()` liste ceux à examiner. |
+| `reports` | Un joueur qui en signale un autre (APP-07) | `user_id` (celui qui signale), `reported_id` (le joueur signalé), `reported_pseudo` (son pseudo au moment du signalement), `reason` (`pseudo`, `behavior`, `other` : enum `ReportReason`), `comment` (facultatif, 500 caractères), `message_body` (copie du message signalé, sinon `null`), `status` (`pending` puis `reviewed` : enum `ReportStatus`). Pas d'unicité : un joueur peut être signalé plusieurs fois. Le modèle `Report` refuse qu'un joueur se signale lui-même ; `Report::pending()` liste ceux à examiner. |
 
 ## Règles garanties par la base et les modèles
 
 - **Rien d'utilisé ne disparaît.** Une quête, une tâche, une récompense, un lieu, un type, un accessoire ou un événement déjà utilisés ne peuvent pas être supprimés : clés étrangères en `restrict`. Une quête sans joueur se supprime seulement après ses récompenses et ses tâches, pour qu'un clic n'efface pas 40 tâches d'un coup. Un accessoire qu'on ne veut plus proposer, ou un événement qu'on veut arrêter, passe en `active = false`.
 - **Une quête commencée ne change plus de structure.** Dès qu'un joueur l'a reçue, seuls son nom, sa description, son icône et son statut (pour l'archiver) peuvent changer, et pour ses tâches seule la description. Ajouter, retirer ou modifier une tâche ou une récompense lève une erreur (`Quest`, `QuestTask` et `QuestReward`).
-- **Supprimer un compte efface tout ce qui le concerne** : ses quêtes, leur avancement, ses récompenses, ses accessoires, sa position, ses blocages anti-triche, ses amitiés, ses coups de patte envoyés et reçus, ses passages et ce que les événements leur ont donné, ses rencontres, ainsi que les blocages entre joueurs dans les deux sens (en cascade). **Seule exception : les signalements** (`reports`). Pour la modération, ils restent : `user_id` et `reported_id` passent à `null` (`nullOnDelete`), et `reported_pseudo` garde le nom du joueur signalé.
+- **Supprimer un compte efface tout ce qui le concerne** : ses quêtes, leur avancement, ses récompenses, ses accessoires, sa position, ses blocages anti-triche, ses amitiés, ses coups de patte envoyés et reçus, ses conversations, ses passages et ce que les événements leur ont donné, ses rencontres, ainsi que les blocages entre joueurs dans les deux sens (en cascade). **Seule exception : les signalements** (`reports`). Pour la modération, ils restent : `user_id` et `reported_id` passent à `null` (`nullOnDelete`), et `reported_pseudo` garde le nom du joueur signalé.
+- **Une conversation ne survit pas à l'amitié.** Les messages sont rattachés à `friendships` en cascade : retirer un ami, le bloquer ou supprimer un compte les efface pour les deux joueurs. Seul le texte d'un message signalé reste, copié dans `reports.message_body`.
 - **Un blocage anti-triche (`quest_bans`) ne gêne que la localisation.** `User::isBannedFromLocationTasks()` dit si un blocage est en cours.
 
 ## Rencontres
@@ -102,6 +106,8 @@ Les types, les textes, les conditions, les lieux et les bornes sont des **donné
 
 Pour respecter la minimisation du RGPD, aucune coordonnée brute n'est gardée : `zone` contient un geohash de précision 6 (`Geo::geohash()`), soit une case d'environ 1,2 km sur 0,6 km : le milieu des deux positions pour un QR, le lieu de la borne pour un passage. Cette zone est effacée au bout de 30 jours par la commande quotidienne `rencontres:oublier-zones` ; la ligne reste, car les tâches `meet` comptent les rencontres. `validated_at` est renseigné une fois la rencontre recoupée côté serveur.
 
+`user_reward_xp` et `other_reward_xp` gardent l'XP donnée au joueur de `user_id` et à celui de `other_user_id` : 0 pour les rencontres d'avant le bonus, ou pour un joueur qui avait déjà atteint sa limite du jour.
+
 ## Pour plus tard
 
-Photos, import automatique des arrêts de bus et des zones (GTFS, OpenStreetMap), interface admin pour créer les quêtes, rôle admin en base, table des sponsors, consentements. Restent aussi à modéliser : partenaires, équipes et messages.
+Photos, import automatique des arrêts de bus et des zones (GTFS, OpenStreetMap), interface admin pour créer les quêtes, rôle admin en base, table des sponsors, consentements. Restent aussi à modéliser : partenaires et équipes.

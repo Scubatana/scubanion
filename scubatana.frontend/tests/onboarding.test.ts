@@ -8,6 +8,20 @@ describe("onboarding rules", () => {
 		expect(isEmail(" lea@scubanion.fr ")).toBe(true);
 		expect(isEmail("lea@scubanion")).toBe(false);
 		expect(isEmail("lea")).toBe(false);
+		expect(isEmail("lea@mail.scubanion.fr")).toBe(true);
+	});
+
+	it("refuses an email address whose domain has an empty part", () => {
+		expect(isEmail("lea@scubanion..fr")).toBe(false);
+		expect(isEmail("lea@.scubanion.fr")).toBe(false);
+		expect(isEmail("lea@scubanion.fr.")).toBe(false);
+	});
+
+	it("checks a very long address without slowing down", () => {
+		const started = performance.now();
+
+		expect(isEmail(`lea@${".".repeat(50000)}@`)).toBe(false);
+		expect(performance.now() - started).toBeLessThan(200);
 	});
 
 	it("keeps only the six digits of a pasted code", () => {

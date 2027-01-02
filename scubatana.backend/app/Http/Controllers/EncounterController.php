@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\MeetPlayerRequest;
+use App\Http\Resources\CompanionResource;
 use App\Services\EncounterService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -28,6 +29,11 @@ class EncounterController extends Controller
 
 		$encounter = $encounters->meetByQr($request->user(), $request->validated('token'), $request->position());
 
-		return response()->json($encounter, $encounter['new'] ? 201 : 200);
+		$companion = $request->user()->companion()->first();
+
+		return response()->json([
+			...$encounter,
+			'companion' => $companion === null ? null : new CompanionResource($companion),
+		], $encounter['new'] ? 201 : 200);
 	}
 }

@@ -27,25 +27,29 @@ class FriendshipService
 			$this->refuse("C'est ton propre code : partage-le à tes amis.");
 		}
 
-		if (Block::between($player, $other)->exists()) {
-			$this->refuse("Aucun joueur n'a ce code.");
-		}
+		return DB::transaction(function () use ($player, $other): Friendship {
+			$this->lockPair($player, $other);
 
-		$existing = Friendship::between($player, $other)->first();
+			if (Block::between($player, $other)->exists()) {
+				$this->refuse("Aucun joueur n'a ce code.");
+			}
 
-		if ($existing?->status === FriendshipStatus::Accepted) {
-			$this->refuse('Vous êtes déjà amis.');
-		}
+			$existing = Friendship::between($player, $other)->first();
 
-		if ($existing !== null && $existing->friend_id === $player->id) {
-			return $this->accept($existing);
-		}
+			if ($existing?->status === FriendshipStatus::Accepted) {
+				$this->refuse('Vous êtes déjà amis.');
+			}
 
-		if ($existing !== null) {
-			$this->refuse('Invitation déjà envoyée.');
-		}
+			if ($existing !== null && $existing->friend_id === $player->id) {
+				return $this->accept($existing);
+			}
 
-		return Friendship::create(['user_id' => $player->id, 'friend_id' => $other->id, 'status' => FriendshipStatus::Pending]);
+			if ($existing !== null) {
+				$this->refuse('Invitation déjà envoyée.');
+			}
+
+			return Friendship::create(['user_id' => $player->id, 'friend_id' => $other->id, 'status' => FriendshipStatus::Pending]);
+		});
 	}
 
 	public function addByQr(User $player, ?User $other): Friendship
@@ -61,7 +65,7 @@ class FriendshipService
 		}
 
 		return DB::transaction(function () use ($player, $other, $invalid): Friendship {
-			User::whereKey([$player->id, $other->id])->orderBy('id')->lockForUpdate()->get();
+			$this->lockPair($player, $other);
 
 			if (Block::between($player, $other)->exists()) {
 				$this->refuse($invalid, 'token');
@@ -126,7 +130,8 @@ class FriendshipService
 		return Friendship::involving($player)->accepted()->count();
 	}
 
-	private function friendCard(User $friend): array
+	// Ce qu'on montre toujours d'un ami, quels que soient ses réglages de partage.
+	public function identity(User $friend): array
 	{
 		$companion = $friend->companion;
 
@@ -140,6 +145,13 @@ class FriendshipService
 				'accessories' => $companion->accessories ?? [],
 				'level' => $companion->level,
 			],
+		];
+	}
+
+	private function friendCard(User $friend): array
+	{
+		return [
+			...$this->identity($friend),
 			'today' => $friend->share_steps ? $this->steps->today($friend) : null,
 			'streak' => $friend->share_streak ? $this->steps->streak($friend) : null,
 		];
@@ -152,6 +164,12 @@ class FriendshipService
 			'sent_at' => $friendship->created_at->toIso8601String(),
 			'player' => ['id' => $other->id, 'pseudo' => $other->pseudo],
 		];
+	}
+
+	// Toujours dans le même ordre, pour que deux joueurs qui s'invitent en même temps passent l'un après l'autre.
+	private function lockPair(User $player, User $other): void
+	{
+		User::whereKey([$player->id, $other->id])->orderBy('id')->lockForUpdate()->get();
 	}
 
 	private function refuse(string $message, string $field = 'code'): never

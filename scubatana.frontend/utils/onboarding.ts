@@ -29,7 +29,7 @@ export function datePartsOf(isoDate: string | null): DateParts {
 }
 
 export function isEmail(value: string): boolean {
-	return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
+	return /^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/.test(value.trim());
 }
 
 export function codeDigits(value: string): string {

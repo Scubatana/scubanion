@@ -8,7 +8,7 @@ Ce document décrit la chaîne d'intégration et de déploiement continu du proj
   - `develop` : branche d'intégration et branche par défaut. Chaque tâche part de `develop` sur une branche courte (`feature/...`, `fix/...`, `docs/...`, `ci/...`, `build/...`) et y revient par PR : relecture d'un autre membre, CI verte, commit de merge (pas de squash ni de rebase).
   - `master` : la version livrée. Elle ne reçoit que des PR `develop` → `master`, une par version. La fusion crée le tag `vX.Y.Z` et la release GitHub (`.github/workflows/release.yml`), avec un numéro calculé depuis les Conventional Commits.
   - `garde-des-pull-requests.yml` redirige vers `develop` toute PR qui vise `master` depuis une autre branche que `develop`, et signale en commentaire une PR en retard sur sa branche cible : l'auteur fusionne lui-même, pour que le commit de merge lui soit attribué (Git est noté sur GitLab IUT).
-- **Miroir évalué** : GitLab IUT, synchronisé automatiquement depuis GitHub (`.github/workflows/miroir-gitlab.yml`) : branches copiées à l'identique, tags ajoutés sans jamais être supprimés. Son runner (`picsou06`) exécute le pipeline officiel.
+- **Miroir évalué** : GitLab IUT, synchronisé automatiquement depuis GitHub (`.github/workflows/miroir-gitlab.yml`) : branches copiées à l'identique, tags ajoutés sans jamais être supprimés. Ses runners exécutent le pipeline officiel (voir [Runners et variables](#runners-et-variables-gitlab)).
 - **Commits** : format Conventional Commits en français (`feat:`, `fix:`, `docs:`, `ci:`, `test:`, `build:`).
 
 ## 2. Chaîne CI/CD de bout en bout
@@ -20,7 +20,7 @@ flowchart LR
   REL -->|"miroir"| GL["GitLab IUT<br/>.gitlab-ci.yml"]
   GL --> T["1. test<br/>PHPUnit + pcov, Vitest + LCOV<br/>firmware (pio test) + JUnit"]
   T --> Q["2. quality<br/>SonarQube"]
-  Q --> B["3. build<br/>dépendances, site Nuxt, APK signé<br/>firmware ESP32"]
+  Q --> B["3. build<br/>dépendances, site Nuxt, firmware ESP32<br/>APK signé (tag seulement)"]
   B --> V["4. verify<br/>API démarrée : /up et 401 sur /api/me<br/>site statique servi"]
   V --> R["5. release<br/>release GitLab (site + APK)<br/>images DockerHub vX.Y.Z"]
   R --> D["6. deploy<br/>SSH vers le VPS"]
@@ -30,8 +30,8 @@ flowchart LR
 | Événement | GitHub Actions | GitLab CI (runner IUT) |
 | --------- | -------------- | ---------------------- |
 | PR vers `develop` ou `master` | Tests API, Tests API MariaDB, Tests borne, Tests app ; garde des PR | — |
-| Fusion dans `master` | Tag `vX.Y.Z` et release GitHub ; miroir | test → quality → build → verify |
-| Tag `vX.Y.Z` (reçu par le miroir) | — | test → quality → build → verify → release → deploy |
+| Fusion dans `master` | Tag `vX.Y.Z` et release GitHub ; miroir | test → quality → build (sans l'APK) → verify |
+| Tag `vX.Y.Z` (reçu par le miroir) | — | test → quality → build (avec l'APK) → verify → release → deploy |
 
 Le stage `quality` ne tourne que si `SONAR_TOKEN` et `SONAR_HOST_URL` sont définis dans les variables masquées du projet GitLab ; `release:images` demande `DOCKERHUB_TOKEN` et `deploy` demande `DEPLOY_SSH_KEY`.
 
@@ -40,6 +40,21 @@ Le stage `quality` ne tourne que si `SONAR_TOKEN` et `SONAR_HOST_URL` sont défi
 - `build:borne` compile le firmware pour l'ESP32 (`pio run -e borne`). Sans `include/borne_config.h`, ignoré par git, il prend la configuration d'exemple. Le binaire n'a donc ni secret ni Wi-Fi : il prouve que le firmware compile, mais il ne se flashe pas sur une borne et ne va pas dans la release. Chaque borne est flashée depuis un poste avec sa propre configuration ([borne-materiel.md](borne-materiel.md)).
 - Les paquets de PlatformIO (compilateur de l'ESP32, core Arduino, bibliothèques) sont mis en cache par job, et ne sont téléchargés à nouveau que si `platformio.ini` change.
 
+**APK Android** : `build:android` ne tourne que sur un tag. `master` et le tag d'une release portent le même code, et un build prend une vingtaine de minutes sur le runner `macmini` : le lancer sur `master` ne ferait que le répéter. En contrepartie, une erreur de build Android n'apparaît qu'au pipeline du tag, où elle bloque la release GitLab et le déploiement. L'`after_script` du job supprime la clé de signature décodée, même quand le build échoue.
+
+### Runners et variables GitLab
+
+Les jobs portent l'étiquette `dind` (runner de l'IUT), sauf `build:android` et `release:images`, qui portent `macmini`. Ce runner propre au projet est une machine virtuelle allumée à la demande : s'il est éteint, ces deux jobs attendent. Sur le runner de l'IUT, Gradle s'arrête en cours de build (probablement faute de mémoire) et Docker manque pour construire les images. Le runner `macmini` doit autoriser le service `docker:28-dind` en mode privilégié.
+
+Les variables se définissent dans *Settings > CI/CD > Variables*. Une variable protégée n'est transmise qu'aux branches et tags protégés : protéger aussi les tags `v*`.
+
+| Job | Variables | Sans elles |
+| --- | --------- | ---------- |
+| `sonarqube` | `SONAR_TOKEN`, `SONAR_HOST_URL` | le job n'existe pas |
+| `build:android` | `ANDROID_KEY_ALIAS`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_PASSWORD`, protégées et masquées ; `ANDROID_RELEASE_KEYSTORE_BASE64`, facultative ([clés de signature](../scubatana.frontend/android-keystore/README.md)) | le job échoue ; sans la dernière, l'APK est signé avec la clé dev |
+| `release:images` | `DOCKERHUB_USERNAME`, `DOCKERHUB_TOKEN` (jeton d'accès, masqué) ; `DOCKERHUB_NAMESPACE` pour publier dans une organisation | le job n'existe pas sans `DOCKERHUB_TOKEN` |
+| `deploy` | `DEPLOY_SSH_KEY`, `DEPLOY_KNOWN_HOSTS`, `DEPLOY_HOST`, protégées, de type « Variable » | le job n'existe pas sans `DEPLOY_SSH_KEY` |
+
 ## 3. Qualité logicielle et conteneurisation
 
 - **Images multi-stage et légères** :
@@ -47,7 +62,8 @@ Le stage `quality` ne tourne que si `SONAR_TOKEN` et `SONAR_HOST_URL` sont défi
   - `scubatana.nginx/Dockerfile` : `nginx:1.27-alpine` servant les fichiers statiques depuis le contexte backend, avec un second vhost sur le port interne `9091`, non publié, réservé au scrape de `/metrics`.
   - Seule `mariadb:11.4` conserve l'image officielle (absence de variante Alpine officielle).
 - **Aucun secret ni IP en dur** : communications entre services par noms DNS Docker (`mariadb`, `backend`, `mosquitto`, `nginx`, `prometheus`, `grafana`) ; séparation des réseaux (`donnees` en `internal: true`, `iot`, `web`) ; mot de passe Grafana obligatoire dans `.env`, sans valeur par défaut.
-- **Analyse statique et couverture** : `sonar-project.properties` analyse le PHP de l'API, le TypeScript/Vue de l'app et le C++ du firmware, avec `clover.xml` (PHPUnit, pilote pcov installé dans le job), `lcov.info` (Vitest, chemins écrits depuis la racine du dépôt) et `coverage.xml` (gcovr, job `test:borne`). Le C++ passe par le mode AutoConfig de SonarCloud, qui déduit seul les options de compilation : le mode avec `compile_commands.json` n'est pas pris en charge par l'image Docker du scanner. Seul `lib/` compte dans la couverture : `src/` pilote le matériel (écran, LED, Wi-Fi, I2C) et ne tourne que sur la carte, où il est vérifié.
+- **Analyse statique et couverture** : `sonar-project.properties` analyse le PHP de l'API, le TypeScript/Vue de l'app et le C++ du firmware, avec `clover.xml` (PHPUnit, pilote pcov installé dans le job), `lcov.info` (Vitest, chemins écrits depuis la racine du dépôt ; `pages/` et `components/` sont mesurés comme `composables/` et `utils/`) et `coverage.xml` (gcovr, job `test:borne`). Le C++ passe par le mode AutoConfig de SonarQube Cloud, qui déduit seul les options de compilation : le mode avec `compile_commands.json` n'est pas pris en charge par l'image Docker du scanner. Seul `lib/` compte dans la couverture : `src/` pilote le matériel (écran, LED, Wi-Fi, I2C) et ne tourne que sur la carte, où il est vérifié.
+- **Quality gate** : elle porte sur le nouveau code, que SonarCloud compte depuis la version précédente. Le job `sonarqube` lui transmet donc une version (`sonar.projectVersion`) : le tag sur un pipeline de tag, sinon le commit court. Comme `master` ne reçoit qu'une fusion par release, chaque release y ouvre une nouvelle période, et relancer le job sur le même commit ne la change pas. Une branche principale analysée une seule fois n'a pas encore de gate. Le job reste en `allow_failure` : une gate rouge l'affiche en avertissement sans bloquer le build ni le déploiement. Retirer cette ligne une fois la gate verte en ferait une vraie barrière.
 
 ## 4. Déploiement, supervision et passage à l'échelle
 

@@ -35,7 +35,9 @@ class PassageController extends Controller
 		$display = $passages->display($passage);
 		$terminal = $passage->terminal;
 
-		dispatch(fn () => app(TerminalDisplay::class)->show($terminal, $display))->afterResponse();
+		if ($passage->wasRecentlyCreated) {
+			dispatch(fn () => app(TerminalDisplay::class)->show($terminal, $display))->afterResponse();
+		}
 
 		$companion = $request->user()->companion()->first();
 

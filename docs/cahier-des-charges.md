@@ -2,7 +2,7 @@
 
 - **Projet** : Scubanion · **Équipe** : Scubatana · Projet BUT3-IoT (IUT)
 - **Membres** : BANDIERAS Thomas · DALMASSO Evan · KARROUCHI Hamza · LESUEUR Shaleena
-- **Version** : 0.15 du 15/12/2026
+- **Version** : 0.19 du 01/01/2027
 - **Sources** : cours R5.07, programme de R5.04, consignes de R5.01, notes de l'équipe, README et maquettes du dépôt
 
 Ce document résume le projet et les règles à respecter. C'est notre référence commune et notre liste de suivi : on coche au fil de l'avancement, et chaque décision met le document à jour (par PR, comme le code). Les éléments marqués *proposition* sont à valider en équipe.
@@ -23,7 +23,7 @@ Comment ça marche :
 
 1. Le **podomètre du téléphone** compte les pas du joueur, sans matériel supplémentaire : ils font gagner de l'XP à son compagnon.
 2. Des **quêtes géolocalisées** l'envoient vers des lieux réels : parcs, points d'intérêt.
-3. Quand deux joueurs **se rencontrent physiquement** (l'un scanne le QR code de l'autre, ou ils passent à la même borne peu de temps l'un après l'autre), la rencontre est validée et fait avancer leurs quêtes de rencontre.
+3. Quand deux joueurs **se rencontrent physiquement** (l'un scanne le QR code de l'autre, ou ils passent à la même borne peu de temps l'un après l'autre), la rencontre est validée, rapporte un bonus d'XP à chacun et fait avancer leurs quêtes de rencontre.
 4. Des **bornes IoT** (lecteur NFC + écran), installées dans des lieux publics ou chez des partenaires, débloquent skins, récompenses, événements, jeux et énigmes. Exemple de collab : une borne dans un musée niçois qui débloque un accessoire exclusif au lieu.
 
 ## 2. Charte de projet
@@ -119,7 +119,7 @@ d'avancement du 13/10 : le logiciel avance vite, **la borne n'est pas commencée
 | --- | --------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ | ---------------- | --------------- | ------ |
 | A1  | Trancher `D3` (microcontrôleur), dont dépend le moyen matériel de `D2` (tranchée le 13/10), et **commander le matériel le jour même**                | Décision écrite au § 8, bon de commande, délai de livraison connu       | LESUEUR Shaleena | **17/10**       | O1     |
 | A2  | Fusionner les 8 demandes de fusion ouvertes après revue croisée, et cocher les exigences correspondantes                                             | `master` à 14 exigences *Must* sur 18, tag `v0.2.0`                     | KARROUCHI Hamza  | 24/10           | O1     |
-| A3  | Pipeline GitLab complet : tests avec mocks, SonarQube, build, publication DockerHub, déploiement automatique                                         | Un pipeline vert de bout en bout sur une fusion dans`master`            | BANDIERAS Thomas | **08/11**     | O2     |
+| A3  | Pipeline GitLab complet : tests avec mocks, SonarQube, build, publication DockerHub, déploiement automatique                                         | Un pipeline vert de bout en bout sur une fusion dans`master`            | DALMASSO Evan    | **08/11**     | O2     |
 | A4  | Prototype de borne sur table : lecture NFC, publication MQTT, passage enregistré par le serveur (`BOR-02`, `BOR-03`)                                | Un passage de bout en bout filmé, visible dans la base                   | LESUEUR Shaleena | 14/11           | O1     |
 | A5  | Consentements RGPD et suppression du compte dans l'application (`APP-06`)                                                                            | Parcours de consentement et suppression effective, testés                | DALMASSO Evan    | 14/11           | O1     |
 | A6  | Démarcher les partenaires et recruter les testeurs : 10 rendez-vous visés pour 2 lettres d'intention, et 20 testeurs sur le campus                   | 2 lettres signées, 20 comptes actifs depuis 7 jours au moins             | DALMASSO Evan    | **29/11**     | O3     |
@@ -149,9 +149,12 @@ abouti est repris ci-dessus : `D3` dans **A1** (`D2` a été tranchée le 13/10)
 
 | Échéance      | Date                                       | Contenu                                                       |
 | --------------- | ------------------------------------------ | ------------------------------------------------------------- |
-| Rendu           | **samedi 12/12/2026**                | Dépôt GitLab IUT + documentation                            |
-| Soutenance      | **mercredi 13/01/2027**, après-midi | Présentation et démo                                        |
+| Rendu           | **mardi 05/01/2027, 17 h**           | Code et rapport, déposés sur Moodle                         |
+| Support         | **lundi 18/01/2027, 23 h 55**        | Diapositives de la soutenance, déposées sur Moodle          |
+| Soutenance      | **mardi 19/01/2027** (groupe des alternants, à confirmer) | Créneau d'une heure : 20 min de gestion de projet et d'économie durable, 20 min de technique dont 5 min de démo, 20 min de questions. Dossier papier des livrables de gestion à remettre |
 | Contrôle R5.07 | à confirmer                               | Écrit individuel de 60 min sur le cours, avec un peu de code |
+
+Ces dates viennent de la lettre de commande et de Moodle. Les § 2 et 9 gardent celles que l'équipe s'était fixées avant de les recevoir : gel et rendu interne le 12/12/2026, soutenance le 13/01/2027.
 
 Jalons intermédiaires : § 9.
 
@@ -208,10 +211,10 @@ flowchart LR
 - [x] **APP-05** · Must : Quêtes : quiz, photos de sortie, nouveaux lieux, rencontres, défi de la semaine. Une action par type de tâche (`answer`, `photo`, `checkin`, `meet`) et des quêtes hebdomadaires (`weekly`) ; photos de sortie (#104) et rencontres (#105).
 - [x] **APP-06** · Must : Consentements explicites (localisation, activité) et suppression du compte (RGPD, § 6.5). Le Bluetooth n'est plus utilisé.
 - [x] **APP-07** · Should : Amis : liste, invitation par code, activité des amis.
-- [ ] **APP-08** · Should : Rencontres : deux joueurs qui se croisent gagnent un bonus. Rencontre validée par QR code ou par passage à la même borne (#105), sans BLE ; elle fait avancer les quêtes de rencontre. Reste à décider si cela suffit comme « bonus ».
+- [x] **APP-08** · Should : Rencontres : deux joueurs qui se croisent gagnent un bonus. Rencontre validée par QR code ou par passage à la même borne (#105), sans BLE ; elle rapporte 50 XP à chacun, une fois par jour et par paire (5 rencontres récompensées par joueur et par jour), et fait avancer les quêtes de rencontre.
 - [x] **APP-09** · Should : Carte : lieux, bornes et quêtes à proximité, recherche.
 - [ ] **APP-10** · Could : Équipes : marcher ensemble fait grandir les deux compagnons plus vite.
-- [ ] **APP-11** · Could : Chat entre amis et en équipe.
+- [ ] **APP-11** · Could : Chat entre amis et en équipe. Entre amis : fait (messages en texte libre, [api/messages.md](api/messages.md)). En équipe : attend APP-10.
 - [ ] **APP-12** · Could : Notifications (« passe au parc avant 20 h pour une quête bonus »).
 
 ### 5.2 Pas (podomètre du téléphone)
@@ -275,9 +278,15 @@ Modèle de données (v0, à affiner). Les tables déjà créées sont décrites 
 
 - [ ] Le projet est commun à **R5.01** (management d'une équipe de projet), **R5.13** (économie durable et numérique), **R5.04** (programmation avancée) et **R5.07** (automatisation de la chaîne de production).
 - [ ] Les technologies sont libres, mais **chaque choix est motivé** et l'architecture est adaptée (exemple du cours : base de données ou fichier JSON). L'équipe se débrouille seule sur les technos qu'elle a choisies.
-- [ ] Rendu : dépôt GitLab IUT + documentation, le 12/12. Soutenance le 13/01 après-midi.
+- [ ] Rendu et soutenance : dates au § 3.
 
-La lettre de commande et les consignes détaillées de R5.01, R5.13 et R5.04 n'ont pas été communiquées : **à compléter dès réception**.
+La lettre de commande, reçue depuis, ajoute ces points :
+
+- [ ] User story de la solution.
+- [ ] Plan de communication interne.
+- [ ] Pitch elevator de trois minutes (le flyer `scubatana.demo/flyer.html` en est la base).
+- [ ] Couche de service **oneM2M**, citée dans les contraintes de programmation avancée. L'équipe l'a écartée en v1 (D5, [r504-justifications.md](r504-justifications.md)) : à faire valider par l'enseignante.
+- [x] Objectifs de développement durable visés : § 6.4.
 
 ### 6.2 R5.07 - Automatisation de la chaîne de production
 
@@ -327,8 +336,8 @@ Programme : systèmes IoT et cyber-physiques (CPS) · supports de communication 
 | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
 | Systèmes cyber-physiques                       | La borne : un geste physique (approcher son téléphone de la borne, en NFC) déclenche un effet dans le jeu. Le podomètre du téléphone mesure l'activité réelle.              |
 | Supports de communication                       | NFC (joueur ↔ borne), Wi-Fi (borne ↔ serveur), HTTPS (app ↔ API) |
-| Standards et protocoles                         | MQTT (borne ↔ serveur) ; Kafka et oneM2M à évaluer (D5)                                                                     |
-| Frameworks de développement et de déploiement | À compléter avec le cours (côté borne : framework Arduino ou ESP-IDF)                                                      |
+| Standards et protocoles                         | MQTT (borne ↔ serveur), tag NFC Forum Type 5 avec un enregistrement NDEF URI (borne → téléphone) ; Kafka et oneM2M écartés en v1 (D5) |
+| Frameworks de développement et de déploiement | Framework Arduino sur l'ESP32, compilé avec PlatformIO, logique testée sur le PC (`pio test -e native`). Choix expliqués dans [r504-justifications.md § 3](r504-justifications.md#3-le-firmware-de-la-borne) |
 
 - [x] Chaque protocole ou standard utilisé est justifié dans la documentation ([r504-justifications.md](r504-justifications.md)).
 - [x] Si un outil vu en cours n'est pas retenu, la raison est écrite ([r504-justifications.md § 2 — Décision D5](r504-justifications.md#2-d%C3%A9cision-d5--pourquoi-apache-kafka-et-onem2m-ne-sont-pas-retenus-en-v1)).
@@ -354,7 +363,15 @@ Livrables produits à ce jour :
 
 Le Business Model Canvas laisse cinq hypothèses ouvertes (grille tarifaire B2B, taille du marché, coût unitaire de la borne, pertinence de l'indice de besoin de contact sans mesure cardiaque, validité des personas). Elles sont listées en fin de `bmc-reponses-relecture.md` et l'objectif **O3** du § 2.1 est ce qui doit les lever.
 
-Pistes, à confirmer quand les consignes arriveront :
+Objectifs de développement durable (ODD) visés :
+
+| ODD | Ce que fait Scubanion |
+| --- | --- |
+| 3, bonne santé et bien-être | Remettre en mouvement une population sédentaire, et mesurer l'effet plutôt que de l'affirmer |
+| 11, villes et communautés durables | Déplacements à pied, patrimoine de proximité fréquenté, lien social à l'échelle du quartier |
+| 12, consommation et production responsables | Aucun objet vendu à l'utilisateur ; une borne partagée par lieu, réparable et avec des pièces de rechange |
+
+Pistes, à confirmer avec les enseignants :
 
 - Modèle économique : abonnement par borne chez les partenaires, quêtes sponsorisées facturées au passage, parcours vendus aux collectivités, programme bien-être pour les employeurs et mutuelles. Le chiffrage est celui de la soutenance de management et d'économie, repris dans la charte de projet : 25 €/mois pour un commerce, 49 €/mois et 150 € d'installation pour un musée ou une salle de sport, 45 000 € d'amorçage, rentabilité en 2029.
 - Numérique responsable : échanges et consommation d'énergie sobres (téléphone, bornes), matériel réutilisable. Aucune publicité dans l'app, par cohérence avec cet axe.
@@ -396,8 +413,8 @@ flowchart LR
 | ------------------------ | --------------------- | ----------------------------------------------------------------------- |
 | PR vers `develop` ou `master` | Tests rapides, garde des PR | —                                                                       |
 | Fusion dans `develop`      | Miroir                | —                                                                       |
-| Fusion dans `master` (release) | Tag `vX.Y.Z` et release GitHub, miroir | Tests → SonarQube → build (APK + site) → vérifications |
-| Tag `vX.Y.Z`           | Miroir                | Idem + release : APK signé et images DockerHub `vX.Y.Z`, puis déploiement |
+| Fusion dans `master` (release) | Tag `vX.Y.Z` et release GitHub, miroir | Tests → SonarQube → build (site) → vérifications |
+| Tag `vX.Y.Z`           | Miroir                | Idem + build de l'APK signé, release, images DockerHub `vX.Y.Z`, puis déploiement |
 
 - **Seul GitLab CI déploie.** GitHub Actions se limite aux tests rapides, au tag de version et au miroir.
 - Les commandes de test et de build sont des scripts du projet (`composer test`, scripts npm, Dockerfiles), appelés par les deux CI : aucune logique n'est écrite deux fois.
@@ -413,19 +430,19 @@ flowchart LR
 
 L'app traite des données personnelles : position, activité physique, rencontres entre joueurs, date de naissance.
 
-- [x] Consentement explicite et retirable pour la localisation et l'activité : interrupteurs de la page Paramètres, désactivés par défaut et gardés par joueur (`utils/consents.ts`). Le Bluetooth n'est plus demandé : le plugin `bluetooth-le` et ses permissions ont été retirés de l'APK, et les rencontres se prouvent sans lui (`fonctionnalites-sociales.md` § 11).
+- [ ] Consentement explicite et retirable pour la localisation et l'activité : interrupteurs de la page Paramètres, gardés par joueur (`utils/consents.ts`). Ils sont activés par défaut depuis le 08/12 : l'accord explicite est la fenêtre d'autorisation d'Android, et un refus les coupe. Reste un cas non couvert : Android accorde l'autorisation à l'app, pas au joueur, donc un second compte sur le même téléphone est suivi sans qu'aucune question lui soit posée. Le Bluetooth n'est plus demandé : le plugin `bluetooth-le` et ses permissions ont été retirés de l'APK, et les rencontres se prouvent sans lui (`fonctionnalites-sociales.md` § 11).
 - [x] Minimisation : pas d'historique GPS brut conservé, rencontres enregistrées avec une zone approximative.
 - [x] Durée de conservation définie ; suppression du compte et des données sur demande.
 - [x] Âge minimum fixé : en France, un mineur consent seul à partir de 15 ans.
 
 ## 7. Organisation de l'équipe
 
-Rôles proposés par l'équipe, confirmés (D9) : un référent par lot, et chaque membre porte une étape du pipeline, ce qui garantit que tout le monde y contribue (exigence R5.07). Thomas et Evan se partagent l'app mobile et l'infra.
+Rôles proposés par l'équipe, confirmés (D9) : un référent par lot, et chaque membre porte une étape du pipeline, ce qui garantit que tout le monde y contribue (exigence R5.07). Thomas est développeur de l'application ; Evan porte l'application et la CI/CD.
 
 | Membre           | Référent du lot | Étape du pipeline |
 | ---------------- | ----------------- | ------------------ |
-| BANDIERAS Thomas | CI/CD et infra (principal) | Tests et SonarQube |
-| DALMASSO Evan    | App mobile (et appui infra) | Déploiement (compose, Ansible) |
+| BANDIERAS Thomas | App mobile (développeur application) | Tests de l'application |
+| DALMASSO Evan    | CI/CD et infra, app mobile | SonarQube et déploiement (compose, Ansible) |
 | KARROUCHI Hamza  | Back-end et données | Build et images DockerHub |
 | LESUEUR Shaleena | Borne IoT | Monitoring et passage à l'échelle |
 
@@ -503,6 +520,10 @@ En place : Nuxt 4 + Capacitor (Android, plugin BLE), Laravel 13, MariaDB 11.4, n
 | Version | Date       | Changements                                                                                                               |
 | ------- | ---------- | ------------------------------------------------------------------------------------------------------------------------- |
 | 0.1     | 24/09/2026 | Première version : résumé du projet, règles des matières, exigences, décisions, planning, risques, état du dépôt |
+| 0.19    | 01/01/2027 | § 3 : dates de la lettre de commande et de Moodle. § 6.1 : ce que demande la lettre de commande. § 6.4 : objectifs de développement durable. § 6.5 : consentements activés par défaut, comme dans l'app depuis le 08/12 ; case décochée, car un second compte sur le même téléphone n'est pas interrogé |
+| 0.18    | 01/01/2027 | § 7 : rôles mis à jour, Thomas développeur application, Evan référent CI/CD et infra ; responsable de l'action A3 et diapos alignés |
+| 0.17    | 31/12/2026 | APP-08 coché : une rencontre validée rapporte 50 XP à chacun des deux joueurs, une fois par jour et par paire, pour les 5 premières rencontres du jour de chaque joueur |
+| 0.16    | 25/12/2026 | § 6.3 : frameworks de la borne renseignés (Arduino et PlatformIO, partie 3 de [r504-justifications.md](r504-justifications.md)), standards complétés avec le tag NFC Type 5 et NDEF, D5 notée comme tranchée |
 | 0.15    | 15/12/2026 | Suivi synchronisé avec `develop` : APP-05 et BOR-09 cochés (17 *Must* sur 18 ; reste BOR-02, à valider sur la borne). Bluetooth retiré : case RGPD du consentement cochée, mentions du BLE harmonisées (§ 1, § 4, § 6.3, APP-06, APP-08). D7 actée (SonarCloud, #103). D8 rouverte : miroir GitHub → GitLab supprimé le 07/12 (#102), risque correspondant marqué survenu au § 10 |
 | 0.14    | 14/12/2026 | Modèle économique aligné sur la soutenance de management et d'économie : Nice comme marché pilote (cible, O3, exemple de collab, BOR-07), rétention visée à 10 % (K6), trajectoire de 25 à 70 lieux (K7), chiffrage au § 6.4. Version de l'en-tête remise à jour. Charte (v4.0), Business Model Canvas (v3), marketing mix (v1.2), expérience utilisateur (v2.2) et personas B2B alignés de même |
 | 0.13    | 17/11/2026 | Relevé des indicateurs du 17/11 (K1 à 83 %, une PR pour chacune des 3 *Must* restantes ; miroir GitLab pas encore synchronisé ; K4 hors cible pour Evan). Case RGPD du consentement retirable précisée : localisation et activité en place, Bluetooth à retirer de l'APK avant de la cocher. État de l'app et de la borne mis à jour au § 4 avec les PR en relecture |

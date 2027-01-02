@@ -40,8 +40,10 @@ class PassageService
 		$terminal = $read['terminal'];
 		$scannedAt = $read['scanned_at'];
 
-		if (Passage::where('token_hash', $tokenHash)->exists()) {
-			throw new ConflictHttpException(self::ALREADY_USED);
+		$existing = $this->existingPassage($player, $tokenHash);
+
+		if ($existing !== null) {
+			return $this->withProgress($player, $existing);
 		}
 
 		if ($position !== null) {
@@ -52,8 +54,10 @@ class PassageService
 			$passage = DB::transaction(function () use ($player, $terminal, $scannedAt, $tokenHash, $position): Passage {
 				User::whereKey($player->id)->lockForUpdate()->first();
 
-				if (Passage::where('token_hash', $tokenHash)->exists()) {
-					throw new ConflictHttpException(self::ALREADY_USED);
+				$existing = $this->existingPassage($player, $tokenHash);
+
+				if ($existing !== null) {
+					return $existing;
 				}
 
 				$this->ensurePresent($player, $terminal, $scannedAt, $position);
@@ -79,8 +83,26 @@ class PassageService
 			throw new ConflictHttpException(self::ALREADY_USED);
 		}
 
+		return $this->withProgress($player, $passage);
+	}
+
+	// Recalcul complet : aussi lancé au renvoi du jeton, au cas où le premier envoi se serait arrêté juste avant.
+	private function withProgress(User $player, Passage $passage): Passage
+	{
 		if ($passage->isRewarded()) {
 			$this->progress->refresh($player);
+		}
+
+		return $passage;
+	}
+
+	// Le même joueur peut renvoyer son jeton : tag relu, ou réponse perdue en route.
+	private function existingPassage(User $player, string $tokenHash): ?Passage
+	{
+		$passage = Passage::where('token_hash', $tokenHash)->first();
+
+		if ($passage !== null && $passage->user_id !== $player->id) {
+			throw new ConflictHttpException(self::ALREADY_USED);
 		}
 
 		return $passage;
@@ -147,7 +169,7 @@ class PassageService
 			throw ValidationException::withMessages(['position' => "Tu n'es pas à la borne : rapproche-toi et scanne-la à nouveau."]);
 		}
 
-		if ($position !== null && $this->datesFromTheScan($position['recorded_at'], $scannedAt)) {
+		if ($position !== null && ! Place::tooImprecise($position['accuracy']) && $this->datesFromTheScan($position['recorded_at'], $scannedAt)) {
 			if ($position['mocked'] || ! $place->contains($position['latitude'], $position['longitude'], $position['accuracy'])) {
 				throw ValidationException::withMessages(['position' => "Tu n'es pas à la borne : rapproche-toi et scanne-la à nouveau."]);
 			}

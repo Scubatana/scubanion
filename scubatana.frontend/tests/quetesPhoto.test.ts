@@ -181,6 +181,16 @@ describe("page Quêtes, photo de sortie", () => {
 		expect(files.size).toBe(1);
 	});
 
+	it("sends nothing and says why when the player turned the location off in the app", async () => {
+		storage.set("consents.7", JSON.stringify({ steps: true, location: false }));
+		serverAnswers(async () => ({ status: 200, data: { status: "completed", quest: null } }));
+
+		const page = await takePhoto();
+
+		expect(sentBody()).toEqual({});
+		expect(page.text()).toContain("Active ta position dans les paramètres pour valider ce lieu.");
+	});
+
 	it("queues the photo like a check-in when there is no network", async () => {
 		serverAnswers(async () => {
 			throw new TypeError("Failed to fetch");
@@ -192,5 +202,12 @@ describe("page Quêtes, photo de sortie", () => {
 		expect(useQuests().waiting(5, 9)).toBe(true);
 		expect(JSON.parse(storage.get("quests.pending.7") ?? "[]")[0].body).toMatchObject({ latitude: 43.6953, recorded_at: "2026-12-08T14:00:00.000Z" });
 		expect(usePhotos().album.value).toHaveLength(1);
+	});
+
+	it("gives the camera field a name for screen readers", async () => {
+		serverAnswers(async () => ({ status: 200, data: {} }));
+		mounted = await mountSuspended(QuetesPage, { global: { stubs: { BottomNav: true } } });
+
+		expect(mounted.get("input[type='file']").attributes("aria-label")).toBe("Photo de la quête");
 	});
 });

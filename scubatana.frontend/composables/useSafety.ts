@@ -30,12 +30,13 @@ export function useSafety() {
 		applyView(await useApi().del<BlocksView>(`/me/blocks/${id}`));
 	}
 
-	async function report(playerId: number, reason: ReportReason, comment: string): Promise<string> {
+	async function report(playerId: number, reason: ReportReason, comment: string, messageId: number | null = null): Promise<string> {
 		const trimmed = comment.trim();
 		const response = await useApi().post<{ message: string }>("/me/reports", {
 			player_id: playerId,
 			reason,
-			...(trimmed === "" ? {} : { comment: trimmed })
+			...(trimmed === "" ? {} : { comment: trimmed }),
+			...(messageId === null ? {} : { message_id: messageId })
 		});
 
 		return response.message;

@@ -1,8 +1,9 @@
 import { ApiError, toApiError, UNREACHABLE_MESSAGE } from "~/utils/apiError";
+import { withoutTrailingSlashes } from "~/utils/apiUrl";
 import { httpRequest, type HttpResponse } from "~/utils/http";
 
 export function useApi() {
-	const baseUrl = String(useRuntimeConfig().public.apiUrl).replace(/\/+$/, "");
+	const baseUrl = withoutTrailingSlashes(String(useRuntimeConfig().public.apiUrl));
 	const session = useSession();
 
 	async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
@@ -27,6 +28,7 @@ export function useApi() {
 			usePhotos().reset();
 			useConsents().reset();
 			useFriends().reset();
+			useConversations().reset();
 			useMap().reset();
 			usePlayer().reset();
 			await session.clear();

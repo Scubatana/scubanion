@@ -50,9 +50,9 @@ class UserQuest extends Model
 	}
 
 	#[Scope]
-	protected function activeAt(Builder $query, CarbonInterface $moment): void
+	protected function activeAt(Builder $query, CarbonInterface $moment): Builder
 	{
-		$query
+		return $query
 			->whereNull('completed_at')
 			->whereNull('failed_at')
 			->where(fn (Builder $expires) => $expires->whereNull('expires_at')->orWhere('expires_at', '>', $moment));

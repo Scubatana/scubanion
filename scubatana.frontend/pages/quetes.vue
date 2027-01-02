@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { readableMessage } from "~/utils/apiError";
-import { currentPosition } from "~/utils/geolocation";
+import { currentPosition, LOCATION_CONSENT_OFF, type CurrentPosition } from "~/utils/geolocation";
 import { formatCount } from "~/utils/labels";
 import { jpegThumbnail, photoId, taskPlace } from "~/utils/photos";
 import { actionMessage, currentQuestion, rewardLabel, statusLabel, taskFill } from "~/utils/quests";
@@ -64,9 +64,17 @@ function queuedNotice(outcome: string): string {
 	return outcome === "queued" ? "Pas de réseau : ta validation sera envoyée dès son retour." : "";
 }
 
+async function consentedPosition(): Promise<CurrentPosition> {
+	if (!(await useConsents().ensureLoaded()).location) {
+		throw new Error(LOCATION_CONSENT_OFF);
+	}
+
+	return currentPosition(true);
+}
+
 function checkIn(quest: PlayerQuest, task: QuestTask): void {
 	void run(`task-${task.id}`, async () => {
-		const outcome = await act(quest.id, task.id, { ...(await currentPosition(true)) }, true);
+		const outcome = await act(quest.id, task.id, { ...(await consentedPosition()) }, true);
 		void usePosition().start(false);
 
 		return queuedNotice(outcome);
@@ -98,7 +106,7 @@ function photoTaken(event: Event): void {
 		let outcome: string;
 
 		try {
-			outcome = await act(target.quest.id, target.task.id, { ...(await currentPosition(true)) }, true);
+			outcome = await act(target.quest.id, target.task.id, { ...(await consentedPosition()) }, true);
 		} catch (error) {
 			throw new Error(kept ? `${actionMessage(error)} Ta photo reste dans tes souvenirs.` : actionMessage(error));
 		}
@@ -135,7 +143,7 @@ function collect(quest: PlayerQuest): void {
 	void run(`quest-${quest.id}`, async () => `Tu as gagné ${rewardLabel(await claim(quest.id), accessories.value)} !`);
 }
 
-watch(() => today.value?.steps, () => {
+watch([() => today.value?.steps, () => today.value?.date], () => {
 	void load().catch(() => undefined);
 });
 
@@ -178,7 +186,7 @@ onMounted(() => {
 						<button v-if="task.action === 'checkin'" class="btn btn-ghost" type="button" :disabled="busy !== null" @click="checkIn(quest, task)">{{ busy === `task-${task.id}` ? "Localisation…" : "Je suis sur place" }}</button>
 						<template v-if="task.action === 'scan'">
 							<div class="field">
-								<input v-model="codes[task.id]" type="text" autocomplete="off" placeholder="Code">
+								<input v-model="codes[task.id]" :aria-label="`Code : ${task.description}`" type="text" autocomplete="off" placeholder="Code">
 							</div>
 							<button class="btn btn-ghost" type="button" :disabled="busy !== null" @click="scan(quest, task)">Valider le code</button>
 						</template>
@@ -210,7 +218,7 @@ onMounted(() => {
 				<button class="btn btn-ghost" type="button" :disabled="loading" @click="refresh">Réessayer</button>
 			</div>
 		</div>
-		<input ref="camera" type="file" accept="image/*" capture="environment" hidden @change="photoTaken">
+		<input ref="camera" aria-label="Photo de la quête" type="file" accept="image/*" capture="environment" hidden @change="photoTaken">
 		<BottomNav />
 	</div>
 </template>

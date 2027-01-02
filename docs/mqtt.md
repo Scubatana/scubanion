@@ -18,7 +18,7 @@ flowchart LR
 1. Le joueur approche son téléphone de la borne.
 2. Le téléphone lit dans le tag NFC de la borne un **jeton**, calculé avec l'identifiant de la borne, l'heure et son secret, sous la forme d'une adresse web qui ouvre l'app. Quand le téléphone repart, la borne écrit un nouveau jeton.
 3. Le téléphone envoie le jeton à l'API (`POST /api/me/passages`, voir [api/bornes.md](api/bornes.md)). Sans réseau, il le garde et l'envoie dans les 24 h.
-4. L'API retrouve la borne grâce au jeton, vérifie la signature avec le secret de cette borne, vérifie l'heure, et refuse un jeton déjà utilisé.
+4. L'API retrouve la borne grâce au jeton, vérifie la signature avec le secret de cette borne, vérifie l'heure, et refuse un jeton déjà utilisé par un autre joueur.
 5. L'API répond au téléphone, et publie le résultat sur le topic `affichage` de la borne, qui l'affiche à l'écran.
 
 ## Le jeton
@@ -132,7 +132,7 @@ Quand le passage débloque l'accessoire de la borne, le message devient « Bravo
 
 Pendant un événement ([api/evenements.md](api/evenements.md)), le format ne change pas : `reward_xp` comprend le bonus et le message nomme l'événement, par exemple « Bravo {pseudo} ! +150 XP, bonus Week-end au parc, nouvel accessoire : Couronne ». Le nom d'un événement fait 40 caractères au plus, mais deux événements et plusieurs accessoires allongent le message, que l'écran coupe sur plusieurs lignes.
 
-`scanned_at` reprend l'heure du jeton : la borne sait ainsi à quel scan correspond la réponse. Un jeton refusé (faux, expiré ou déjà utilisé) ne produit pas d'affichage : seul le téléphone reçoit l'erreur. Si le téléphone envoie le jeton plus tard (hors ligne), l'affichage arrive plus tard aussi ; la borne l'ignore si son `scanned_at` a plus de 10 minutes (le jeton est écrit au plus 5 minutes avant le scan).
+`scanned_at` reprend l'heure du jeton : la borne sait ainsi à quel scan correspond la réponse. Un jeton refusé (faux, expiré ou déjà utilisé par un autre) ne produit pas d'affichage : seul le téléphone reçoit l'erreur. Un jeton renvoyé par le même joueur n'en produit pas de second. Si le téléphone envoie le jeton plus tard (hors ligne), l'affichage arrive plus tard aussi ; la borne l'ignore si son `scanned_at` a plus de 10 minutes (le jeton est écrit au plus 5 minutes avant le scan).
 
 ## Connexion au broker
 

@@ -19,9 +19,9 @@ class Accessory extends Model
 	}
 
 	#[Scope]
-	protected function active(Builder $query): void
+	protected function active(Builder $query): Builder
 	{
-		$query->where('active', true);
+		return $query->where('active', true);
 	}
 
 	public function dataUri(): string

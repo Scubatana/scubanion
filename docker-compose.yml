@@ -81,6 +81,7 @@ services:
           essai=$$((essai + 1))
           sleep 5
         done
+        php artisan db:seed --class=OsmPlaceSeeder --force || echo "Lieux OpenStreetMap non importés : la carte n'affichera que les lieux saisis à la main." >&2
         php artisan bornes:comptes-mqtt || echo "Comptes MQTT non écrits : le broker ne démarrera pas sans MQTT_USERNAME et MQTT_PASSWORD." >&2
     environment:
       <<: *laravel-environment

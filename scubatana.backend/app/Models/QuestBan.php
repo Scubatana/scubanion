@@ -31,9 +31,9 @@ class QuestBan extends Model
 	}
 
 	#[Scope]
-	protected function activeAt(Builder $query, CarbonInterface $moment): void
+	protected function activeAt(Builder $query, CarbonInterface $moment): Builder
 	{
-		$query->where('starts_at', '<=', $moment)->where('ends_at', '>', $moment);
+		return $query->where('starts_at', '<=', $moment)->where('ends_at', '>', $moment);
 	}
 
 	public function prunable(): Builder

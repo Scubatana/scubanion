@@ -1,187 +1,334 @@
-# Scubanion
+<div align="center">
 
-Projet scolaire (équipe de 4, IUT). Un animal virtuel connecté (type Tamagotchi) dont la santé et la progression dépendent de l'activité physique réelle de son propriétaire (marche, pas comptés par le podomètre du téléphone) et de ses interactions sociales réelles (rencontres physiques avec d'autres utilisateurs).
+<img src="docs/images/readme/logo-scubanion.svg" alt="Scubanion, il ne grandit que si toi tu sors : la mascotte flotte et les lettres tombent une à une" width="100%">
 
-## Comment ça marche
+<br>
 
-- Les pas sont lus par le podomètre du téléphone (capteur de pas Android), sans matériel supplémentaire. Le seul objet connecté est la borne NFC.
-- Le nombre de pas fait gagner de l'XP à l'animal.
-- Des quêtes géolocalisées invitent à se rendre à des points d'intérêt réels.
-- Quand deux utilisateurs se croisent physiquement (détection Bluetooth entre téléphones, recoupée par géolocalisation côté serveur), un bonus est déclenché.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/readme/logo-iut-dark.png">
+  <img src="docs/images/readme/logo-iut-light.png" alt="IUT Nice Côte d'Azur" height="60">
+</picture>
+&nbsp;&nbsp;&nbsp;&nbsp;
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/readme/logo-uca-dark.png">
+  <img src="docs/images/readme/logo-uca-light.png" alt="Université Côte d'Azur" height="44">
+</picture>
+
+<sub>SAE Développement avancé, <b>BUT 3 Informatique</b>, 2026-2027</sub>
+
+[![Version](https://img.shields.io/github/v/release/Scubatana/scubanion?style=for-the-badge&label=version&labelColor=1E3A42&color=F0855A)](https://github.com/Scubatana/scubanion/releases)
+[![Quality gate](https://img.shields.io/sonar/quality_gate/Scubatana_scubanion?server=https%3A%2F%2Fsonarcloud.io&style=for-the-badge&label=qualit%C3%A9&labelColor=1E3A42&logo=sonarqubecloud&logoColor=white)](https://sonarcloud.io/summary/new_code?id=Scubatana_scubanion)
+
+![Nuxt 4](https://img.shields.io/badge/Nuxt_4-app-2F6B7A?style=for-the-badge&labelColor=1E3A42&logo=nuxt&logoColor=white)
+![Capacitor 8](https://img.shields.io/badge/Capacitor_8-Android-2F6B7A?style=for-the-badge&labelColor=1E3A42&logo=capacitor&logoColor=white)
+![Laravel 13](https://img.shields.io/badge/Laravel_13-API-2F6B7A?style=for-the-badge&labelColor=1E3A42&logo=laravel&logoColor=white)
+![MariaDB 11.4](https://img.shields.io/badge/MariaDB_11.4-données-2F6B7A?style=for-the-badge&labelColor=1E3A42&logo=mariadb&logoColor=white)
+![ESP32](https://img.shields.io/badge/ESP32-borne_MQTT-2F6B7A?style=for-the-badge&labelColor=1E3A42&logo=espressif&logoColor=white)
+
+**[Installer](#installer)** · **[Lancer](#lancer-en-local)** · **[Compiler](#compiler)** · **[Déployer](#déployer)** · **[Documentation](#documentation)** · **[Équipe](#équipe)**
+
+</div>
+
+Scubanion est un compagnon virtuel, façon Tamagotchi, qui évolue grâce à la marche et aux rencontres réelles de son propriétaire. Il répond à la sédentarité et à l'isolement social des 18 à 29 ans, avec une application Android, un serveur et des bornes connectées installées dans des lieux réels.
+
+<div align="center">
+
+<img src="docs/images/readme/banniere.svg" alt="Animation : un joueur marche, ses pas montent et son compagnon grandit, puis il approche son téléphone d'une borne qui lui débloque un accessoire" width="100%">
+
+<sub>On marche, le compagnon grandit, et une borne donne de l'XP et peut débloquer un accessoire.</sub>
+
+| Accueil | Carte | Quêtes | Compagnon |
+| :---: | :---: | :---: | :---: |
+| <img src="docs/images/app-accueil.png" alt="Écran Accueil" width="190"> | <img src="docs/images/app-carte.png" alt="Écran Carte" width="190"> | <img src="docs/images/app-quetes.png" alt="Écran Quêtes" width="190"> | <img src="docs/images/app-compagnon.png" alt="Écran Compagnon" width="190"> |
+
+</div>
+
+## Fonctionnement
+
+- **Marcher** : le podomètre du téléphone compte les pas, qui donnent de l'XP au compagnon.
+- **Explorer** : des quêtes géolocalisées envoient le joueur vers des lieux réels.
+- **Se rencontrer** : deux joueurs valident leur rencontre en scannant un QR code, ou en passant à la même borne peu de temps l'un après l'autre.
+- **Passer à une borne** : le téléphone lit un jeton NFC signé, l'API le vérifie et la borne affiche le résultat.
+
+Le serveur calcule toutes les récompenses, pour qu'un téléphone modifié ne puisse pas les fausser. Le détail est dans les [règles du jeu](docs/regles-du-jeu.md).
 
 ## Architecture
 
-| Dossier | Rôle | Stack |
-|---|---|---|
-| `scubatana.frontend` | App mobile Android (podomètre du téléphone, détection de proximité BLE) | Nuxt 4 / Vue 3 / TypeScript, empaqueté avec Capacitor |
-| `scubatana.backend` | API | PHP 8.4 / Laravel |
-| `scubatana.borne` | Firmware de la borne IoT (jeton NFC, MQTT, écran, LED) | ESP32 / C++, framework Arduino, PlatformIO |
-| `scubatana.mariadb` | Base de données | MariaDB |
-| `scubatana.nginx` | Reverse proxy (prod uniquement) | nginx |
-| `scubatana.phpmyadmin` | Admin base de données | phpMyAdmin |
-| `scubatana.demo` | Maquette visuelle statique des écrans (HTML/CSS, sans logique), référence de design pour la future app web | - |
+```mermaid
+flowchart LR
+  BORNE["Borne ESP32"] -.->|"jeton NFC"| APP["App Android"]
+  APP -->|"HTTPS"| NGINX["nginx"]
+  NGINX --> API["API Laravel"]
+  API --> DB[("MariaDB")]
+  API <-->|"MQTT"| BROKER["Mosquitto"]
+  BROKER <-->|"MQTT sur TLS"| BORNE
+```
 
-L'application web de consultation (animal, historique, quêtes) n'est pas encore développée.
+| Dossier | Rôle | Technologies |
+| --- | --- | --- |
+| `scubatana.frontend` | App Android : pas, carte, quêtes, NFC, QR code | Nuxt 4, Vue 3, TypeScript, Capacitor 8 |
+| `scubatana.backend` | API et règles du jeu | PHP 8.4, Laravel 13 |
+| `scubatana.borne` | Firmware de la borne : NFC, écran, LED, MQTT | ESP32, C++, Arduino, PlatformIO |
+| `scubatana.mariadb` | Base de données | MariaDB 11.4 |
+| `scubatana.mosquitto` | Broker MQTT des bornes | Mosquitto |
+| `scubatana.nginx` | Point d'entrée HTTP en production | nginx 1.27 |
+| `scubatana.prometheus`, `scubatana.grafana` | Supervision en production | Prometheus, Grafana |
+| `scubatana.phpmyadmin` | Administration de la base en développement | phpMyAdmin 5.2 |
+| `scubatana.demo` | Maquettes statiques des écrans | HTML, CSS |
 
-## Lancer le projet en développement
+## Installer
 
 ```bash
-cp .env.exemple .env
-cp scubatana.frontend/.env.example scubatana.frontend/.env   # si absent, puis renseigner les mots de passe du keystore
-cp scubatana.backend/.env.example scubatana.backend/.env     # si absent
+git clone https://github.com/Scubatana/scubanion.git
+cd scubanion
+```
 
+| Pour | Outils |
+| --- | --- |
+| Tout le projet | Git, Docker avec le plugin Compose v2 |
+| L'API | PHP 8.4 avec `pdo_mysql` et `pdo_sqlite`, Composer 2 |
+| L'app | Node 22.22.3 ou plus récent dans la branche 22, ou Node 24.15 et plus. Nuxt ne prend pas officiellement en charge Node 23 |
+| L'APK | JDK 21, SDK Android 36, `adb`, variable `ANDROID_HOME` |
+| La borne | PlatformIO 6.1 (`pip install "platformio~=6.1"`), et un compilateur C++ pour les tests |
+
+Les commandes de chaque bloc partent de la racine du dépôt.
+
+## Lancer en local
+
+### 1. Préparer la configuration
+
+```bash
+cp -n .env.exemple .env
+cp -n scubatana.backend/.env.example scubatana.backend/.env
+cp -n scubatana.frontend/.env.example scubatana.frontend/.env
+```
+
+Dans `scubatana.backend/.env`, donner à `DB_PASSWORD` **la même valeur que dans le `.env` racine** (`changeme` par défaut). `MQTT_USERNAME` et `MQTT_PASSWORD` doivent aussi être identiques dans les deux fichiers.
+
+MariaDB ne lit ces mots de passe qu'à la création de son volume : les modifier plus tard dans `.env` ne change pas ceux de la base.
+
+### 2. Démarrer la base et l'API
+
+```bash
 docker compose -f dev-docker-compose.yml up -d mariadb phpmyadmin
+cd scubatana.backend
+composer install
+php artisan key:generate
+php artisan migrate --seed
+php artisan serve
+```
+
+Si `migrate` ne parvient pas à joindre la base, attendre quelques secondes qu'elle finisse de s'initialiser. L'option `--seed` crée un compte de test (`test@example.com`) et des quêtes : ne l'utiliser qu'une fois.
+
+L'API répond sur `http://localhost:8000/api` et phpMyAdmin sur `http://localhost:8080`.
+
+### 3. Démarrer l'app
+
+**Dans le navigateur**, sur `http://localhost:3000`, sans podomètre ni NFC :
+
+```bash
 docker compose -f dev-docker-compose.yml up frontend
 ```
 
-Le backend n'est pas lancé par docker compose en dev (PHP-FPM derrière nginx n'apporte rien en local, le hot reload PHP marche déjà sans conteneur) :
+**Sur un téléphone Android** branché en USB, débogage activé, après `npm ci` dans `scubatana.frontend` :
+
+| Commande, depuis `scubatana.frontend` | Résultat |
+| --- | --- |
+| `npm run adb:install:debug` | compile et installe la version debug, reliée à l'API du poste |
+| `npm run adb:install` | compile et installe la version release, reliée au serveur en ligne |
+
+- Pour la version release, renseigner d'abord les mots de passe de signature dans `scubatana.frontend/.env` ([APK de release](#app-android)).
+- Si l'app debug affiche « Impossible de joindre le serveur », rétablir le pont USB avec `adb reverse tcp:8000 tcp:8000`. Il saute dès que le câble est débranché.
+- Désinstaller l'app avant de passer de debug à release, ou l'inverse : les signatures diffèrent.
+
+**Se connecter** : l'app demande un email puis un code à 6 chiffres. Avec `MAIL_MAILER=log`, le réglage par défaut, aucun mail ne part : le code s'écrit dans `scubatana.backend/storage/logs/laravel.log`.
+
+### 4. Lancer les tests
+
+```bash
+(cd scubatana.backend && php artisan test)
+(cd scubatana.frontend && npm test)
+(cd scubatana.borne && pio test -e native)
+```
+
+Les tests de l'API utilisent SQLite en mémoire : ils n'ont pas besoin de Docker et ne touchent pas à la base de développement.
+
+<details>
+<summary><b>Ajouter les bornes (facultatif)</b></summary>
+
+Une fois la base migrée, créer les comptes du broker avant de le démarrer :
+
+```bash
+(cd scubatana.backend && php artisan bornes:comptes-mqtt)
+docker compose -f dev-docker-compose.yml up -d mosquitto
+(cd scubatana.backend && php artisan bornes:creer chateau-01 "Borne du Château")
+docker compose -f dev-docker-compose.yml kill -s HUP mosquitto
+```
+
+La dernière commande fait relire les comptes au broker. Ensuite, depuis `scubatana.backend` :
+
+- `php artisan bornes:ecouter` reçoit les signaux de vie ;
+- `php artisan bornes:simuler chateau-01` remplace une vraie borne.
+
+Pour une vraie borne, suivre [tester une borne en dev](docs/mqtt.md#tester-une-borne-en-dev), créer et remplir `include/borne_config.h` ([firmware de la borne](#firmware-de-la-borne)), puis depuis `scubatana.borne` :
+
+```bash
+pio run -e borne -t upload
+pio device monitor
+```
+
+</details>
+
+## Compiler
+
+### API
+
+PHP ne se compile pas : il suffit d'installer les dépendances.
 
 ```bash
 cd scubatana.backend
 composer install
-php artisan migrate
-php artisan serve
 ```
 
-Pour travailler sur les bornes, le broker MQTT a besoin de ses comptes avant de démarrer. `MQTT_USERNAME` et `MQTT_PASSWORD` doivent être les mêmes dans `.env` et dans `scubatana.backend/.env` :
+### App Android
 
 ```bash
-cd scubatana.backend && php artisan bornes:comptes-mqtt && cd ..
-docker compose -f dev-docker-compose.yml up -d mosquitto
+cp -n scubatana.frontend/.env.example scubatana.frontend/.env
+cd scubatana.frontend
+npm ci
 ```
 
-Après chaque `php artisan bornes:creer`, `docker compose -f dev-docker-compose.yml kill -s HUP mosquitto` fait relire les comptes au broker (voir `docs/mqtt.md`). Pour brancher une vraie borne sur ce broker, voir « Tester une borne en dev » dans `docs/mqtt.md`.
+Le projet `android/` est versionné, il n'y a pas à le générer. L'adresse de l'API est figée dans l'app au moment du build, d'où la variable placée devant la commande.
 
-L'API répond alors sur `http://localhost:8000/api`. Ses routes : `POST /auth/code`, `POST /auth/verify`, `POST /auth/logout`, `GET /me`, `DELETE /me?confirm=1` (suppression du compte), `PUT /me/profile`, `PUT /me/companion`, `GET /companion/catalog`, `GET /me/steps`, `POST /me/steps`, `PUT /me/goal`.
-
-Les pas sont lus sur le téléphone par un module Android natif (`StepCounterPlugin`, capteur `STEP_COUNTER`) et envoyés au serveur, qui les plafonne (`STEPS_MAX_PER_HOUR`, `STEPS_MAX_PER_DAY`). L'apparence du compagnon suit la norme décrite dans `docs/skins-compagnon.md`.
-
-### Envoi des mails (code de connexion)
-
-La connexion se fait par email et code à 6 chiffres. L'envoi passe par l'API de Brevo. Dans `scubatana.backend/.env` :
+**APK de debug**, qui appelle l'API du poste :
 
 ```bash
-MAIL_MAILER=brevo
-BREVO_API_KEY=            # clé d'API Brevo (xkeysib-...), jamais commitée
-MAIL_FROM_ADDRESS=        # adresse d'expéditeur validée dans Brevo
-MAIL_FROM_NAME="Scubanion"
+cd scubatana.frontend
+NUXT_PUBLIC_API_URL=http://localhost:8000 npm run cap:sync
+cd android && ./gradlew assembleDebug
 ```
 
-Sans clé, laisser `MAIL_MAILER=log` : le code est alors écrit dans `storage/logs/laravel.log`. Si Brevo répond que l'adresse IP n'est pas reconnue, l'autoriser dans les réglages de sécurité du compte Brevo.
-
-Les codes expirés depuis plus d'un jour sont supprimés chaque nuit par `php artisan model:prune`, planifié dans `routes/console.php` : on ne garde pas l'adresse d'une personne qui a demandé un code sans créer de compte. Le planificateur de Laravel doit donc tourner sur le serveur : `php artisan schedule:work` en continu, ou une tâche cron qui lance `php artisan schedule:run` chaque minute.
-
-### Tests
+**APK de release**, signé, qui appelle le serveur en ligne. Renseigner d'abord `ANDROID_KEYSTORE_PASSWORD` et `ANDROID_KEY_PASSWORD` dans `scubatana.frontend/.env` (à demander à l'équipe) :
 
 ```bash
-cd scubatana.backend && php artisan test     # API, sur SQLite en mémoire, mails simulés
-cd scubatana.frontend && npm test            # app, avec Vitest
-cd scubatana.borne && pio test -e native     # firmware de la borne, sur le poste (compilateur C++ requis)
+cd scubatana.frontend
+set -a && source .env && set +a
+NUXT_PUBLIC_API_URL=https://scuba.picsou06.fr npm run cap:sync
+cd android && ./gradlew assembleRelease
 ```
 
-### Borne (firmware)
+Les fichiers produits sont `app-debug.apk` et `app-release.apk`, dans `scubatana.frontend/android/app/build/outputs/apk/`. Le choix de la clé de signature est expliqué dans [android-keystore](scubatana.frontend/android-keystore/README.md).
 
-Le firmware se construit avec PlatformIO (extension « PlatformIO IDE » de VS Code, ou `pip install platformio`). Le matériel et le montage sont décrits dans `docs/borne-materiel.md`, le jeton et les messages MQTT dans `docs/mqtt.md`.
+### Firmware de la borne
 
 ```bash
 cd scubatana.borne
-cp include/borne_config.example.h include/borne_config.h   # code, secret, Wi-Fi : jamais commité
-pio run -e borne                  # compile pour l'ESP32
-pio run -e borne -t upload        # flashe la carte branchée en USB
-pio device monitor                # affiche la sortie série de la borne
+cp -n include/borne_config.example.h include/borne_config.h
+pio run -e borne
 ```
 
-Le code et le secret de la borne sont donnés par `php artisan bornes:creer`. Le calcul du jeton est dans `lib/token` : ses tests vérifient qu'il donne exactement les mêmes jetons que l'API (`tests/Unit/Services/TerminalTokenServiceTest.php`).
+Renseigner le code, le secret et le Wi-Fi dans `borne_config.h`, que git ignore. Le code et le secret viennent de la commande `bornes:creer` ([mettre une borne en service](docs/mqtt.md#mettre-une-borne-en-service)). Le montage est décrit dans [borne-materiel.md](docs/borne-materiel.md).
 
-### CI/CD (GitLab)
-
-Le pipeline est décrit dans `.gitlab-ci.yml` et ne tourne que sur la branche par défaut (`master`) du dépôt GitLab `de402549/scubanion`. Les jobs portent l'étiquette `picsou06` : ils s'exécutent sur le runner Docker du VPS, pas sur celui de l'IUT.
-
-| Étape | Jobs | Rôle |
-|---|---|---|
-| `test` | `test:backend`, `test:frontend` | `php artisan test` et `npm test` |
-| `build` | `build:backend`, `build:frontend`, `build:android` | dépendances de production de l'API, `nuxt generate` avec l'adresse de l'API en ligne, APK Android signé (`assembleRelease`) |
-| `verify` | `verify:backend`, `verify:frontend` | migrations sur une vraie MariaDB puis appel de `/up` et de `/api/me`, service du site généré |
-| `release` | `release` | étiquette `v0.<numéro du pipeline>` et release GitLab avec l'archive du site généré et l'APK Android |
-| `release` | `release:images` | construit les images de prod et les publie sur DockerHub (`scripts/publish-images.sh`), sous l'étiquette de la release et sous `latest` |
-| `deploy` | `deploy` | lance `deploy.sh` du projet `scubatana` sur le VPS |
-
-Le job `build:android` signe l'APK avec la clé de dev du dépôt : il attend les variables CI/CD protégées et masquées `ANDROID_KEY_ALIAS`, `ANDROID_KEYSTORE_PASSWORD` et `ANDROID_KEY_PASSWORD`.
-
-Le job `deploy` n'existe que si la variable `DEPLOY_SSH_KEY` est définie. Il attend trois variables CI/CD protégées, de type « Variable » : `DEPLOY_SSH_KEY`, `DEPLOY_KNOWN_HOSTS` et `DEPLOY_HOST`.
-
-Le job `release:images` n'existe que si la variable `DOCKERHUB_TOKEN` est définie. Il attend `DOCKERHUB_USERNAME` et `DOCKERHUB_TOKEN` (jeton d'accès DockerHub, masqué), et `DOCKERHUB_NAMESPACE` si les images vont dans une organisation plutôt que sur le compte. Il construit les images avec Docker-in-Docker : le runner doit l'autoriser (`privileged = true`).
-
-### Pull requests (GitHub)
-
-Sur GitHub, `master` et `main` ne reçoivent du code que par pull request, avec ces règles :
-
-- une PR ne peut viser que `master` ou `main` : une PR qui vise une autre branche est fermée automatiquement. Pour enchaîner deux PR, fusionner la première avant d'ouvrir la seconde ;
-- une PR doit être approuvée par une autre personne que son auteur et que la dernière personne à y avoir poussé du code. Personne n'est exempté, administrateur compris ;
-- les tests (`.github/workflows/tests.yml`) tournent à chaque PR : `Tests API` et `Tests app` doivent passer pour fusionner, `Tests API MariaDB` lance en plus les tests de concurrence, `Tests borne` teste et compile le firmware ;
-- à chaque PR et à chaque fusion dans `master`, l'automatisation `.github/workflows/garde-des-pull-requests.yml` fusionne `master` dans la branche des PR ouvertes puis relance leurs tests. Si c'est impossible (conflit), elle l'écrit en commentaire et la fusion reste bloquée jusqu'à ce que l'auteur mette sa branche à jour. Penser à faire `git pull` sur sa branche avant de pousser.
-
-Une mise à jour faite par l'automatisation ne peut pas toucher aux fichiers de `.github/workflows` : quand `master` en modifie un, chaque PR ouverte doit être mise à jour à la main une fois.
-
-### Production (docker-compose)
-
-`docker-compose.yml` (racine) lance l'application complète à partir de trois images :
-
-| Service | Image | Rôle |
-| ------- | ----- | ---- |
-| `mariadb` | `scubanion-mariadb` | base de données, données dans le volume `mariadb_data` |
-| `migrate` | `scubanion-backend` | même image que `backend`, lancée une fois avant les autres : migrations, puis comptes du broker MQTT. Elle se termine ensuite |
-| `backend` | `scubanion-backend` | API Laravel sous php-fpm, en une ou plusieurs répliques (`BACKEND_REPLICAS`, 1 par défaut). Image multi-stage : les dépendances sont installées au build, sans celles de dev ; ni git, ni composer, ni les tests dans l'image finale |
-| `scheduler` | `scubanion-backend` | même image que `backend`, qui lance le planificateur de Laravel (`php artisan schedule:work`) : tâches planifiées comme la purge nocturne des codes de connexion |
-| `nginx` | `scubanion-nginx` | point d'entrée HTTP, exposé sur `${NGINX_PORT}`. Il embarque `public/` et transmet le PHP à `backend:9000` |
-| `mosquitto` | `scubanion-mosquitto` | broker MQTT des bornes, exposé en TLS sur `${MQTT_TLS_PORT}` (8883) avec le certificat de `MQTT_TLS_DIR` ; le port 1883, en clair, reste interne. Il refuse les connexions sans compte : un compte pour l'API, un par borne, écrits dans le volume `mqtt_comptes` par `migrate` au démarrage, puis par `backend` à chaque `bornes:creer` (voir `docs/mqtt.md`) |
-| `bornes` | `scubanion-backend` | même image que `backend`, qui écoute les signaux de vie des bornes (`php artisan bornes:ecouter`) |
+### Images Docker
 
 ```bash
-cp .env.exemple .env      # puis renseigner les mots de passe et APP_KEY
+cp -n .env.exemple .env
+docker compose build
+```
+
+Cette commande construit `scubanion-backend`, `scubanion-nginx`, `scubanion-mariadb` et `scubanion-mosquitto`. Passer par Compose est nécessaire : l'image nginx récupère les fichiers publics de l'API grâce à un contexte de build supplémentaire.
+
+## Déployer
+
+### Configurer la production
+
+Sur le serveur, copier `.env.exemple` en `.env` puis renseigner :
+
+| Variable | Valeur |
+| --- | --- |
+| `APP_KEY` | résultat de `echo "base64:$(openssl rand -base64 32)"`, à conserver ensuite : elle chiffre aussi les secrets des bornes |
+| `APP_URL` | adresse publique du site |
+| `DB_PASSWORD`, `DB_ROOT_PASSWORD` | mots de passe de la base |
+| `MQTT_USERNAME`, `MQTT_PASSWORD` | compte de l'API sur le broker, qui ne démarre pas sans eux |
+| `MQTT_TLS_DIR` | dossier du certificat présenté aux bornes ([chiffrement TLS](docs/mqtt.md#chiffrement-tls)) |
+| `GRAFANA_ADMIN_PASSWORD` | obligatoire : Compose refuse de démarrer sans elle |
+| `MAIL_MAILER`, `BREVO_API_KEY`, `MAIL_FROM_ADDRESS` | `brevo`, la clé d'API et une adresse d'expéditeur validée dans Brevo |
+| `DOCKERHUB_NAMESPACE`, `IMAGE_TAG` | compte DockerHub et version à déployer, par exemple `v1.2.3` |
+
+Remplacer toutes les valeurs `changeme`. Si Brevo refuse l'adresse IP du serveur, l'autoriser dans les réglages de sécurité du compte Brevo.
+
+### Démarrer la pile
+
+En construisant les images sur place :
+
+```bash
 docker compose up -d --build
 ```
 
-- `APP_KEY` se génère avec `php artisan key:generate --show` (depuis `scubatana.backend`). Sans elle, `migrate` s'arrête en erreur dès son démarrage, et rien de ce qui en dépend (`backend`, `scheduler`, `bornes`, `mosquitto`, puis `nginx`) ne démarre.
-- Au démarrage, chaque conteneur de l'image backend met en cache la configuration, les routes et les vues. Seul `migrate` lance ensuite les migrations (jusqu'à 5 essais, à 5 s d'intervalle) et écrit les comptes du broker.
-- Chaque image a un `HEALTHCHECK` : MariaDB répond au ping, php-fpm répond sur `/ping`, nginx répond sur `/healthz`. Le compose attend qu'un service soit en bonne santé avant de lancer celui qui en dépend : `mariadb`, puis `migrate`, qui doit se terminer sans erreur, puis `backend`, `scheduler` et `bornes`, puis `nginx`. `scheduler` remplace le healthcheck de l'image par la présence du processus `schedule:work` ; `migrate`, qui ne lance pas php-fpm, le désactive.
-- Trois réseaux : `donnees` (interne, sans accès à Internet) relie `mariadb`, `migrate`, `backend`, `scheduler` et `bornes` ; `web` relie `backend`, `nginx`, `prometheus` et `grafana` ; `iot` relie `mosquitto`, `backend` et `bornes`. nginx ne voit pas la base.
-- `migrate`, `backend`, `scheduler` et `bornes` partagent la même configuration (bloc `x-laravel-environment` du compose) ; seul `migrate` lance les migrations, une seule fois : les répliques de `backend` ne se gênent pas au démarrage.
-- Le code est dans les images, pas dans un volume : un redéploiement sert toujours la nouvelle version.
-- Passage à l'échelle : `BACKEND_REPLICAS=3` dans `.env`, ou `docker compose up -d --scale backend=3`, lance trois répliques de l'API. nginx les retrouve par le DNS de Docker (relu toutes les 10 s), leur envoie les requêtes à tour de rôle et écarte 10 s une réplique qui ne répond pas. Détails et mesures dans [docs/r507-pipeline.md](docs/r507-pipeline.md#4-déploiement-supervision-et-passage-à-léchelle).
-- `MQTT_USERNAME` et `MQTT_PASSWORD` sont obligatoires : sans eux, `migrate` ne peut pas écrire les comptes du broker, et `mosquitto` ne démarre pas. Après avoir déclaré une borne (`docker compose exec backend php artisan bornes:creer …`), `docker compose kill -s HUP mosquitto` fait relire les comptes au broker, sans coupure.
-- L'image nginx se construit par `docker compose build` : elle récupère `public/` dans `scubatana.backend` grâce au contexte de build supplémentaire `backend` (`additional_contexts`). Un `docker build` seul demande `--build-context backend=scubatana.backend`.
-- Les images portent le nom `${DOCKERHUB_NAMESPACE}/scubanion-<service>:${IMAGE_TAG}`. Pour déployer une version publiée sans rebuild : `docker compose pull && docker compose up -d`.
-
-### App mobile Android (build + installation)
-
-Depuis `scubatana.frontend` (Node >= 22 requis pour Capacitor) :
+Une fois la version voulue publiée sur DockerHub, on peut la télécharger à la place. `DOCKERHUB_NAMESPACE` désigne alors le compte qui publie les images :
 
 ```bash
-npm install
-npx cap add android   # une seule fois, génère le dossier android/
+docker compose pull
+docker compose up -d --no-build
 ```
 
-Puis, téléphone Android branché en USB avec le débogage activé.
-
-Pour développer, avec l'API lancée sur ce poste (`php artisan serve`) :
+Le service `migrate` applique les migrations et écrit les comptes MQTT, puis s'arrête : c'est normal. L'API, le planificateur, l'écoute des bornes et nginx démarrent ensuite. Pour contrôler :
 
 ```bash
-npm run adb:install:debug
+docker compose ps -a
+curl --fail http://localhost:8000/up
 ```
 
-Cette commande active le pont USB (`adb reverse`, le `localhost:8000` du téléphone pointe vers ce poste), build une version debug et l'installe. L'app ne joint l'API que téléphone branché. Le pont saute dès que le câble est débranché ou qu'adb redémarre : l'app affiche alors « Impossible de joindre le serveur ». Il se rétablit sans rebuild avec `adb reverse tcp:8000 tcp:8000`. Le trafic HTTP non chiffré n'est autorisé que vers `localhost` et que dans ce build debug.
+| Service | Accès par défaut |
+| --- | --- |
+| nginx | port 8000 (`NGINX_PORT`), en HTTP : le HTTPS est à assurer devant lui |
+| Mosquitto | port 8883 (`MQTT_TLS_PORT`), en TLS |
+| Grafana, Prometheus | ports 3001 et 9090, sur `127.0.0.1` seulement : passer par un tunnel SSH |
 
-Pour une version release signée, qui appelle le serveur en ligne :
+Pour absorber plus de charge, augmenter `BACKEND_REPLICAS`. Les mesures et les limites sont dans [r507-pipeline.md](docs/r507-pipeline.md#4-déploiement-supervision-et-passage-à-léchelle).
+
+### Déploiement automatique
+
+1. Chaque pull request lance les tests de l'API, de l'app et de la borne sur GitHub Actions.
+2. La fusion de `develop` dans `master` crée le tag `vX.Y.Z` et la release GitHub.
+3. Ce tag, une fois copié sur le GitLab de l'IUT, lance le pipeline complet : tests, qualité, build, vérification, publication de l'APK et des images, puis déploiement sur le serveur.
+
+Les jobs, les runners et les variables à définir sont dans [r507-pipeline.md](docs/r507-pipeline.md#2-chaîne-cicd-de-bout-en-bout).
+
+<details>
+<summary><b>Réinstaller ou revenir en arrière</b></summary>
+
+Le playbook Ansible copie la configuration, télécharge les images et vérifie `/up` :
 
 ```bash
-npm run adb:install
+cp -n deploy/inventory.example.yml deploy/inventory.yml
+DEPLOY_HOST=<serveur> IMAGE_TAG=<version> ansible-playbook -i deploy/inventory.yml deploy/deploy.yml
 ```
 
-Cette commande build une version release signée et l'installe sur l'unique téléphone connecté, en mise à jour (`adb install -r`, sans perte des données locales de l'app). La clé de signature dev (`android-keystore/scubanion-dev.keystore`) est versionnée dans le dépôt pour simplifier le partage entre membres de l'équipe. Le dépôt étant public, l'APK des releases peut être signé par une clé distincte, gardée hors du dépôt : voir [scubatana.frontend/android-keystore/README.md](scubatana.frontend/android-keystore/README.md). L'adresse de l'API est choisie au build par le script : `NUXT_PUBLIC_API_URL_DEV` pour `adb:install:debug` (par défaut `http://localhost:8000`) et `NUXT_PUBLIC_API_URL_PROD` pour `adb:install` (par défaut `https://scuba.picsou06.fr`). Les deux se règlent dans `scubatana.frontend/.env`.
+Les prérequis sont dans [deploy/README.md](deploy/README.md).
 
-Une version debug et une version release ne peuvent pas se remplacer l'une l'autre : désinstaller l'app avant de changer de type de build.
+</details>
 
-## Contribuer
+## Documentation
 
-Les branches de travail partent de `develop` et y reviennent par pull request ; seule la PR de release `develop` → `master` fusionne dans `master`, ce qui crée le tag `vX.Y.Z` et la release. Branches, commits, relecture et release : [CONTRIBUTING.md](CONTRIBUTING.md).
+| Sujet | Documents |
+| --- | --- |
+| Projet | [Rapport de projet](docs/rapport.md), [cahier des charges](docs/cahier-des-charges.md), [règles du jeu](docs/regles-du-jeu.md), [fonctionnalités sociales](docs/fonctionnalites-sociales.md), [apparence du compagnon](docs/skins-compagnon.md) |
+| Serveur | [Contrat de l'API](docs/api/README.md), [modèle de données](docs/modele-de-donnees.md) |
+| Borne | [Protocole NFC et MQTT](docs/mqtt.md), [matériel et montage](docs/borne-materiel.md), [justifications techniques](docs/r504-justifications.md) |
+| Chaîne de production | [Pipeline, déploiement et supervision](docs/r507-pipeline.md), [playbook Ansible](deploy/README.md) |
+| Gestion et économie | [Business Model Canvas](docs/business-model-canvas.pdf), [charte de projet](docs/r501/charte-de-projet.pdf), [marketing mix](docs/r501/marketing-mix.pdf), [expérience utilisateur](docs/r501/experience-utilisateur.pdf) |
+| Participer | [Contribuer](CONTRIBUTING.md), [signaler une faille](SECURITY.md) |
+
+## Équipe
+
+<div align="center">
+
+<a href="https://github.com/Tiretinium"><img src="docs/images/readme/equipe-Tiretinium.svg" alt="Thomas Bandieras, application mobile" width="24%"></a>
+<a href="https://github.com/Picsou06"><img src="docs/images/readme/equipe-Picsou06.svg" alt="Evan Dalmasso, CI/CD et infrastructure, application mobile" width="24%"></a>
+<a href="https://github.com/CodeByHaamza"><img src="docs/images/readme/equipe-CodeByHaamza.svg" alt="Hamza Karrouchi, back-end et données" width="24%"></a>
+<a href="https://github.com/shalee-pnt"><img src="docs/images/readme/equipe-shalee-pnt.svg" alt="Shaleena Lesueur, borne IoT" width="24%"></a>
+
+<sub>Équipe <b>Scubatana</b> · <a href="https://www.hackster.io/559059/scubanion-5c659f">Scubanion sur Hackster</a> · <a href="https://iut-git.unice.fr/de402549/scubanion">GitLab de l'IUT</a></sub>
+
+</div>
