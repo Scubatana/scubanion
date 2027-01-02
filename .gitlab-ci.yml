@@ -107,16 +107,26 @@ test:frontend:
 test:borne:
   extends: .borne
   stage: test
+  variables:
+    # Couverture mesurée par gcov, ajoutée ici seulement : pio test -e native reste inchangé sur les postes.
+    PLATFORMIO_BUILD_FLAGS: "-lgcov --coverage -fprofile-abs-path"
   script:
     # Les tests du firmware tournent sur le runner (environnement native) : il faut un compilateur C++.
     - apt-get update -qq
     - apt-get install -y -qq --no-install-recommends g++ > /dev/null
     - pio test -e native --junit-output-path report.xml
+    # Couverture de lib/ seulement : src/ pilote le matériel et ne tourne que sur la carte.
+    # Chemins écrits depuis la racine du dépôt, comme les attend le job sonarqube.
+    - pip install --quiet --root-user-action=ignore "gcovr~=8.3"
+    - gcovr --root "$CI_PROJECT_DIR" --filter "$CI_PROJECT_DIR/scubatana.borne/lib/" --exclude-throw-branches --print-summary --sonarqube coverage.xml
+  coverage: '/^lines: (\d+\.\d+)%/'
   artifacts:
     when: always
-    expire_in: 1 week
+    expire_in: 1 day
     reports:
       junit: scubatana.borne/report.xml
+    paths:
+      - scubatana.borne/coverage.xml
 
 sonarqube:
   stage: quality
